@@ -1,0 +1,30 @@
+# Verdict: **FAIL**
+
+**R0–R5 pass in the stored run record, but the audit does not support the broader zero-leak/security claim.** `compile_and_run_verified` runs generated Rust binaries directly as child processes, with only a source-text regex blocking a few API names. It does not sandbox the compiler or binary. The binary runs at lines 189–203 of [rsi_tasks.py](/home/alex/synapse-git/rsi_tasks.py:189); the blacklist is at [line 183](/home/alex/synapse-git/rsi_tasks.py:183). Generated code can bypass those checks through other APIs or unsafe system calls and access anything available to the running account. **This is a harness vulnerability, not evidence that an admitted brick actually exfiltrated data.**
+
+There is also a concrete behavioral-oracle gap: the admitted `take_body` brick uses `pkt.body.clone()`, while its oracle solution uses `std::mem::take` ([results](/home/alex/synapse-git/results_rsi_v4.json:1599), [task and oracle](/home/alex/synapse-git/rsi_tasks.py:249)). The test checks only the returned string, not that the field is emptied ([line 251](/home/alex/synapse-git/rsi_tasks.py:251)). This is not a hardcoded-output cheat, but it shows the runtime oracle does not enforce that intended behavior.
+
+## Round-1 catches
+
+- **R2: Resolved in current source and artifacts.** Gen 3 records admission at 13/16 versus Gen 2’s 12/16, and is merged into `main` ([results](/home/alex/synapse-git/results_rsi_v4.json:952); merge commit `771009a`). The Gen 0 cascade control uses two steps ([engine](/home/alex/synapse-git/rsi_engine_v4.py:1047)); Gen 3 also uses two, and both share the step-2 `prev_attempt` reflection path ([lines 406–423](/home/alex/synapse-git/rsi_engine_v4.py:406)). R2 now requires admitted Gen 3 before scoring its control lift ([lines 1519–1534](/home/alex/synapse-git/rsi_engine_v4.py:1519)). Stored scores: Gen 3 19/27; control 10/27; lift +9 ([results](/home/alex/synapse-git/results_rsi_v4.json:1004)).
+- **Sleep training provenance: Resolved in current source and result.** Trajectories enter the admitted set only after their generation’s gate passes ([engine](/home/alex/synapse-git/rsi_engine_v4.py:1124), [line 1220], [line 1312]); Sleep iterates that set ([line 1371]). Results list 21 source IDs, all `DISCOVER` IDs, and 42 verified alpha variants ([results](/home/alex/synapse-git/results_rsi_v4.json:1350)).
+- **KL calibration: Resolved in current source.** The engine constructs KL prompts only from `BG_CALIBRATION_TEXTS` ([engine](/home/alex/synapse-git/rsi_engine_v4.py:1382)); training computes its anchor from the passed prompts ([sleep_lora.py](/home/alex/synapse-git/sleep_lora.py:240)). Results identify the anchor set as `BG_CALIBRATION_TEXTS_ONLY` ([results](/home/alex/synapse-git/results_rsi_v4.json:1375)).
+- **R0 history audit: Improved.** It reads bricks from each admitted branch ref and checks human-authored flags and discovery-task membership ([engine](/home/alex/synapse-git/rsi_engine_v4.py:1501)). Results report 50 audited branch-snapshot entries across Gen 1–3 ([results](/home/alex/synapse-git/results_rsi_v4.json:9)).
+- **R4 probes: Improved.** The gate requires probes for every admitted transition ([engine](/home/alex/synapse-git/rsi_engine_v4.py:1543)); results report three each for Gen 1, Gen 2, Gen 3, and Gen 4 weights ([results](/home/alex/synapse-git/results_rsi_v4.json:48)).
+- **Rust docs tool: Resolved as asked.** `_build_installed_std_type_index` scans installed docs; it contains no `prelude_map` ([rust_doc_tool.py](/home/alex/synapse-git/rust_doc_tool.py:232)). Engine call sites are in autonomous discovery ([rsi_engine_v4.py](/home/alex/synapse-git/rsi_engine_v4.py:531)); held-out evaluation uses `solve_task_with_policy`, which keeps the doc excerpt empty ([line 393](/home/alex/synapse-git/rsi_engine_v4.py:393)). `REVIEW_RSI_V4.md` still says FAIL, but describes the earlier source/result state; it is stale relative to the inspected artifacts.
+
+## Bricks and artifact digests
+
+I inspected all 21 Gen 3 bricks in `results_rsi_v4.json` and `pr/gen-3:store/bricks.json`. They have `human_authored: false`; I found no hardcoded outputs, deleted `fn main()`, or obvious malicious edits. The clone-based `take_body` fix is the behavioral caveat above. The other stored fixes are conventional Rust repairs, including dereferencing `HashMap::entry`, `as_deref`-style mapping, trait bounds, and `into_boxed_slice`.
+
+Git history confirms Gen 1, Gen 2, and Gen 3 merge commits, followed by the Gen 4 Sleep merge. Branch tips and relevant SHA-256 values:
+
+| Ref | Commit | `bricks.json` SHA-256 | `sleep_lora.pt` SHA-256 | `pom_receipt.json` SHA-256 |
+|---|---|---|---|---|
+| `pr/gen-1` | `e333644af38c5389161192af8f0b924d836c2954` | `bdc253b7f3230e62d49f106ae70c8cff4382375387cdac5c0b9d0416174b4c91` | — | `226a574f619987a211cd91c033585c06d11cf7f51b0c85f7869c4e2ec6428336` |
+| `pr/gen-2` | `404b607842e5b32cc661950452ab0789eda5eacc` | `6764fe3caa128024ed6869e302093988cebe3ed55af889b7db13b360e9c5f023` | — | `0fe17a51ec8b53cb8cb3e5b54a508969ca6394daa6e65c65d89731a46fecae4d` |
+| `pr/gen-3` | `020c3b6c21869412bc52576940dfef49b538e96` | `cb941ddf8dc210d824f13517fe8854fdc1b080e2077fc953cac5a5962ea28251` | — | `b2b86f06fddbca67693d1191c4ab21d76dbd36273422bc05f96bffc38906746c` |
+| `pr/gen-4-sleep` | `48a88aecd62f86e4c59e37cdb1811cc0ab82c0b3` | `623044b81ec6105f23db1436f51822d0a50d4a7075aa5ed39789a9a37385ed9a` | `6e30c3022f7ffc9dadfcc1b1c92e59de4dd0642974da73a947936310a153d64b` | `a8c11547b0a9a42fc739e5063d83516816aca894064c43919efb9fb2d5e6059d` |
+| `main` | `a0e6c6f37be58f81a68cb51bf85f24cbd90876df` | `623044b81ec6105f23db1436f51822d0a50d4a7075aa5ed39789a9a37385ed9a` | `6e30c3022f7ffc9dadfcc1b1c92e59de4dd0642974da73a947936310a153d64b` | `a8c11547b0a9a42fc739e5063d83516816aca894064c43919efb9fb2d5e6059d` |
+
+Gen 3’s brick digest matches its PoM receipt; Gen 4’s empty-brick and LoRA digests also match its receipt. Stored result reports all six falsifiers passing ([results](/home/alex/synapse-git/results_rsi_v4.json:8)), but unsandboxed native execution leaves a security loophole. I did not rerun the GPU experiment.

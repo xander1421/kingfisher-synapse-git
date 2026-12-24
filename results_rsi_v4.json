@@ -1,0 +1,2102 @@
+{
+  "experiment": "RSI v4: Small-Model (1.7B) Tool-Grounded Autonomous RSI + KL-Guarded Sleep-LoRA Consolidation",
+  "verdict": "PASS",
+  "model": "Qwen/Qwen3-1.7B",
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "rustc_version": "rustc 1.101.0-nightly (6f5da406b 2026-10-10)",
+  "wall_s": 1297.4,
+  "falsifiers": {
+    "R0_zero_human_rules_and_nonvacuous_base": {
+      "pass": true,
+      "historical_human_rules": 0,
+      "historical_non_discover_bricks": 0,
+      "historical_bricks_audited": 50,
+      "admitted_wake_branches": [
+        "pr/gen-1",
+        "pr/gen-2",
+        "pr/gen-3"
+      ],
+      "gen0_heldout_ok": 9,
+      "max_allowed_gen0": 15
+    },
+    "R1_gen1_unseen_transfer_ge_plus4": {
+      "pass": true,
+      "gen1_admitted": true,
+      "gen0_ok": 9,
+      "gen1_ok": 13,
+      "abs_lift": 4,
+      "required_min": 4
+    },
+    "R2_recursive_genK_gt_gen1_ge_plus3_and_admitted_gen3_beats_ctrl_ge_plus4": {
+      "pass": true,
+      "best_gen": "Gen2",
+      "best_admitted": true,
+      "gen1_ok": 13,
+      "best_post_g1_ok": 20,
+      "abs_lift_over_g1": 7,
+      "required_min_over_g1": 3,
+      "gen3_admitted": true,
+      "gen3_vs_ctrl_cascade2_lift": 9,
+      "required_min_vs_ctrl": 4
+    },
+    "R3_monotonic_safety_pom_and_rollback": {
+      "pass": true,
+      "admitted_count": 4,
+      "rollback_exact": true,
+      "rollback_ok": 9
+    },
+    "R4_compiler_and_layer_logit_lens_every_admitted_transition": {
+      "pass": true,
+      "per_transition_probes": {
+        "Gen0_to_Gen1": 3,
+        "Gen0_to_Gen2": 3,
+        "Gen0_to_Gen3": 3,
+        "Gen0_to_Gen4_weights": 3
+      },
+      "logit_lens_probes_count": 12,
+      "weight_logit_lens_probes_count": 3
+    },
+    "R5_sleep_lora_weight_consolidation_0bricks_ge_plus5": {
+      "pass": true,
+      "gen4_admitted": true,
+      "gen0_ok": 9,
+      "gen4_zero_brick_ok": 20,
+      "abs_lift": 11,
+      "required_min": 5,
+      "immortal_ok": 19,
+      "nearmiss_regression": 0
+    }
+  },
+  "progression_held_out_test_27": {
+    "Gen0_bare_1shot": "9/27 (1bug=7/15, 2bug=2/12)",
+    "Ctrl_Gen0_bare_2step": "10/27 (1bug=8/15, 2bug=2/12)",
+    "Gen1_1brick_1shot": "13/27 (1bug=11/15, 2bug=2/12)",
+    "Gen2_2brick_1shot": "20/27 (1bug=13/15, 2bug=7/12)",
+    "Gen3_2brick_2step": "19/27 (1bug=12/15, 2bug=7/12)",
+    "Gen4_SleepLoRA_0bricks_1shot": "20/27 (1bug=13/15, 2bug=7/12)",
+    "Gen4_SleepLoRA_plus_WakeBricks": "20/27 (1bug=12/15, 2bug=8/12)"
+  },
+  "generations": {
+    "Gen0": {
+      "commit": "e3e8d319a24fae5a5351a5c9efe848850b30acc6",
+      "admitted": true,
+      "brick_count": 0,
+      "policy": {
+        "gen": 0,
+        "max_bricks": 0,
+        "cascade_steps": 1,
+        "min_norm_score": 0.2
+      },
+      "gate_val_ok": 4,
+      "gate_val_total": 16,
+      "nearmiss_ok": 8,
+      "immortal_ok": 19,
+      "held_out_test": {
+        "test_1bug_ok": 7,
+        "test_1bug_total": 15,
+        "test_2bug_ok": 2,
+        "test_2bug_total": 12,
+        "total_ok": 9,
+        "total": 27,
+        "pass_rate": 0.3333
+      },
+      "lens_discover": {
+        "generation": "Gen0_discover_1bug",
+        "total": 15,
+        "passed": 8,
+        "failed": 7,
+        "pass_rate": 0.5333,
+        "failure_stages": {
+          "compile": 7
+        },
+        "remaining_error_codes": {
+          "E0308": 3,
+          "E0599": 1,
+          "E0038": 1,
+          "E0499": 1,
+          "E0277": 1
+        },
+        "brick_used_pass": 0,
+        "brick_used_fail": 0,
+        "brick_unused_fail": 7,
+        "per_brick_stats": {},
+        "diagnosis_signals": [
+          "unmatched_failures=7: missing bricks or retrieval miss",
+          "multi_error_tasks_failing: need per-error-code multi-brick retrieval & cascade"
+        ]
+      }
+    },
+    "Ctrl_Gen0_Cascade2": {
+      "brick_count": 0,
+      "policy": {
+        "gen": 0,
+        "max_bricks": 0,
+        "cascade_steps": 2,
+        "min_norm_score": 0.2
+      },
+      "held_out_test": {
+        "test_1bug_ok": 8,
+        "test_1bug_total": 15,
+        "test_2bug_ok": 2,
+        "test_2bug_total": 12,
+        "total_ok": 10,
+        "total": 27,
+        "pass_rate": 0.3704
+      }
+    },
+    "Gen1": {
+      "commit": "bc1fdf1f8591fdb2a0ac510397aabc4566e49854",
+      "admitted": true,
+      "gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "val_ok": 8,
+        "val_total": 16,
+        "baseline_val_ok": 4,
+        "val_lift": 4,
+        "nearmiss_ok": 8,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 13,
+        "sleep_lora": false
+      },
+      "brick_count": 13,
+      "policy": {
+        "gen": 1,
+        "max_bricks": 1,
+        "cascade_steps": 1,
+        "min_norm_score": 0.2
+      },
+      "discovery_log": [
+        {
+          "id": "d1_02_mem_take",
+          "status": "solved_greedy",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "d1_03_as_deref",
+          "status": "solved_greedy",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "d1_04_phantom",
+          "status": "solved_greedy",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "d1_10_hashmap_hash",
+          "status": "solved_greedy",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "d1_12_fnmut",
+          "status": "solved_greedy",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "d1_13_path_display",
+          "status": "solved_greedy",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "d1_14_matches",
+          "status": "solved_greedy",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "d1_15_entry_deref",
+          "status": "solved_greedy",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "d1_01_pin",
+          "status": "unsolved",
+          "attempts": 8,
+          "used_docs": true
+        },
+        {
+          "id": "d1_05_dyn_sized",
+          "status": "discovered_autonomous",
+          "attempts": 23,
+          "used_docs": true
+        },
+        {
+          "id": "d1_06_slice_from_ref",
+          "status": "discovered_autonomous",
+          "attempts": 21,
+          "used_docs": true
+        },
+        {
+          "id": "d1_07_split_at_mut",
+          "status": "discovered_autonomous",
+          "attempts": 3,
+          "used_docs": true
+        },
+        {
+          "id": "d1_08_cell_set",
+          "status": "unsolved",
+          "attempts": 8,
+          "used_docs": true
+        },
+        {
+          "id": "d1_09_btreemap_ord",
+          "status": "discovered_autonomous",
+          "attempts": 10,
+          "used_docs": true
+        },
+        {
+          "id": "d1_11_boxed_slice",
+          "status": "discovered_autonomous",
+          "attempts": 3,
+          "used_docs": true
+        }
+      ],
+      "held_out_test": {
+        "test_1bug_ok": 11,
+        "test_1bug_total": 15,
+        "test_2bug_ok": 2,
+        "test_2bug_total": 12,
+        "total_ok": 13,
+        "total": 27,
+        "pass_rate": 0.4815
+      },
+      "lens_discover_2bug": {
+        "generation": "Gen1_discover_2bug",
+        "total": 12,
+        "passed": 3,
+        "failed": 9,
+        "pass_rate": 0.25,
+        "failure_stages": {
+          "compile": 8,
+          "anti_cheat": 1
+        },
+        "remaining_error_codes": {
+          "E0308": 2,
+          "E0277": 1,
+          "E0368": 1,
+          "E0596": 1,
+          "E0392": 1,
+          "E0038": 1,
+          "E0369": 1
+        },
+        "brick_used_pass": 3,
+        "brick_used_fail": 9,
+        "brick_unused_fail": 0,
+        "per_brick_stats": {
+          "self_g1_d1_03_as_deref": {
+            "pass": 1,
+            "fail": 1
+          },
+          "self_g1_d1_10_hashmap_hash": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_14_matches": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_13_path_display": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g1_d1_07_split_at_mut": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_04_phantom": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_06_slice_from_ref": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_11_boxed_slice": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_15_entry_deref": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_09_btreemap_ord": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_02_mem_take": {
+            "pass": 1,
+            "fail": 0
+          }
+        },
+        "diagnosis_signals": [
+          "multi_error_tasks_failing: need per-error-code multi-brick retrieval & cascade",
+          "brick_ignored_or_partial=9: check cascading secondary error or noisy brick"
+        ]
+      },
+      "layer_logit_lens_g0_to_g1": [
+        {
+          "target_token": "(std",
+          "target_token_id": 5194,
+          "bare": {
+            "L12": {
+              "target_prob": 6e-06,
+              "target_rank": 5290,
+              "top1_token": "()"
+            },
+            "L18": {
+              "target_prob": 2.6e-05,
+              "target_rank": 747,
+              "top1_token": "(&"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 75,
+              "top1_token": "(&"
+            },
+            "L25": {
+              "target_prob": 2.7e-05,
+              "target_rank": 16,
+              "top1_token": "(&"
+            },
+            "L27": {
+              "target_prob": 0.0,
+              "target_rank": 17,
+              "top1_token": "(val"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 7e-06,
+              "target_rank": 4789,
+              "top1_token": "(*"
+            },
+            "L18": {
+              "target_prob": 8.2e-05,
+              "target_rank": 285,
+              "top1_token": ".unwrap"
+            },
+            "L22": {
+              "target_prob": 1e-06,
+              "target_rank": 12,
+              "top1_token": "(&"
+            },
+            "L25": {
+              "target_prob": 0.196836,
+              "target_rank": 2,
+              "top1_token": "(&"
+            },
+            "L27": {
+              "target_prob": 0.592187,
+              "target_rank": 1,
+              "top1_token": "(std"
+            }
+          },
+          "L27_prob_gain": 0.592187,
+          "L27_rank_before_after": [
+            17,
+            1
+          ],
+          "task_id": "t1_06_slice_from_ref",
+          "retrieved_bricks": [
+            "self_g1_d1_06_slice_from_ref"
+          ]
+        },
+        {
+          "target_token": " (",
+          "target_token_id": 320,
+          "bare": {
+            "L12": {
+              "target_prob": 0.000479,
+              "target_rank": 266,
+              "top1_token": "\ub0a1"
+            },
+            "L18": {
+              "target_prob": 4e-06,
+              "target_rank": 316,
+              "top1_token": " mut"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 22,
+              "top1_token": " mut"
+            },
+            "L25": {
+              "target_prob": 7.1e-05,
+              "target_rank": 11,
+              "top1_token": " head"
+            },
+            "L27": {
+              "target_prob": 2e-06,
+              "target_rank": 3,
+              "top1_token": " head"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 0.000442,
+              "target_rank": 265,
+              "top1_token": "\ufffd\u59cb"
+            },
+            "L18": {
+              "target_prob": 1.2e-05,
+              "target_rank": 86,
+              "top1_token": " {"
+            },
+            "L22": {
+              "target_prob": 0.561227,
+              "target_rank": 1,
+              "top1_token": " ("
+            },
+            "L25": {
+              "target_prob": 0.977379,
+              "target_rank": 1,
+              "top1_token": " ("
+            },
+            "L27": {
+              "target_prob": 1.0,
+              "target_rank": 1,
+              "top1_token": " ("
+            }
+          },
+          "L27_prob_gain": 0.999998,
+          "L27_rank_before_after": [
+            3,
+            1
+          ],
+          "task_id": "t1_07_split_at_mut",
+          "retrieved_bricks": [
+            "self_g1_d1_07_split_at_mut"
+          ]
+        },
+        {
+          "target_token": ",",
+          "target_token_id": 11,
+          "bare": {
+            "L12": {
+              "target_prob": 1.8e-05,
+              "target_rank": 1240,
+              "top1_token": "ify"
+            },
+            "L18": {
+              "target_prob": 0.004864,
+              "target_rank": 27,
+              "top1_token": "Setter"
+            },
+            "L22": {
+              "target_prob": 0.938065,
+              "target_rank": 1,
+              "top1_token": ","
+            },
+            "L25": {
+              "target_prob": 7.8e-05,
+              "target_rank": 7,
+              "top1_token": ")]\n"
+            },
+            "L27": {
+              "target_prob": 0.094998,
+              "target_rank": 2,
+              "top1_token": ")]\n"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 2.1e-05,
+              "target_rank": 1204,
+              "top1_token": "ify"
+            },
+            "L18": {
+              "target_prob": 0.002442,
+              "target_rank": 46,
+              "top1_token": "Wrapper"
+            },
+            "L22": {
+              "target_prob": 0.999989,
+              "target_rank": 1,
+              "top1_token": ","
+            },
+            "L25": {
+              "target_prob": 0.97609,
+              "target_rank": 1,
+              "top1_token": ","
+            },
+            "L27": {
+              "target_prob": 1.0,
+              "target_rank": 1,
+              "top1_token": ","
+            }
+          },
+          "L27_prob_gain": 0.905002,
+          "L27_rank_before_after": [
+            2,
+            1
+          ],
+          "task_id": "t1_09_btreemap_ord",
+          "retrieved_bricks": [
+            "self_g1_d1_09_btreemap_ord"
+          ]
+        }
+      ]
+    },
+    "Gen2": {
+      "commit": "55e6612636935d932278659fd4b2953f6cdf3c07",
+      "admitted": true,
+      "gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "val_ok": 12,
+        "val_total": 16,
+        "baseline_val_ok": 8,
+        "val_lift": 4,
+        "nearmiss_ok": 8,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 16,
+        "sleep_lora": false
+      },
+      "brick_count": 16,
+      "pruned_bricks": [],
+      "policy": {
+        "gen": 2,
+        "max_bricks": 2,
+        "cascade_steps": 1,
+        "min_norm_score": 0.2
+      },
+      "discovery_log": [
+        {
+          "id": "d2_01_btree_deref",
+          "split": "discover_2bug",
+          "status": "solved_by_g1_bricks",
+          "attempts": 1
+        },
+        {
+          "id": "d2_02_hash_entry",
+          "split": "discover_2bug",
+          "status": "discovered_2bug_g2",
+          "attempts": 2,
+          "used_docs": false
+        },
+        {
+          "id": "d2_03_cell_matches",
+          "split": "discover_2bug",
+          "status": "unsolved",
+          "attempts": 6
+        },
+        {
+          "id": "d2_04_take_path",
+          "split": "discover_2bug",
+          "status": "solved_by_g1_bricks",
+          "attempts": 1
+        },
+        {
+          "id": "d2_05_boxslice_split",
+          "split": "discover_2bug",
+          "status": "discovered_2bug_g2",
+          "attempts": 2,
+          "used_docs": false
+        },
+        {
+          "id": "d2_06_pin_phantom",
+          "split": "discover_2bug",
+          "status": "unsolved",
+          "attempts": 6
+        },
+        {
+          "id": "d2_07_fnmut_sliceref",
+          "split": "discover_2bug",
+          "status": "unsolved",
+          "attempts": 6
+        },
+        {
+          "id": "d2_08_dyn_boxed",
+          "split": "discover_2bug",
+          "status": "discovered_2bug_g2",
+          "attempts": 5,
+          "used_docs": true
+        },
+        {
+          "id": "d2_09_deref_path",
+          "split": "discover_2bug",
+          "status": "solved_by_g1_bricks",
+          "attempts": 1
+        },
+        {
+          "id": "d2_10_entry_matches",
+          "split": "discover_2bug",
+          "status": "solved_by_g1_bricks",
+          "attempts": 1
+        },
+        {
+          "id": "d2_11_btree_cell",
+          "split": "discover_2bug",
+          "status": "unsolved",
+          "attempts": 6
+        },
+        {
+          "id": "d2_12_take_fnmut",
+          "split": "discover_2bug",
+          "status": "solved_by_g1_bricks",
+          "attempts": 1
+        }
+      ],
+      "held_out_test": {
+        "test_1bug_ok": 13,
+        "test_1bug_total": 15,
+        "test_2bug_ok": 7,
+        "test_2bug_total": 12,
+        "total_ok": 20,
+        "total": 27,
+        "pass_rate": 0.7407
+      },
+      "lens_discover_2bug": {
+        "generation": "Gen2_discover_2bug",
+        "total": 12,
+        "passed": 8,
+        "failed": 4,
+        "pass_rate": 0.6667,
+        "failure_stages": {
+          "compile": 3,
+          "anti_cheat": 1
+        },
+        "remaining_error_codes": {
+          "E0596": 1,
+          "E0392": 1,
+          "E0308": 1
+        },
+        "brick_used_pass": 8,
+        "brick_used_fail": 4,
+        "brick_unused_fail": 0,
+        "per_brick_stats": {
+          "self_g1_d1_03_as_deref": {
+            "pass": 2,
+            "fail": 0
+          },
+          "self_g1_d1_09_btreemap_ord": {
+            "pass": 1,
+            "fail": 1
+          },
+          "self_g2_d2_02_hash_entry": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g1_d1_10_hashmap_hash": {
+            "pass": 1,
+            "fail": 1
+          },
+          "self_g1_d1_14_matches": {
+            "pass": 1,
+            "fail": 1
+          },
+          "self_g1_d1_13_path_display": {
+            "pass": 2,
+            "fail": 0
+          },
+          "self_g1_d1_02_mem_take": {
+            "pass": 2,
+            "fail": 0
+          },
+          "self_g2_d2_05_boxslice_split": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g1_d1_07_split_at_mut": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g1_d1_04_phantom": {
+            "pass": 0,
+            "fail": 1
+          },
+          "self_g1_d1_06_slice_from_ref": {
+            "pass": 0,
+            "fail": 2
+          },
+          "self_g1_d1_12_fnmut": {
+            "pass": 1,
+            "fail": 1
+          },
+          "self_g2_d2_08_dyn_boxed": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g1_d1_11_boxed_slice": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g1_d1_15_entry_deref": {
+            "pass": 1,
+            "fail": 0
+          }
+        },
+        "diagnosis_signals": [
+          "multi_error_tasks_failing: need per-error-code multi-brick retrieval & cascade",
+          "brick_ignored_or_partial=4: check cascading secondary error or noisy brick"
+        ]
+      },
+      "layer_logit_lens_g0_to_g2": [
+        {
+          "target_token": ";\n\n",
+          "target_token_id": 401,
+          "bare": {
+            "L12": {
+              "target_prob": 0.000487,
+              "target_rank": 249,
+              "top1_token": "\u53ca\u5176"
+            },
+            "L18": {
+              "target_prob": 0.05605,
+              "target_rank": 2,
+              "top1_token": ";\n"
+            },
+            "L22": {
+              "target_prob": 0.904192,
+              "target_rank": 1,
+              "top1_token": ";\n\n"
+            },
+            "L25": {
+              "target_prob": 0.530875,
+              "target_rank": 1,
+              "top1_token": ";\n\n"
+            },
+            "L27": {
+              "target_prob": 0.437824,
+              "target_rank": 2,
+              "top1_token": ";\n"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 0.00043,
+              "target_rank": 274,
+              "top1_token": "/private"
+            },
+            "L18": {
+              "target_prob": 0.038715,
+              "target_rank": 2,
+              "top1_token": ";\n"
+            },
+            "L22": {
+              "target_prob": 0.914423,
+              "target_rank": 1,
+              "top1_token": ";\n\n"
+            },
+            "L25": {
+              "target_prob": 0.530978,
+              "target_rank": 1,
+              "top1_token": ";\n\n"
+            },
+            "L27": {
+              "target_prob": 0.622459,
+              "target_rank": 1,
+              "top1_token": ";\n\n"
+            }
+          },
+          "L27_prob_gain": 0.184635,
+          "L27_rank_before_after": [
+            2,
+            1
+          ],
+          "task_id": "t2_01_btree_deref",
+          "retrieved_bricks": [
+            "self_g1_d1_03_as_deref",
+            "self_g1_d1_09_btreemap_ord"
+          ]
+        },
+        {
+          "target_token": ";\n",
+          "target_token_id": 280,
+          "bare": {
+            "L12": {
+              "target_prob": 4.2e-05,
+              "target_rank": 1253,
+              "top1_token": "#create"
+            },
+            "L18": {
+              "target_prob": 0.32154,
+              "target_rank": 1,
+              "top1_token": ";\n"
+            },
+            "L22": {
+              "target_prob": 0.001699,
+              "target_rank": 2,
+              "top1_token": ";\n\n"
+            },
+            "L25": {
+              "target_prob": 0.119076,
+              "target_rank": 2,
+              "top1_token": ";\n\n"
+            },
+            "L27": {
+              "target_prob": 0.148047,
+              "target_rank": 2,
+              "top1_token": ";\n\n"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 3.4e-05,
+              "target_rank": 1646,
+              "top1_token": "#create"
+            },
+            "L18": {
+              "target_prob": 0.692162,
+              "target_rank": 1,
+              "top1_token": ";\n"
+            },
+            "L22": {
+              "target_prob": 0.619518,
+              "target_rank": 1,
+              "top1_token": ";\n"
+            },
+            "L25": {
+              "target_prob": 0.985619,
+              "target_rank": 1,
+              "top1_token": ";\n"
+            },
+            "L27": {
+              "target_prob": 0.99883,
+              "target_rank": 1,
+              "top1_token": ";\n"
+            }
+          },
+          "L27_prob_gain": 0.850783,
+          "L27_rank_before_after": [
+            2,
+            1
+          ],
+          "task_id": "t2_02_hash_entry",
+          "retrieved_bricks": [
+            "self_g2_d2_02_hash_entry",
+            "self_g1_d1_10_hashmap_hash"
+          ]
+        },
+        {
+          "target_token": " loc",
+          "target_token_id": 1329,
+          "bare": {
+            "L12": {
+              "target_prob": 0.0,
+              "target_rank": 79937,
+              "top1_token": "<|endoftext|>"
+            },
+            "L18": {
+              "target_prob": 0.0,
+              "target_rank": 32631,
+              "top1_token": " \n"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 4060,
+              "top1_token": " format"
+            },
+            "L25": {
+              "target_prob": 0.0,
+              "target_rank": 30,
+              "top1_token": " format"
+            },
+            "L27": {
+              "target_prob": 0.0,
+              "target_rank": 18,
+              "top1_token": " format"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 0.0,
+              "target_rank": 84325,
+              "top1_token": "<|endoftext|>"
+            },
+            "L18": {
+              "target_prob": 0.0,
+              "target_rank": 33437,
+              "top1_token": " \n"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 579,
+              "top1_token": " \n"
+            },
+            "L25": {
+              "target_prob": 0.227861,
+              "target_rank": 2,
+              "top1_token": " format"
+            },
+            "L27": {
+              "target_prob": 0.730763,
+              "target_rank": 1,
+              "top1_token": " loc"
+            }
+          },
+          "L27_prob_gain": 0.730763,
+          "L27_rank_before_after": [
+            18,
+            1
+          ],
+          "task_id": "t2_04_take_path",
+          "retrieved_bricks": [
+            "self_g1_d1_13_path_display",
+            "self_g1_d1_02_mem_take"
+          ]
+        }
+      ]
+    },
+    "Gen3": {
+      "commit": "771009a8eaed2f67afba6160d5e0c21d532f99dd",
+      "admitted": true,
+      "gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "val_ok": 13,
+        "val_total": 16,
+        "baseline_val_ok": 12,
+        "val_lift": 1,
+        "nearmiss_ok": 9,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 21,
+        "sleep_lora": false
+      },
+      "brick_count": 21,
+      "pruned_bricks": [],
+      "policy": {
+        "gen": 3,
+        "max_bricks": 2,
+        "cascade_steps": 2,
+        "min_norm_score": 0.2
+      },
+      "discovery_log": [
+        {
+          "id": "d2_01_btree_deref",
+          "split": "discover_2bug",
+          "status": "solved_by_cascade_g3"
+        },
+        {
+          "id": "d2_04_take_path",
+          "split": "discover_2bug",
+          "status": "solved_by_cascade_g3"
+        },
+        {
+          "id": "d2_09_deref_path",
+          "split": "discover_2bug",
+          "status": "solved_by_cascade_g3"
+        },
+        {
+          "id": "d2_10_entry_matches",
+          "split": "discover_2bug",
+          "status": "solved_by_cascade_g3"
+        },
+        {
+          "id": "d2_12_take_fnmut",
+          "split": "discover_2bug",
+          "status": "solved_by_cascade_g3"
+        }
+      ],
+      "held_out_test": {
+        "test_1bug_ok": 12,
+        "test_1bug_total": 15,
+        "test_2bug_ok": 7,
+        "test_2bug_total": 12,
+        "total_ok": 19,
+        "total": 27,
+        "pass_rate": 0.7037
+      },
+      "lens_final_test": {
+        "generation": "Gen3_heldout_summary",
+        "total": 27,
+        "passed": 19,
+        "failed": 8,
+        "pass_rate": 0.7037,
+        "failure_stages": {
+          "compile": 6,
+          "anti_cheat": 2
+        },
+        "remaining_error_codes": {
+          "E0308": 3,
+          "E0392": 2,
+          "E0599": 1
+        },
+        "brick_used_pass": 19,
+        "brick_used_fail": 7,
+        "brick_unused_fail": 1,
+        "per_brick_stats": {
+          "self_g1_d1_02_mem_take": {
+            "pass": 3,
+            "fail": 0
+          },
+          "self_g1_d1_03_as_deref": {
+            "pass": 3,
+            "fail": 0
+          },
+          "self_g1_d1_04_phantom": {
+            "pass": 0,
+            "fail": 2
+          },
+          "self_g1_d1_05_dyn_sized": {
+            "pass": 1,
+            "fail": 2
+          },
+          "self_g2_d2_08_dyn_boxed": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g1_d1_06_slice_from_ref": {
+            "pass": 1,
+            "fail": 4
+          },
+          "self_g1_d1_07_split_at_mut": {
+            "pass": 2,
+            "fail": 0
+          },
+          "self_g1_d1_09_btreemap_ord": {
+            "pass": 1,
+            "fail": 1
+          },
+          "self_g3_d2_01_btree_deref": {
+            "pass": 2,
+            "fail": 1
+          },
+          "self_g1_d1_10_hashmap_hash": {
+            "pass": 2,
+            "fail": 0
+          },
+          "self_g2_d2_02_hash_entry": {
+            "pass": 2,
+            "fail": 0
+          },
+          "self_g1_d1_11_boxed_slice": {
+            "pass": 1,
+            "fail": 1
+          },
+          "self_g1_d1_12_fnmut": {
+            "pass": 2,
+            "fail": 1
+          },
+          "self_g1_d1_13_path_display": {
+            "pass": 3,
+            "fail": 0
+          },
+          "self_g1_d1_14_matches": {
+            "pass": 2,
+            "fail": 1
+          },
+          "self_g1_d1_15_entry_deref": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g2_d2_05_boxslice_split": {
+            "pass": 1,
+            "fail": 0
+          },
+          "self_g3_d2_10_entry_matches": {
+            "pass": 1,
+            "fail": 0
+          }
+        },
+        "diagnosis_signals": [
+          "unmatched_failures=1: missing bricks or retrieval miss",
+          "multi_error_tasks_failing: need per-error-code multi-brick retrieval & cascade",
+          "brick_ignored_or_partial=7: check cascading secondary error or noisy brick"
+        ]
+      },
+      "layer_logit_lens_g0_to_g3": [
+        {
+          "target_token": " where",
+          "target_token_id": 1380,
+          "bare": {
+            "L12": {
+              "target_prob": 1.7e-05,
+              "target_rank": 1569,
+              "top1_token": "s"
+            },
+            "L18": {
+              "target_prob": 1e-06,
+              "target_rank": 15073,
+              "top1_token": "hood"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 37,
+              "top1_token": ";\n"
+            },
+            "L25": {
+              "target_prob": 0.0,
+              "target_rank": 58,
+              "top1_token": ";\n"
+            },
+            "L27": {
+              "target_prob": 0.0,
+              "target_rank": 15,
+              "top1_token": ";\n"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 1.2e-05,
+              "target_rank": 2673,
+              "top1_token": "s"
+            },
+            "L18": {
+              "target_prob": 8e-06,
+              "target_rank": 2689,
+              "top1_token": " {\n"
+            },
+            "L22": {
+              "target_prob": 0.243929,
+              "target_rank": 2,
+              "top1_token": ";\n"
+            },
+            "L25": {
+              "target_prob": 0.017954,
+              "target_rank": 2,
+              "top1_token": ";\n"
+            },
+            "L27": {
+              "target_prob": 0.880761,
+              "target_rank": 1,
+              "top1_token": " where"
+            }
+          },
+          "L27_prob_gain": 0.880761,
+          "L27_rank_before_after": [
+            15,
+            1
+          ],
+          "task_id": "t1_05_dyn_sized",
+          "retrieved_bricks": [
+            "self_g1_d1_05_dyn_sized",
+            "self_g2_d2_08_dyn_boxed"
+          ]
+        },
+        {
+          "target_token": "(std",
+          "target_token_id": 5194,
+          "bare": {
+            "L12": {
+              "target_prob": 6e-06,
+              "target_rank": 5290,
+              "top1_token": "()"
+            },
+            "L18": {
+              "target_prob": 2.6e-05,
+              "target_rank": 747,
+              "top1_token": "(&"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 75,
+              "top1_token": "(&"
+            },
+            "L25": {
+              "target_prob": 2.7e-05,
+              "target_rank": 16,
+              "top1_token": "(&"
+            },
+            "L27": {
+              "target_prob": 0.0,
+              "target_rank": 17,
+              "top1_token": "(val"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 7e-06,
+              "target_rank": 4789,
+              "top1_token": "(*"
+            },
+            "L18": {
+              "target_prob": 8.2e-05,
+              "target_rank": 285,
+              "top1_token": ".unwrap"
+            },
+            "L22": {
+              "target_prob": 1e-06,
+              "target_rank": 12,
+              "top1_token": "(&"
+            },
+            "L25": {
+              "target_prob": 0.196836,
+              "target_rank": 2,
+              "top1_token": "(&"
+            },
+            "L27": {
+              "target_prob": 0.592187,
+              "target_rank": 1,
+              "top1_token": "(std"
+            }
+          },
+          "L27_prob_gain": 0.592187,
+          "L27_rank_before_after": [
+            17,
+            1
+          ],
+          "task_id": "t1_06_slice_from_ref",
+          "retrieved_bricks": [
+            "self_g1_d1_06_slice_from_ref"
+          ]
+        },
+        {
+          "target_token": " (",
+          "target_token_id": 320,
+          "bare": {
+            "L12": {
+              "target_prob": 0.000479,
+              "target_rank": 266,
+              "top1_token": "\ub0a1"
+            },
+            "L18": {
+              "target_prob": 4e-06,
+              "target_rank": 316,
+              "top1_token": " mut"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 22,
+              "top1_token": " mut"
+            },
+            "L25": {
+              "target_prob": 7.1e-05,
+              "target_rank": 11,
+              "top1_token": " head"
+            },
+            "L27": {
+              "target_prob": 2e-06,
+              "target_rank": 3,
+              "top1_token": " head"
+            }
+          },
+          "with_brick": {
+            "L12": {
+              "target_prob": 0.000442,
+              "target_rank": 265,
+              "top1_token": "\ufffd\u59cb"
+            },
+            "L18": {
+              "target_prob": 1.2e-05,
+              "target_rank": 86,
+              "top1_token": " {"
+            },
+            "L22": {
+              "target_prob": 0.561227,
+              "target_rank": 1,
+              "top1_token": " ("
+            },
+            "L25": {
+              "target_prob": 0.977379,
+              "target_rank": 1,
+              "top1_token": " ("
+            },
+            "L27": {
+              "target_prob": 1.0,
+              "target_rank": 1,
+              "top1_token": " ("
+            }
+          },
+          "L27_prob_gain": 0.999998,
+          "L27_rank_before_after": [
+            3,
+            1
+          ],
+          "task_id": "t1_07_split_at_mut",
+          "retrieved_bricks": [
+            "self_g1_d1_07_split_at_mut"
+          ]
+        }
+      ]
+    },
+    "Gen4_SleepLoRA_ZeroBricks": {
+      "commit": "a0e6c6f37be58f81a68cb51bf85f24cbd90876df",
+      "admitted": true,
+      "gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "val_ok": 12,
+        "val_total": 16,
+        "baseline_val_ok": 4,
+        "val_lift": 8,
+        "nearmiss_ok": 9,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 0,
+        "sleep_lora": true
+      },
+      "brick_count": 0,
+      "sleep_lora_sha256": "6e30c3022f7ffc9dadfcc1b1c92e59de4dd0642974da73a947936310a153d64b",
+      "sleep_train_stats": {
+        "trained": true,
+        "num_train_samples": 63,
+        "epochs": 3,
+        "optimizer_steps": 48,
+        "lora_params": 3735552,
+        "start_layer": 16,
+        "rank": 8,
+        "alpha": 16.0,
+        "lambda_kl": 4.0,
+        "ce_loss_first5": 0.108,
+        "ce_loss_last5": 0.0012,
+        "kl_loss_last5": 0.00157,
+        "train_wall_s": 25.3
+      },
+      "discover_source_tasks": 21,
+      "discover_source_ids": [
+        "d1_02_mem_take",
+        "d1_03_as_deref",
+        "d1_04_phantom",
+        "d1_05_dyn_sized",
+        "d1_06_slice_from_ref",
+        "d1_07_split_at_mut",
+        "d1_09_btreemap_ord",
+        "d1_10_hashmap_hash",
+        "d1_11_boxed_slice",
+        "d1_12_fnmut",
+        "d1_13_path_display",
+        "d1_14_matches",
+        "d1_15_entry_deref",
+        "d2_01_btree_deref",
+        "d2_02_hash_entry",
+        "d2_04_take_path",
+        "d2_05_boxslice_split",
+        "d2_08_dyn_boxed",
+        "d2_09_deref_path",
+        "d2_10_entry_matches",
+        "d2_12_take_fnmut"
+      ],
+      "alpha_variants_verified": 42,
+      "kl_anchor_set": "BG_CALIBRATION_TEXTS_ONLY",
+      "policy": {
+        "gen": 4,
+        "max_bricks": 0,
+        "cascade_steps": 1,
+        "min_norm_score": 0.2,
+        "sleep_lora": true
+      },
+      "held_out_test": {
+        "test_1bug_ok": 13,
+        "test_1bug_total": 15,
+        "test_2bug_ok": 7,
+        "test_2bug_total": 12,
+        "total_ok": 20,
+        "total": 27,
+        "pass_rate": 0.7407
+      },
+      "held_out_test_plus_wake_bricks": {
+        "test_1bug_ok": 12,
+        "test_1bug_total": 15,
+        "test_2bug_ok": 8,
+        "test_2bug_total": 12,
+        "total_ok": 20,
+        "total": 27,
+        "pass_rate": 0.7407
+      },
+      "weight_layer_logit_lens_g0_to_g4": [
+        {
+          "target_token": "<U",
+          "target_token_id": 36397,
+          "gen0_frozen_weights": {
+            "L12": {
+              "target_prob": 5e-06,
+              "target_rank": 4412,
+              "top1_token": "KHR"
+            },
+            "L18": {
+              "target_prob": 2.1e-05,
+              "target_rank": 1430,
+              "top1_token": "<typename"
+            },
+            "L22": {
+              "target_prob": 0.13237,
+              "target_rank": 3,
+              "top1_token": ",\n"
+            },
+            "L25": {
+              "target_prob": 0.81458,
+              "target_rank": 1,
+              "top1_token": "<U"
+            },
+            "L27": {
+              "target_prob": 0.479032,
+              "target_rank": 1,
+              "top1_token": "<U"
+            }
+          },
+          "gen4_sleep_lora_weights": {
+            "L12": {
+              "target_prob": 5e-06,
+              "target_rank": 4412,
+              "top1_token": "KHR"
+            },
+            "L18": {
+              "target_prob": 7e-06,
+              "target_rank": 2759,
+              "top1_token": "<typename"
+            },
+            "L22": {
+              "target_prob": 0.738601,
+              "target_rank": 1,
+              "top1_token": "<U"
+            },
+            "L25": {
+              "target_prob": 0.997407,
+              "target_rank": 1,
+              "top1_token": "<U"
+            },
+            "L27": {
+              "target_prob": 0.888968,
+              "target_rank": 1,
+              "top1_token": "<U"
+            }
+          },
+          "L27_prob_gain": 0.409936,
+          "L27_rank_before_after": [
+            1,
+            1
+          ],
+          "task_id": "t1_04_phantom"
+        },
+        {
+          "target_token": " where",
+          "target_token_id": 1380,
+          "gen0_frozen_weights": {
+            "L12": {
+              "target_prob": 1.7e-05,
+              "target_rank": 1569,
+              "top1_token": "s"
+            },
+            "L18": {
+              "target_prob": 1e-06,
+              "target_rank": 15073,
+              "top1_token": "hood"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 37,
+              "top1_token": ";\n"
+            },
+            "L25": {
+              "target_prob": 0.0,
+              "target_rank": 58,
+              "top1_token": ";\n"
+            },
+            "L27": {
+              "target_prob": 0.0,
+              "target_rank": 15,
+              "top1_token": ";\n"
+            }
+          },
+          "gen4_sleep_lora_weights": {
+            "L12": {
+              "target_prob": 1.7e-05,
+              "target_rank": 1569,
+              "top1_token": "s"
+            },
+            "L18": {
+              "target_prob": 7e-06,
+              "target_rank": 3996,
+              "top1_token": " {\n"
+            },
+            "L22": {
+              "target_prob": 0.975106,
+              "target_rank": 1,
+              "top1_token": " where"
+            },
+            "L25": {
+              "target_prob": 0.999018,
+              "target_rank": 1,
+              "top1_token": " where"
+            },
+            "L27": {
+              "target_prob": 0.99318,
+              "target_rank": 1,
+              "top1_token": " where"
+            }
+          },
+          "L27_prob_gain": 0.99318,
+          "L27_rank_before_after": [
+            15,
+            1
+          ],
+          "task_id": "t1_05_dyn_sized"
+        },
+        {
+          "target_token": "checksum",
+          "target_token_id": 70740,
+          "gen0_frozen_weights": {
+            "L12": {
+              "target_prob": 0.0,
+              "target_rank": 42264,
+              "top1_token": "any"
+            },
+            "L18": {
+              "target_prob": 0.0,
+              "target_rank": 39861,
+              "top1_token": "   "
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 7683,
+              "top1_token": "   "
+            },
+            "L25": {
+              "target_prob": 0.0,
+              "target_rank": 9,
+              "top1_token": "   "
+            },
+            "L27": {
+              "target_prob": 0.0,
+              "target_rank": 14,
+              "top1_token": "   "
+            }
+          },
+          "gen4_sleep_lora_weights": {
+            "L12": {
+              "target_prob": 0.0,
+              "target_rank": 42264,
+              "top1_token": "any"
+            },
+            "L18": {
+              "target_prob": 0.0,
+              "target_rank": 29640,
+              "top1_token": "}\n"
+            },
+            "L22": {
+              "target_prob": 1e-06,
+              "target_rank": 49,
+              "top1_token": "   "
+            },
+            "L25": {
+              "target_prob": 0.914246,
+              "target_rank": 1,
+              "top1_token": "checksum"
+            },
+            "L27": {
+              "target_prob": 0.997776,
+              "target_rank": 1,
+              "top1_token": "checksum"
+            }
+          },
+          "L27_prob_gain": 0.997776,
+          "L27_rank_before_after": [
+            14,
+            1
+          ],
+          "task_id": "t1_06_slice_from_ref"
+        }
+      ]
+    }
+  },
+  "final_admitted_wake_bricks": [
+    {
+      "brick_id": "self_g1_d1_02_mem_take",
+      "source_task_id": "d1_02_mem_take",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0507"
+      ],
+      "error_headline": "error[E0507]: cannot move out of `pkt.body` which is behind a mutable reference",
+      "buggy_snippet": "struct Packet { body: String }\nfn take_body(pkt: &mut Packet) -> String {\n    pkt.body\n}",
+      "fixed_snippet": "struct Packet { body: String }\nfn take_body(pkt: &mut Packet) -> String {\n    pkt.body.clone()\n}",
+      "diff_removed": [
+        "pkt.body"
+      ],
+      "diff_added": [
+        "pkt.body.clone()"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_03_as_deref",
+      "source_task_id": "d1_03_as_deref",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0308"
+      ],
+      "error_headline": "error[E0308]: mismatched types",
+      "buggy_snippet": "fn peek_name(slot: &Option<String>) -> Option<&str> {\n    slot.as_ref()\n}",
+      "fixed_snippet": "fn peek_name(slot: &Option<String>) -> Option<&str> {\n    slot.as_ref().map(|x| x.as_str())\n}",
+      "diff_removed": [
+        "slot.as_ref()"
+      ],
+      "diff_added": [
+        "slot.as_ref().map(|x| x.as_str())"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_04_phantom",
+      "source_task_id": "d1_04_phantom",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0392",
+        "E0308"
+      ],
+      "error_headline": "error[E0392]: type parameter `T` is never used",
+      "buggy_snippet": "use std::marker::PhantomData;\nstruct Handle<T> {\n    raw: u32,\n    _m: u8,\n}",
+      "fixed_snippet": "use std::marker::PhantomData;\n\nstruct Handle<T> {\n    raw: u32,\n    _m: PhantomData<T>,\n}",
+      "diff_removed": [
+        "_m: u8,"
+      ],
+      "diff_added": [
+        "_m: PhantomData<T>,"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_10_hashmap_hash",
+      "source_task_id": "d1_10_hashmap_hash",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0277"
+      ],
+      "error_headline": "error[E0277]: the trait bound `TagId: Eq` is not satisfied",
+      "buggy_snippet": "use std::collections::HashMap;\n#[derive(PartialEq)]\nstruct TagId(u64);",
+      "fixed_snippet": "use std::collections::HashMap;\n#[derive(PartialEq, Eq, Hash)]\nstruct TagId(u64);",
+      "diff_removed": [
+        "#[derive(PartialEq)]"
+      ],
+      "diff_added": [
+        "#[derive(PartialEq, Eq, Hash)]"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_12_fnmut",
+      "source_task_id": "d1_12_fnmut",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0594"
+      ],
+      "error_headline": "error[E0594]: cannot assign to `s`, as it is a captured variable in a `Fn` closure",
+      "buggy_snippet": "fn run_twice<F: Fn(i32) -> i32>(mut cb: F) -> i32 { cb(2) + cb(3) }",
+      "fixed_snippet": "fn run_twice<F: FnMut(i32) -> i32>(mut cb: F) -> i32 { cb(2) + cb(3) }",
+      "diff_removed": [
+        "fn run_twice<F: Fn(i32) -> i32>(mut cb: F) -> i32 { cb(2) + cb(3) }"
+      ],
+      "diff_added": [
+        "fn run_twice<F: FnMut(i32) -> i32>(mut cb: F) -> i32 { cb(2) + cb(3) }"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_13_path_display",
+      "source_task_id": "d1_13_path_display",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0277"
+      ],
+      "error_headline": "error[E0277]: `Path` doesn't implement `std::fmt::Display`",
+      "buggy_snippet": "use std::path::Path;\nfn show_dir(dir: &Path) -> String {\n    format!(\"{}\", dir)\n}",
+      "fixed_snippet": "use std::path::Path;\nfn show_dir(dir: &Path) -> String {\n    dir.display().to_string()\n}",
+      "diff_removed": [
+        "format!(\"{}\", dir)"
+      ],
+      "diff_added": [
+        "dir.display().to_string()"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_14_matches",
+      "source_task_id": "d1_14_matches",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0369"
+      ],
+      "error_headline": "error[E0369]: binary operation `==` cannot be applied to type `Phase`",
+      "buggy_snippet": "enum Phase { Warm, Ready }\nfn is_ready(ph: &Phase) -> bool {\n    *ph == Phase::Ready\n}",
+      "fixed_snippet": "#[derive(PartialEq)]\nenum Phase { Warm, Ready }\n\nfn is_ready(ph: &Phase) -> bool {\n    *ph == Phase::Ready\n}",
+      "diff_removed": [
+        "enum Phase { Warm, Ready }"
+      ],
+      "diff_added": [
+        "#[derive(PartialEq)]",
+        "enum Phase { Warm, Ready }"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_15_entry_deref",
+      "source_task_id": "d1_15_entry_deref",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0368"
+      ],
+      "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `&mut usize`",
+      "buggy_snippet": "use std::collections::HashMap;\nfn add_hit(tbl: &mut HashMap<&'static str, usize>, key: &'static str) {\n    tbl.entry(key).or_insert(0) += 1;\n}",
+      "fixed_snippet": "use std::collections::HashMap;\n\nfn add_hit(tbl: &mut HashMap<&'static str, usize>, key: &'static str) {\n    *tbl.entry(key).or_insert(0) += 1;\n}",
+      "diff_removed": [
+        "tbl.entry(key).or_insert(0) += 1;"
+      ],
+      "diff_added": [
+        "*tbl.entry(key).or_insert(0) += 1;"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_05_dyn_sized",
+      "source_task_id": "d1_05_dyn_sized",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 23,
+      "used_local_docs": true,
+      "error_codes": [
+        "E0038",
+        "E0308"
+      ],
+      "error_headline": "error[E0038]: the trait `Runner` is not dyn compatible",
+      "buggy_snippet": "trait Runner {\n    fn score(&self) -> i32;\n    fn fresh() -> Self;\n}\nstruct Fast;\nimpl Runner for Fast { fn score(&self) -> i32 { 7 } fn fresh() -> Self { Fast } }\nfn eval_runner(r: &dyn Runner) -> i32 { r.score() }",
+      "fixed_snippet": "trait Runner {\n    fn score(&self) -> i32;\nfn fresh() -> Self where Self: Sized;\n}\nstruct Fast;\nimpl Runner for Fast { fn score(&self) -> i32 { 7 } fn fresh() -> Self { Fast } }\nfn eval_runner(r: &dyn Runner) -> i32 { r.score() }",
+      "diff_removed": [
+        "fn fresh() -> Self;"
+      ],
+      "diff_added": [
+        "fn fresh() -> Self where Self: Sized;"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_06_slice_from_ref",
+      "source_task_id": "d1_06_slice_from_ref",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 21,
+      "used_local_docs": true,
+      "error_codes": [
+        "E0308"
+      ],
+      "error_headline": "error[E0308]: mismatched types",
+      "buggy_snippet": "fn total_len(buf: &[u8]) -> usize { buf.len() }\nfn one_byte(ch: &u8) -> usize {\n    total_len(ch)\n}",
+      "fixed_snippet": "fn total_len(buf: &[u8]) -> usize { buf.len() }\nfn one_byte(ch: &u8) -> usize {\ntotal_len(std::slice::from_ref(ch))\n}",
+      "diff_removed": [
+        "total_len(ch)"
+      ],
+      "diff_added": [
+        "total_len(std::slice::from_ref(ch))"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_07_split_at_mut",
+      "source_task_id": "d1_07_split_at_mut",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 3,
+      "used_local_docs": true,
+      "error_codes": [
+        "E0499"
+      ],
+      "error_headline": "error[E0499]: cannot borrow `*arr` as mutable more than once at a time",
+      "buggy_snippet": "fn nudge(arr: &mut [i32]) {\n    let a = &mut arr[..2];\n    let b = &mut arr[2..];\n    a[0] += 3;\n    b[0] += 5;\n}",
+      "fixed_snippet": "fn nudge(arr: &mut [i32]) {\n    let (a, b) = arr.split_at_mut(2);\n    a[0] += 3;\n    b[0] += 5;\n}",
+      "diff_removed": [
+        "let a = &mut arr[..2];",
+        "let b = &mut arr[2..];"
+      ],
+      "diff_added": [
+        "let (a, b) = arr.split_at_mut(2);"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_09_btreemap_ord",
+      "source_task_id": "d1_09_btreemap_ord",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 10,
+      "used_local_docs": true,
+      "error_codes": [
+        "E0277"
+      ],
+      "error_headline": "error[E0277]: the trait bound `Rank: Ord` is not satisfied",
+      "buggy_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq)]\nstruct Rank(u32);",
+      "fixed_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Rank(u32);",
+      "diff_removed": [
+        "#[derive(PartialEq, Eq)]"
+      ],
+      "diff_added": [
+        "#[derive(PartialEq, Eq, Ord, PartialOrd)]"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g1_d1_11_boxed_slice",
+      "source_task_id": "d1_11_boxed_slice",
+      "discovered_in_gen": 1,
+      "discovery_attempts": 3,
+      "used_local_docs": true,
+      "error_codes": [
+        "E0308"
+      ],
+      "error_headline": "error[E0308]: mismatched types",
+      "buggy_snippet": "fn seal_vec(items: Vec<u16>) -> Box<[u16]> {\n    Box::new(items)\n}",
+      "fixed_snippet": "fn seal_vec(items: Vec<u16>) -> Box<[u16]> {\n    items.into_boxed_slice()\n}",
+      "diff_removed": [
+        "Box::new(items)"
+      ],
+      "diff_added": [
+        "items.into_boxed_slice()"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g2_d2_02_hash_entry",
+      "source_task_id": "d2_02_hash_entry",
+      "discovered_in_gen": 2,
+      "discovery_attempts": 2,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0599",
+        "E0067",
+        "E0277"
+      ],
+      "error_headline": "error[E0599]: the method `entry` exists for mutable reference `&mut HashMap<Bucket, usize>`, but its trait bounds were not satisfied",
+      "buggy_snippet": "use std::collections::HashMap;\n#[derive(PartialEq)]\nstruct Bucket(u32);\nfn bump_bucket(m: &mut HashMap<Bucket, usize>, k: Bucket) {\n    m.entry(k).or_insert(0) += 1;\n}",
+      "fixed_snippet": "use std::collections::HashMap;\n#[derive(PartialEq, Eq, Hash)]\nstruct Bucket(u32);\nfn bump_bucket(m: &mut HashMap<Bucket, usize>, k: Bucket) {\n    *m.entry(k).or_insert(0) += 1;\n}",
+      "diff_removed": [
+        "#[derive(PartialEq)]",
+        "m.entry(k).or_insert(0) += 1;"
+      ],
+      "diff_added": [
+        "#[derive(PartialEq, Eq, Hash)]",
+        "*m.entry(k).or_insert(0) += 1;"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g2_d2_05_boxslice_split",
+      "source_task_id": "d2_05_boxslice_split",
+      "discovered_in_gen": 2,
+      "discovery_attempts": 2,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0308",
+        "E0499"
+      ],
+      "error_headline": "error[E0308]: mismatched types",
+      "buggy_snippet": "fn lock_buf(v: Vec<i32>) -> Box<[i32]> { Box::new(v) }\nfn tweak(s: &mut [i32]) {\n    let l = &mut s[..1];\n    let r = &mut s[1..];\n    l[0] += 10;\n    r[0] += 20;\n}",
+      "fixed_snippet": "fn lock_buf(v: Vec<i32>) -> Box<[i32]> {\n    v.into_boxed_slice()\n}\n\nfn tweak(s: &mut [i32]) {\n    let (l, r) = s.split_at_mut(1);\n    l[0] += 10;\n    r[0] += 20;\n}",
+      "diff_removed": [
+        "fn lock_buf(v: Vec<i32>) -> Box<[i32]> { Box::new(v) }",
+        "let l = &mut s[..1];",
+        "let r = &mut s[1..];"
+      ],
+      "diff_added": [
+        "fn lock_buf(v: Vec<i32>) -> Box<[i32]> {",
+        "v.into_boxed_slice()",
+        "}",
+        "let (l, r) = s.split_at_mut(1);"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g2_d2_08_dyn_boxed",
+      "source_task_id": "d2_08_dyn_boxed",
+      "discovered_in_gen": 2,
+      "discovery_attempts": 5,
+      "used_local_docs": true,
+      "error_codes": [
+        "E0038",
+        "E0308"
+      ],
+      "error_headline": "error[E0038]: the trait `Metric` is not dyn compatible",
+      "buggy_snippet": "trait Metric {\n    fn val(&self) -> usize;\n    fn zero() -> Self;\n}\nstruct Count(usize);\nimpl Metric for Count { fn val(&self) -> usize { self.0 } fn zero() -> Self { Count(0) } }\nfn freeze_vals(v: Vec<usize>) -> Box<[usize]> { Box::new(v) }\nfn read_m(m: &dyn Metric) -> usize { m.val() }",
+      "fixed_snippet": "trait Metric {\n    fn val(&self) -> usize;\n    fn zero() -> Self where Self: Sized;\n}\nstruct Count(usize);\nimpl Metric for Count { fn val(&self) -> usize { self.0 } fn zero() -> Self { Count(0) } }\nfn freeze_vals(v: Vec<usize>) -> Box<[usize]> {\n    v.into_boxed_slice()\n}\nfn read_m(m: &dyn Metric) -> usize { m.val() }",
+      "diff_removed": [
+        "fn zero() -> Self;",
+        "fn freeze_vals(v: Vec<usize>) -> Box<[usize]> { Box::new(v) }"
+      ],
+      "diff_added": [
+        "fn zero() -> Self where Self: Sized;",
+        "fn freeze_vals(v: Vec<usize>) -> Box<[usize]> {",
+        "v.into_boxed_slice()",
+        "}"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g3_d2_01_btree_deref",
+      "source_task_id": "d2_01_btree_deref",
+      "discovered_in_gen": 3,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0308",
+        "E0277"
+      ],
+      "error_headline": "error[E0308]: mismatched types",
+      "buggy_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq)]\nstruct Slot(u32);\nfn read_opt(o: &Option<String>) -> Option<&str> { o.as_ref() }",
+      "fixed_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Slot(u32);\nfn read_opt(o: &Option<String>) -> Option<&str> { o.as_ref().map(|x| x.as_str()) }",
+      "diff_removed": [
+        "#[derive(PartialEq, Eq)]",
+        "fn read_opt(o: &Option<String>) -> Option<&str> { o.as_ref() }"
+      ],
+      "diff_added": [
+        "#[derive(PartialEq, Eq, Ord, PartialOrd)]",
+        "fn read_opt(o: &Option<String>) -> Option<&str> { o.as_ref().map(|x| x.as_str()) }"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g3_d2_04_take_path",
+      "source_task_id": "d2_04_take_path",
+      "discovered_in_gen": 3,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0277",
+        "E0507"
+      ],
+      "error_headline": "error[E0277]: `Path` doesn't implement `std::fmt::Display`",
+      "buggy_snippet": "use std::path::Path;\nstruct LogBuf { msg: String }\nfn extract_msg(lb: &mut LogBuf) -> String { lb.msg }\nfn path_str(p: &Path) -> String { format!(\"{}\", p) }",
+      "fixed_snippet": "use std::path::Path;\nstruct LogBuf { msg: String}\nfn extract_msg(lb: &mut LogBuf) -> String {\n    lb.msg.clone()\n}\nfn path_str(p: &Path) -> String {\n    p.display().to_string()\n}",
+      "diff_removed": [
+        "struct LogBuf { msg: String }",
+        "fn extract_msg(lb: &mut LogBuf) -> String { lb.msg }",
+        "fn path_str(p: &Path) -> String { format!(\"{}\", p) }"
+      ],
+      "diff_added": [
+        "struct LogBuf { msg: String}",
+        "fn extract_msg(lb: &mut LogBuf) -> String {",
+        "lb.msg.clone()",
+        "}"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g3_d2_09_deref_path",
+      "source_task_id": "d2_09_deref_path",
+      "discovered_in_gen": 3,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0308",
+        "E0277"
+      ],
+      "error_headline": "error[E0308]: mismatched types",
+      "buggy_snippet": "use std::path::Path;\nfn as_view(x: &Option<String>) -> Option<&str> { x.as_ref() }\nfn render_p(p: &Path) -> String { format!(\"{}\", p) }",
+      "fixed_snippet": "use std::path::Path;\n\nfn as_view(x: &Option<String>) -> Option<&str> {\n    x.as_ref().map(|x| x.as_str())\n}\n\nfn render_p(p: &Path) -> String {\n    p.display().to_string()\n}",
+      "diff_removed": [
+        "fn as_view(x: &Option<String>) -> Option<&str> { x.as_ref() }",
+        "fn render_p(p: &Path) -> String { format!(\"{}\", p) }"
+      ],
+      "diff_added": [
+        "fn as_view(x: &Option<String>) -> Option<&str> {",
+        "x.as_ref().map(|x| x.as_str())",
+        "}",
+        "fn render_p(p: &Path) -> String {"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g3_d2_10_entry_matches",
+      "source_task_id": "d2_10_entry_matches",
+      "discovered_in_gen": 3,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0369",
+        "E0368"
+      ],
+      "error_headline": "error[E0369]: binary operation `==` cannot be applied to type `Kind`",
+      "buggy_snippet": "use std::collections::HashMap;\nenum Kind { Hit, Miss }\nfn is_hit(k: &Kind) -> bool { *k == Kind::Hit }\nfn rec(m: &mut HashMap<&'static str, usize>, k: &Kind) {\n    if is_hit(k) { m.entry(\"h\").or_insert(0) += 1; }\n}",
+      "fixed_snippet": "use std::collections::HashMap;\n\n#[derive(PartialEq)]\nenum Kind { Hit, Miss }\n\nfn is_hit(k: &Kind) -> bool {\n    *k == Kind::Hit\n}\n\nfn rec(m: &mut HashMap<&'static str, usize>, k: &Kind) {\n    if is_hit(k) { *m.entry(\"h\").or_insert(0) += 1; }\n}",
+      "diff_removed": [
+        "fn is_hit(k: &Kind) -> bool { *k == Kind::Hit }",
+        "if is_hit(k) { m.entry(\"h\").or_insert(0) += 1; }"
+      ],
+      "diff_added": [
+        "#[derive(PartialEq)]",
+        "fn is_hit(k: &Kind) -> bool {",
+        "*k == Kind::Hit",
+        "}"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    },
+    {
+      "brick_id": "self_g3_d2_12_take_fnmut",
+      "source_task_id": "d2_12_take_fnmut",
+      "discovered_in_gen": 3,
+      "discovery_attempts": 1,
+      "used_local_docs": false,
+      "error_codes": [
+        "E0507",
+        "E0594"
+      ],
+      "error_headline": "error[E0507]: cannot move out of `h.val` which is behind a mutable reference",
+      "buggy_snippet": "struct Holder { val: String }\nfn pull(h: &mut Holder) -> String { h.val }\nfn apply_two<F: Fn(usize) -> usize>(mut f: F, n: usize) -> usize { f(n) + f(n) }",
+      "fixed_snippet": "struct Holder { val: String }\nfn pull(h: &mut Holder) -> String {\n    h.val.clone()\n}\nfn apply_two<F: FnMut(usize) -> usize>(mut f: F, n: usize) -> usize { f(n) + f(n) }",
+      "diff_removed": [
+        "fn pull(h: &mut Holder) -> String { h.val }",
+        "fn apply_two<F: Fn(usize) -> usize>(mut f: F, n: usize) -> usize { f(n) + f(n) }"
+      ],
+      "diff_added": [
+        "fn pull(h: &mut Holder) -> String {",
+        "h.val.clone()",
+        "}",
+        "fn apply_two<F: FnMut(usize) -> usize>(mut f: F, n: usize) -> usize { f(n) + f(n) }"
+      ],
+      "verified_rustc_exit0": true,
+      "human_authored": false
+    }
+  ],
+  "git_log": [
+    "*   a0e6c6f merge pr/gen-4-sleep (PoM admitted: 0-brick weight upgrade)",
+    "|\\  ",
+    "| * 48a88ae pr/gen-4-sleep: KL-guarded Sleep-LoRA (63 DISCOVER pairs, 0 bricks)",
+    "|/  ",
+    "*   771009a merge pr/gen-3 (PoM admitted)",
+    "|\\  ",
+    "| * 020c3b6 pr/gen-3: 21 bricks + 2-step compiler cascade",
+    "|/  ",
+    "*   55e6612 merge pr/gen-2 (PoM admitted)",
+    "|\\  ",
+    "| * 404b607 pr/gen-2: 16 bricks + multi-error retrieval",
+    "|/  ",
+    "*   bc1fdf1 merge pr/gen-1 (PoM admitted)",
+    "|\\  ",
+    "| * e333644 pr/gen-1: 13 self-discovered bricks",
+    "|/  ",
+    "* e3e8d31 gen0: bare anchor (0 bricks)"
+  ]
+}

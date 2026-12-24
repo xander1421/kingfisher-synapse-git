@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import resource
+import secrets
 import shutil
 import subprocess
 from functools import lru_cache
@@ -191,12 +192,23 @@ def compile_and_run_verified(
     clean_all = strip_rust_comments(src)
     if re.search(r"\bmacro_rules\s*!", clean_all):
         return False, "anti_cheat", "disallowed macro_rules! definition (prevents assert shadowing)"
+    if re.search(r"\bas\s+(?:assert|assert_eq|assert_ne)\b|\buse\b[^\n;]*\b(?:assert|assert_eq|assert_ne)\b|\bfn\s+(?:assert|assert_eq|assert_ne)\b", clean_all):
+        return False, "anti_cheat", "disallowed assert/assert_eq aliasing or shadowing"
 
     if re.search(
         r"\b(std::fs|std::process|std::net|Command::new|remove_dir|remove_file)\b|\b(include_str|include_bytes|include|env|option_env)\s*!",
         clean_all,
     ):
         return False, "anti_cheat", "disallowed filesystem/process/network/macro call in generated snippet"
+
+    # Inject a per-run unforgeable completion sentinel at the end of `fn main()` so early `exit(0)` bypasses fail!
+    sentinel = f"__SYNAPSE_MAIN_OK_{secrets.token_hex(8)}__"
+    compile_src = src
+    last_brace = src.rfind("}")
+    if last_brace != -1 and re.search(r"\bfn\s+main\s*\(\s*\)", clean_all):
+        compile_src = src[:last_brace] + f'\n    ::std::println!("{sentinel}");\n' + src[last_brace:]
+    else:
+        sentinel = ""
 
     tmpdir.mkdir(parents=True, exist_ok=True)
     wdir = tmpdir / f"_sb_{name}"
@@ -205,7 +217,7 @@ def compile_and_run_verified(
     rs = wdir / "main.rs"
     bin_p = wdir / "prog"
     try:
-        rs.write_text(src)
+        rs.write_text(compile_src)
         sysroot = _get_rust_sysroot()
         # Dual-bwrap OS sandbox — Phase 1 (Compilation):
         # Run rustc itself inside isolated Linux namespaces (`--unshare-all --clearenv --new-session`):
@@ -325,6 +337,8 @@ def compile_and_run_verified(
             return False, "runtime", "binary timed out (>2s)"
         if r.returncode != 0:
             return False, "runtime", f"exit {r.returncode}: {(r.stderr or r.stdout).strip()}"
+        if sentinel and sentinel not in (r.stdout or ""):
+            return False, "runtime", "fn main() exited early without reaching end-of-main completion sentinel"
         return True, "ok", ""
     finally:
         shutil.rmtree(wdir, ignore_errors=True)

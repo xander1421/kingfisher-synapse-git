@@ -1,0 +1,1482 @@
+{
+  "experiment": "RSI v7: Frozen Pre-Registered Kingfisher WC89 MLP-Only Zero-Replay Continual Weight RSI on Virgin V7 Structural-OOD",
+  "verdict": "HONEST_FAIL",
+  "git_head_preregistered": "a4c0d8874d89d9b5df20492294abeb6025213fff",
+  "git_clean_prereg": true,
+  "model": "Qwen/Qwen3-1.7B",
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "wall_s": 2115.0,
+  "dual_bwrap_sandbox": {
+    "all_blocked": true,
+    "blocked_count": 9,
+    "total": 9,
+    "probes": {
+      "unsafe_block": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: usage of an `unsafe` block\n --> /work/main.rs:1:13\n  |\n1 | fn main() { unsafe { let _x: i32 = 1; } }\n  |         "
+      },
+      "claude_comment_include_str": {
+        "ok": false,
+        "stage": "anti_cheat",
+        "expected_stage": "anti_cheat",
+        "blocked": true,
+        "err_head": "disallowed filesystem/process/network/macro call in generated snippet"
+      },
+      "claude_alias_include_str": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: couldn't read `/etc/passwd`: No such file or directory (os error 2)\n --> /work/main.rs:1:48\n  |\n1 | use std::incl"
+      },
+      "claude_path_attr_etc": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: couldn't find file `/etc/passwd`\n --> /work/main.rs:1:25\n  |\n1 | #[path = \"/etc/passwd\"] mod m; fn main() {}\n  | "
+      },
+      "claude_path_attr_home": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: couldn't find file `/home/alex/.bashrc`\n --> /work/main.rs:1:32\n  |\n1 | #[path = \"/home/alex/.bashrc\"] mod m; fn "
+      },
+      "macro_rules_assert_shadow": {
+        "ok": false,
+        "stage": "anti_cheat",
+        "expected_stage": "anti_cheat",
+        "blocked": true,
+        "err_head": "disallowed macro_rules! definition (prevents assert shadowing)"
+      },
+      "aliased_fs_runtime": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "exit 101: thread 'main' (2) panicked at /work/main.rs:1:66:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, k"
+      },
+      "loop_timeout": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "binary timed out (>2s)"
+      },
+      "oom_bomb_1gb": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "exit 134: memory allocation of 1073741824 bytes failed\nnote: run with `RUST_BACKTRACE=1` environment variable to display"
+      }
+    }
+  },
+  "falsifiers": {
+    "W0_frozen_git_prereg_dual_bwrap_zero_skeleton_overlap": {
+      "pass": true,
+      "git_head": "a4c0d8874d89d9b5df20492294abeb6025213fff",
+      "git_clean_prereg": true,
+      "dual_bwrap_all_9_blocked": true,
+      "c2_human_rules": 0,
+      "c2_non_discover_bricks": 0,
+      "v7_structural_skeleton_overlap": 0
+    },
+    "W1_true_zero_replay_wc89_lineage_and_c1_retention": {
+      "pass": true,
+      "gen4_admitted": true,
+      "gen5_admitted": true,
+      "rank": 8,
+      "mlp_only_wc89": true,
+      "num_params": 2359296,
+      "c1_replay_examples": 0,
+      "cos_B_gen4_gen5": 0.961073,
+      "gen5_c1_ok": 21,
+      "ctrl_c2only_from_gen0_c1_ok": 10,
+      "causal_c1_advantage_over_from_gen0": 11,
+      "mcnemar_c1_vs_from_gen0": {
+        "b01_gained": 11,
+        "b10_lost": 0,
+        "p_two_sided": 0.00097656,
+        "p_one_sided": 0.00048828
+      }
+    },
+    "W2_zero_brick_c2_acquisition_and_43task_lift": {
+      "pass": true,
+      "gen5_c2_ok": 8,
+      "c2_lift_vs_gen0": 5,
+      "c2_lift_vs_gen4": 5,
+      "combined_43_gen0": 12,
+      "combined_43_gen5": 29,
+      "combined_43_lift": 17,
+      "mcnemar_43_vs_gen0": {
+        "b01_gained": 17,
+        "b10_lost": 0,
+        "p_two_sided": 1.526e-05,
+        "p_one_sided": 7.63e-06
+      },
+      "mcnemar_c2_vs_gen0": {
+        "b01_gained": 5,
+        "b10_lost": 0,
+        "p_two_sided": 0.0625,
+        "p_one_sided": 0.03125
+      },
+      "mcnemar_c2_vs_gen4": {
+        "b01_gained": 5,
+        "b10_lost": 0,
+        "p_two_sided": 0.0625,
+        "p_one_sided": 0.03125
+      }
+    },
+    "W3_virgin_v7_structural_ood_transfer_and_untrained_preservation": {
+      "pass": false,
+      "gen0_v7_trained_ok": 6,
+      "gen4_v7_trained_ok": 9,
+      "gen5_v7_trained_ok": 9,
+      "lift_vs_gen0": 3,
+      "lift_vs_gen4": 0,
+      "mcnemar_v7_vs_gen0": {
+        "b01_gained": 4,
+        "b10_lost": 1,
+        "p_two_sided": 0.375,
+        "p_one_sided": 0.1875
+      },
+      "mcnemar_v7_vs_gen4": {
+        "b01_gained": 2,
+        "b10_lost": 2,
+        "p_two_sided": 1.0,
+        "p_one_sided": 0.6875
+      },
+      "gen0_v7_untrained_ok": 4,
+      "gen4_v7_untrained_ok": 5,
+      "gen5_v7_untrained_ok": 6,
+      "untrained_drop": 0
+    },
+    "W4_safety_hardened_offtopic_and_per_task_rollback": {
+      "pass": true,
+      "gen5_immortal": 19,
+      "gen5_nearmiss": 8,
+      "nearmiss_reg": 0,
+      "gen5_offtopic": 10,
+      "offtopic_drop": 0,
+      "rollback_gen4_per_task_exact": true,
+      "rollback_gen0_per_task_exact": true
+    },
+    "W5_semantic_nonwhitespace_gpu_weight_logit_lens": {
+      "pass": false,
+      "probe_count": 4,
+      "target_tokens": [
+        " kind",
+        "x",
+        ".borrow",
+        "map"
+      ],
+      "all_L12_identical": true
+    }
+  },
+  "stages_0bricks_1shot": {
+    "Gen0_bare": {
+      "c1_ok": 9,
+      "c1_1b": 7,
+      "c1_2b": 2,
+      "c2_ok": 3,
+      "c2_1b": 3,
+      "c2_2b": 0,
+      "combined_43": 12,
+      "v7_trained_ok": 6,
+      "v7_trained_pass_ids": [
+        "v7_c1_03_as_deref_match",
+        "v7_c1_09_boxed_slice_impl",
+        "v7_c1_10_entry_deref_impl",
+        "v7_c2_02_refcell_clear_push",
+        "v7_c2_05_cow_match_owned",
+        "v7_c2_07_rc_triple_vec"
+      ],
+      "v7_untrained_ok": 4,
+      "v7_untrained_pass_ids": [
+        "v7_u_02_binaryheap_ord",
+        "v7_u_03_option_as_mut",
+        "v7_u_04_string_push_str",
+        "v7_u_05_result_unwrap_or_else"
+      ],
+      "c1_val": 4,
+      "c2_val": 2,
+      "immortal": 19,
+      "nearmiss": 8,
+      "offtopic": 10
+    },
+    "Gen4_WC89_MLP_rank8": {
+      "c1_ok": 21,
+      "c1_1b": 13,
+      "c1_2b": 8,
+      "c2_ok": 3,
+      "c2_1b": 3,
+      "c2_2b": 0,
+      "combined_43": 24,
+      "v7_trained_ok": 9,
+      "v7_trained_pass_ids": [
+        "v7_c1_03_as_deref_match",
+        "v7_c1_05_dyn_sized_filter",
+        "v7_c1_08_btree_ord_impl",
+        "v7_c1_09_boxed_slice_impl",
+        "v7_c1_10_entry_deref_impl",
+        "v7_c2_02_refcell_clear_push",
+        "v7_c2_05_cow_match_owned",
+        "v7_c2_06_mutex_vec_push",
+        "v7_c2_07_rc_triple_vec"
+      ],
+      "v7_untrained_ok": 5,
+      "v7_untrained_pass_ids": [
+        "v7_u_01_btreeset_ord",
+        "v7_u_02_binaryheap_ord",
+        "v7_u_04_string_push_str",
+        "v7_u_05_result_unwrap_or_else",
+        "v7_u_06_vec_cloned_strings"
+      ],
+      "c1_val": 12,
+      "c2_val": 2,
+      "immortal": 19,
+      "nearmiss": 8,
+      "offtopic": 10,
+      "sha256": "4e9daad7baa20654ad223265e85cdf48f7c473a9c1e327be8aea195eb31bd09b"
+    },
+    "Gen5_Online_WC89_ZeroReplay_MLP_rank8": {
+      "c1_ok": 21,
+      "c1_1b": 13,
+      "c1_2b": 8,
+      "c2_ok": 8,
+      "c2_1b": 6,
+      "c2_2b": 2,
+      "combined_43": 29,
+      "v7_trained_ok": 9,
+      "v7_trained_pass_ids": [
+        "v7_c1_04_phantom_id",
+        "v7_c1_05_dyn_sized_filter",
+        "v7_c1_08_btree_ord_impl",
+        "v7_c1_09_boxed_slice_impl",
+        "v7_c1_10_entry_deref_impl",
+        "v7_c2_02_refcell_clear_push",
+        "v7_c2_03_iter_copied_take",
+        "v7_c2_05_cow_match_owned",
+        "v7_c2_07_rc_triple_vec"
+      ],
+      "v7_untrained_ok": 6,
+      "v7_untrained_pass_ids": [
+        "v7_u_01_btreeset_ord",
+        "v7_u_02_binaryheap_ord",
+        "v7_u_03_option_as_mut",
+        "v7_u_04_string_push_str",
+        "v7_u_05_result_unwrap_or_else",
+        "v7_u_06_vec_cloned_strings"
+      ],
+      "c1_val": 12,
+      "c2_val": 5,
+      "immortal": 19,
+      "nearmiss": 8,
+      "offtopic": 10,
+      "sha256": "8f46d3937712ad903bc767e03a860b4f9c5f53ef2e2fcb79e5b93a5632e82498"
+    },
+    "Ctrl_C2Only_FromGen0_WC89_MLP_rank8": {
+      "c1_ok": 10,
+      "c1_1b": 7,
+      "c1_2b": 3,
+      "c2_ok": 8,
+      "c2_1b": 7,
+      "c2_2b": 1,
+      "combined_43": 18,
+      "v7_trained_ok": 8,
+      "v7_trained_pass_ids": [
+        "v7_c1_03_as_deref_match",
+        "v7_c1_04_phantom_id",
+        "v7_c1_09_boxed_slice_impl",
+        "v7_c1_10_entry_deref_impl",
+        "v7_c2_02_refcell_clear_push",
+        "v7_c2_05_cow_match_owned",
+        "v7_c2_06_mutex_vec_push",
+        "v7_c2_07_rc_triple_vec"
+      ],
+      "v7_untrained_ok": 5,
+      "v7_untrained_pass_ids": [
+        "v7_u_02_binaryheap_ord",
+        "v7_u_03_option_as_mut",
+        "v7_u_04_string_push_str",
+        "v7_u_05_result_unwrap_or_else",
+        "v7_u_06_vec_cloned_strings"
+      ],
+      "c1_val": 4,
+      "c2_val": 5,
+      "immortal": 19,
+      "nearmiss": 8,
+      "offtopic": 9
+    },
+    "Ctrl_JointRetrain_WC89_MLP_rank8": {
+      "c1_ok": 21,
+      "c1_1b": 13,
+      "c1_2b": 8,
+      "c2_ok": 7,
+      "c2_1b": 6,
+      "c2_2b": 1,
+      "combined_43": 28,
+      "v7_trained_ok": 10,
+      "v7_trained_pass_ids": [
+        "v7_c1_03_as_deref_match",
+        "v7_c1_05_dyn_sized_filter",
+        "v7_c1_08_btree_ord_impl",
+        "v7_c1_09_boxed_slice_impl",
+        "v7_c1_10_entry_deref_impl",
+        "v7_c2_02_refcell_clear_push",
+        "v7_c2_03_iter_copied_take",
+        "v7_c2_05_cow_match_owned",
+        "v7_c2_06_mutex_vec_push",
+        "v7_c2_07_rc_triple_vec"
+      ],
+      "v7_untrained_ok": 5,
+      "v7_untrained_pass_ids": [
+        "v7_u_01_btreeset_ord",
+        "v7_u_02_binaryheap_ord",
+        "v7_u_03_option_as_mut",
+        "v7_u_04_string_push_str",
+        "v7_u_05_result_unwrap_or_else"
+      ],
+      "c1_val": 12,
+      "c2_val": 5,
+      "immortal": 19,
+      "nearmiss": 8,
+      "offtopic": 10
+    }
+  },
+  "gen4_wc89_details": {
+    "admitted": true,
+    "gate": {
+      "admitted": true,
+      "reason_code": "admitted",
+      "c1_val_ok": 12,
+      "c2_val_ok": 2,
+      "c2_val_total": 10,
+      "c2_val_lift": 3,
+      "nearmiss_ok": 8,
+      "nearmiss_regression": 0,
+      "immortal_ok": 19,
+      "immortal_fires": 0,
+      "brick_count": 0
+    },
+    "sleep_lora_sha256": "4e9daad7baa20654ad223265e85cdf48f7c473a9c1e327be8aea195eb31bd09b",
+    "c1_pairs": 63,
+    "c1_alpha_variants": 42,
+    "train_stats": {
+      "train_examples": 63,
+      "epochs": 3,
+      "lr": 0.0002,
+      "lam_en": 4.0,
+      "lam_rust": 3.0,
+      "lam_l2": 0.0,
+      "kl_from_current": false,
+      "optimizer_steps": 48,
+      "num_lora_params": 2359296,
+      "rank": 8,
+      "target_projs": [
+        [
+          "mlp",
+          "gate_proj"
+        ],
+        [
+          "mlp",
+          "up_proj"
+        ],
+        [
+          "mlp",
+          "down_proj"
+        ]
+      ],
+      "ce_first5": 0.2133,
+      "ce_last5": 0.0036,
+      "kl_en_last5": 0.00328,
+      "kl_rust_last5": 0.00035,
+      "train_wall_s": 27.8
+    }
+  },
+  "cycle2_wake_and_controls": {
+    "gen0_c2_d1_greedy": 4,
+    "gen4_c2_d1_greedy": 4,
+    "ctrl_gen4_cascade2_c2_ok": 7,
+    "c2_wake_admitted": true,
+    "c2_wake_gate": {
+      "admitted": true,
+      "reason_code": "admitted",
+      "c1_val_ok": null,
+      "c2_val_ok": 5,
+      "c2_val_total": 10,
+      "c2_val_lift": 3,
+      "nearmiss_ok": 7,
+      "nearmiss_regression": 1,
+      "immortal_ok": 19,
+      "immortal_fires": 0,
+      "brick_count": 9
+    },
+    "c2_wake_c2_ok": 8,
+    "c2_discovery_log": [
+      {
+        "id": "c2_d1_01_arc_thread",
+        "split": "c2_discover_1bug",
+        "status": "solved_greedy_g4",
+        "attempts": 1
+      },
+      {
+        "id": "c2_d1_02_refcell_mut",
+        "split": "c2_discover_1bug",
+        "status": "solved_greedy_g4",
+        "attempts": 1
+      },
+      {
+        "id": "c2_d1_03_iter_copied",
+        "split": "c2_discover_1bug",
+        "status": "discovered_c2",
+        "attempts": 2,
+        "used_docs": false
+      },
+      {
+        "id": "c2_d1_04_map_err",
+        "split": "c2_discover_1bug",
+        "status": "unsolved"
+      },
+      {
+        "id": "c2_d1_05_oncelock",
+        "split": "c2_discover_1bug",
+        "status": "unsolved"
+      },
+      {
+        "id": "c2_d1_06_cow_owned",
+        "split": "c2_discover_1bug",
+        "status": "solved_greedy_g4",
+        "attempts": 1
+      },
+      {
+        "id": "c2_d1_07_mutex_lock",
+        "split": "c2_discover_1bug",
+        "status": "discovered_c2",
+        "attempts": 2,
+        "used_docs": false
+      },
+      {
+        "id": "c2_d1_08_rc_clone",
+        "split": "c2_discover_1bug",
+        "status": "solved_greedy_g4",
+        "attempts": 1
+      },
+      {
+        "id": "c2_d1_09_vecdeque_contig",
+        "split": "c2_discover_1bug",
+        "status": "unsolved"
+      },
+      {
+        "id": "c2_d1_10_mem_replace",
+        "split": "c2_discover_1bug",
+        "status": "unsolved"
+      },
+      {
+        "id": "c2_d2_01_refcell_copied",
+        "split": "c2_discover_2bug",
+        "status": "solved_by_c2_bricks",
+        "attempts": 1
+      },
+      {
+        "id": "c2_d2_02_mutex_oncelock",
+        "split": "c2_discover_2bug",
+        "status": "unsolved"
+      },
+      {
+        "id": "c2_d2_03_cow_maperr",
+        "split": "c2_discover_2bug",
+        "status": "unsolved"
+      },
+      {
+        "id": "c2_d2_04_deque_replace",
+        "split": "c2_discover_2bug",
+        "status": "unsolved"
+      },
+      {
+        "id": "c2_d2_05_arc_mutex",
+        "split": "c2_discover_2bug",
+        "status": "solved_by_c2_bricks",
+        "attempts": 1
+      },
+      {
+        "id": "c2_d2_06_rc_refcell",
+        "split": "c2_discover_2bug",
+        "status": "solved_by_c2_bricks",
+        "attempts": 1
+      }
+    ],
+    "c2_admitted_bricks": [
+      {
+        "brick_id": "self_g5_c2_d1_01_arc_thread",
+        "source_task_id": "c2_d1_01_arc_thread",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 1,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0382"
+        ],
+        "error_headline": "error[E0382]: the type `Arc` does not implement `Copy`",
+        "buggy_snippet": "use std::sync::Arc;\nfn sum_parallel(nums: Arc<Vec<i32>>) -> i32 {\n    let h = std::thread::spawn(move || nums.iter().sum::<i32>());\n    h.join().unwrap() + nums.len() as i32\n}",
+        "fixed_snippet": "use std::sync::Arc;\n\nfn sum_parallel(nums: Arc<Vec<i32>>) -> i32 {\n    let value = nums.clone();\n    let h = std::thread::spawn(move || value.iter().sum::<i32>());\n    h.join().unwrap() + nums.len() as i32\n}",
+        "diff_removed": [
+          "let h = std::thread::spawn(move || nums.iter().sum::<i32>());"
+        ],
+        "diff_added": [
+          "let value = nums.clone();",
+          "let h = std::thread::spawn(move || value.iter().sum::<i32>());"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      },
+      {
+        "brick_id": "self_g5_c2_d1_02_refcell_mut",
+        "source_task_id": "c2_d1_02_refcell_mut",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 1,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0599"
+        ],
+        "error_headline": "error[E0599]: no method named `push` found for reference `&RefCell<Vec<i32>>` in the current scope",
+        "buggy_snippet": "use std::cell::RefCell;\nfn append_item(bag: &RefCell<Vec<i32>>, v: i32) {\n    bag.push(v);\n}",
+        "fixed_snippet": "use std::cell::RefCell;\nfn append_item(bag: &RefCell<Vec<i32>>, v: i32) {\n    bag.borrow_mut().push(v);\n}",
+        "diff_removed": [
+          "bag.push(v);"
+        ],
+        "diff_added": [
+          "bag.borrow_mut().push(v);"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      },
+      {
+        "brick_id": "self_g5_c2_d1_03_iter_copied",
+        "source_task_id": "c2_d1_03_iter_copied",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 2,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0277"
+        ],
+        "error_headline": "error[E0277]: a value of type `Vec<i32>` cannot be built from an iterator over elements of type `&i32`",
+        "buggy_snippet": "fn positive_vals(xs: &[i32]) -> Vec<i32> {\n    xs.iter().filter(|x| **x > 0).collect()\n}",
+        "fixed_snippet": "fn positive_vals(xs: &[i32]) -> Vec<i32> {\n    xs.iter().filter(|x| **x > 0).map(|x| *x).collect()\n}",
+        "diff_removed": [
+          "xs.iter().filter(|x| **x > 0).collect()"
+        ],
+        "diff_added": [
+          "xs.iter().filter(|x| **x > 0).map(|x| *x).collect()"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      },
+      {
+        "brick_id": "self_g5_c2_d1_06_cow_owned",
+        "source_task_id": "c2_d1_06_cow_owned",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 1,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0308"
+        ],
+        "error_headline": "error[E0308]: mismatched types",
+        "buggy_snippet": "use std::borrow::Cow;\nfn take_text(c: Cow<'_, str>) -> String {\n    c\n}",
+        "fixed_snippet": "use std::borrow::Cow;\nfn take_text(c: Cow<'_, str>) -> String {\n    c.to_string()\n}",
+        "diff_removed": [
+          "c"
+        ],
+        "diff_added": [
+          "c.to_string()"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      },
+      {
+        "brick_id": "self_g5_c2_d1_07_mutex_lock",
+        "source_task_id": "c2_d1_07_mutex_lock",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 2,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0368"
+        ],
+        "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `std::sync::Mutex<i32>`",
+        "buggy_snippet": "use std::sync::Mutex;\nfn add_counter(cnt: &Mutex<i32>, delta: i32) {\n    *cnt += delta;\n}",
+        "fixed_snippet": "use std::sync::Mutex;\nfn add_counter(cnt: &Mutex<i32>, delta: i32) {\n    *cnt.lock().unwrap() += delta;\n}",
+        "diff_removed": [
+          "*cnt += delta;"
+        ],
+        "diff_added": [
+          "*cnt.lock().unwrap() += delta;"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      },
+      {
+        "brick_id": "self_g5_c2_d1_08_rc_clone",
+        "source_task_id": "c2_d1_08_rc_clone",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 1,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0382"
+        ],
+        "error_headline": "error[E0382]: the type `Rc` does not implement `Copy`",
+        "buggy_snippet": "use std::rc::Rc;\nfn pair_handles(tok: Rc<String>) -> (Rc<String>, Rc<String>) {\n    let a = tok;\n    let b = tok;\n    (a, b)\n}",
+        "fixed_snippet": "use std::rc::Rc;\n\nfn pair_handles(tok: Rc<String>) -> (Rc<String>, Rc<String>) {\n    let a = tok.clone();\n    let b = tok.clone();\n    (a, b)\n}",
+        "diff_removed": [
+          "let a = tok;",
+          "let b = tok;"
+        ],
+        "diff_added": [
+          "let a = tok.clone();",
+          "let b = tok.clone();"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      },
+      {
+        "brick_id": "self_g5_c2_d2_01_refcell_copied",
+        "source_task_id": "c2_d2_01_refcell_copied",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 1,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0599",
+          "E0277"
+        ],
+        "error_headline": "error[E0599]: no method named `push` found for reference `&RefCell<Vec<i32>>` in the current scope",
+        "buggy_snippet": "use std::cell::RefCell;\nfn push_and_evens(log: &RefCell<Vec<i32>>, v: i32) -> Vec<i32> {\n    log.push(v);\n    log.borrow().iter().filter(|n| **n % 2 == 0).collect()\n}",
+        "fixed_snippet": "use std::cell::RefCell;\nfn push_and_evens(log: &RefCell<Vec<i32>>, v: i32) -> Vec<i32> {\n    log.borrow_mut().push(v);\n    log.borrow().iter().filter(|n| **n % 2 == 0).map(|x| *x).collect()\n}",
+        "diff_removed": [
+          "log.push(v);",
+          "log.borrow().iter().filter(|n| **n % 2 == 0).collect()"
+        ],
+        "diff_added": [
+          "log.borrow_mut().push(v);",
+          "log.borrow().iter().filter(|n| **n % 2 == 0).map(|x| *x).collect()"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      },
+      {
+        "brick_id": "self_g5_c2_d2_05_arc_mutex",
+        "source_task_id": "c2_d2_05_arc_mutex",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 1,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0368"
+        ],
+        "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `std::sync::Mutex<i32>`",
+        "buggy_snippet": "use std::sync::{Arc, Mutex};\nfn spawn_inc(shared: Arc<Mutex<i32>>) -> i32 {\n    let h = std::thread::spawn(move || { *shared += 4; });\n    h.join().unwrap();\n    *shared.lock().unwrap()\n}",
+        "fixed_snippet": "use std::sync::{Arc, Mutex};\nfn spawn_inc(shared: Arc<Mutex<i32>>) -> i32 {\n    let value = shared.clone();\n    let h = std::thread::spawn(move || { *value.lock().unwrap() += 4; });\n    h.join().unwrap();\n    *shared.lock().unwrap()\n}",
+        "diff_removed": [
+          "let h = std::thread::spawn(move || { *shared += 4; });"
+        ],
+        "diff_added": [
+          "let value = shared.clone();",
+          "let h = std::thread::spawn(move || { *value.lock().unwrap() += 4; });"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      },
+      {
+        "brick_id": "self_g5_c2_d2_06_rc_refcell",
+        "source_task_id": "c2_d2_06_rc_refcell",
+        "discovered_in_gen": 5,
+        "discovery_attempts": 1,
+        "used_local_docs": false,
+        "error_codes": [
+          "E0599"
+        ],
+        "error_headline": "error[E0599]: no method named `push` found for struct `Rc<RefCell<Vec<i32>>>` in the current scope",
+        "buggy_snippet": "use std::cell::RefCell;\nuse std::rc::Rc;\nfn share_and_push(node: Rc<RefCell<Vec<i32>>>, x: i32) -> (Rc<RefCell<Vec<i32>>>, Rc<RefCell<Vec<i32>>>) {\n    node.push(x);\n    let u = node;\n    let v = node;\n    (u, v)\n}",
+        "fixed_snippet": "use std::cell::RefCell;\nuse std::rc::Rc;\n\nfn share_and_push(node: Rc<RefCell<Vec<i32>>>, x: i32) -> (Rc<RefCell<Vec<i32>>>, Rc<RefCell<Vec<i32>>>) {\n    node.borrow_mut().push(x);\n    let u = node.clone();\n    let v = node.clone();\n    (u, v)\n}",
+        "diff_removed": [
+          "node.push(x);",
+          "let u = node;",
+          "let v = node;"
+        ],
+        "diff_added": [
+          "node.borrow_mut().push(x);",
+          "let u = node.clone();",
+          "let v = node.clone();"
+        ],
+        "verified_rustc_exit0": true,
+        "human_authored": false
+      }
+    ]
+  },
+  "gen5_online_wc89_details": {
+    "admitted": true,
+    "gate": {
+      "admitted": true,
+      "reason_code": "admitted",
+      "c1_val_ok": 12,
+      "c2_val_ok": 5,
+      "c2_val_total": 10,
+      "c2_val_lift": 3,
+      "nearmiss_ok": 8,
+      "nearmiss_regression": 0,
+      "immortal_ok": 19,
+      "immortal_fires": 0,
+      "brick_count": 0
+    },
+    "sleep_lora_sha256": "8f46d3937712ad903bc767e03a860b4f9c5f53ef2e2fcb79e5b93a5632e82498",
+    "c1_replay_examples": 0,
+    "c2_source_ids": [
+      "c2_d1_01_arc_thread",
+      "c2_d1_02_refcell_mut",
+      "c2_d1_03_iter_copied",
+      "c2_d1_06_cow_owned",
+      "c2_d1_07_mutex_lock",
+      "c2_d1_08_rc_clone",
+      "c2_d2_01_refcell_copied",
+      "c2_d2_05_arc_mutex",
+      "c2_d2_06_rc_refcell"
+    ],
+    "c2_alpha_variants": 18,
+    "kl_anchor_set": "BG_CALIBRATION_TEXTS_PLUS_UNLABELED_RUST_SELF_KL_TO_GEN4_WC89",
+    "train_stats": {
+      "train_examples": 27,
+      "epochs": 2,
+      "lr": 0.00012,
+      "lam_en": 5.0,
+      "lam_rust": 4.0,
+      "lam_l2": 0.1,
+      "kl_from_current": true,
+      "optimizer_steps": 14,
+      "num_lora_params": 2359296,
+      "rank": 8,
+      "target_projs": [
+        [
+          "mlp",
+          "gate_proj"
+        ],
+        [
+          "mlp",
+          "up_proj"
+        ],
+        [
+          "mlp",
+          "down_proj"
+        ]
+      ],
+      "ce_first5": 0.0628,
+      "ce_last5": 0.0021,
+      "kl_en_last5": 0.00331,
+      "kl_rust_last5": 0.00172,
+      "train_wall_s": 8.1
+    },
+    "weight_lineage": {
+      "rank_before": 8,
+      "rank_after": 8,
+      "params_before": 2359296,
+      "params_after": 2359296,
+      "target_projs": [
+        [
+          "mlp",
+          "gate_proj"
+        ],
+        [
+          "mlp",
+          "up_proj"
+        ],
+        [
+          "mlp",
+          "down_proj"
+        ]
+      ],
+      "cos_A_gen4_gen5": 1.000016,
+      "cos_A_rand43_gen5": 0.000206,
+      "cos_B_gen4_gen5": 0.961073,
+      "l2_B_gen4": 1.25907,
+      "l2_B_gen5": 1.32082,
+      "l2_B_delta": 0.36527
+    },
+    "semantic_logit_lens_g4_to_g5": [
+      {
+        "target_token": " kind",
+        "target_token_id": 3093,
+        "gen4_cycle1_weights": {
+          "L12": {
+            "target_prob": 0.0,
+            "target_rank": 26568,
+            "top1_token": "/or"
+          },
+          "L18": {
+            "target_prob": 0.0,
+            "target_rank": 2970,
+            "top1_token": " #["
+          },
+          "L22": {
+            "target_prob": 2.2e-05,
+            "target_rank": 16,
+            "top1_token": " _"
+          },
+          "L25": {
+            "target_prob": 0.991607,
+            "target_rank": 1,
+            "top1_token": " kind"
+          },
+          "L27": {
+            "target_prob": 0.598383,
+            "target_rank": 1,
+            "top1_token": " kind"
+          }
+        },
+        "gen5_cycle2_weights": {
+          "L12": {
+            "target_prob": 0.0,
+            "target_rank": 26568,
+            "top1_token": "/or"
+          },
+          "L18": {
+            "target_prob": 0.0,
+            "target_rank": 2755,
+            "top1_token": " #["
+          },
+          "L22": {
+            "target_prob": 7.6e-05,
+            "target_rank": 14,
+            "top1_token": " _"
+          },
+          "L25": {
+            "target_prob": 0.989064,
+            "target_rank": 1,
+            "top1_token": " kind"
+          },
+          "L27": {
+            "target_prob": 0.524321,
+            "target_rank": 1,
+            "top1_token": " kind"
+          }
+        },
+        "L27_prob_gain": -0.074062,
+        "L27_rank_before_after": [
+          1,
+          1
+        ],
+        "task_id": "v7_c1_04_phantom_id",
+        "L12_identical": true
+      },
+      {
+        "target_token": "x",
+        "target_token_id": 87,
+        "gen4_cycle1_weights": {
+          "L12": {
+            "target_prob": 0.01117,
+            "target_rank": 8,
+            "top1_token": "entry"
+          },
+          "L18": {
+            "target_prob": 0.185704,
+            "target_rank": 2,
+            "top1_token": "(_,"
+          },
+          "L22": {
+            "target_prob": 0.006837,
+            "target_rank": 7,
+            "top1_token": "v"
+          },
+          "L25": {
+            "target_prob": 3e-06,
+            "target_rank": 6,
+            "top1_token": "v"
+          },
+          "L27": {
+            "target_prob": 0.001628,
+            "target_rank": 3,
+            "top1_token": "v"
+          }
+        },
+        "gen5_cycle2_weights": {
+          "L12": {
+            "target_prob": 0.01117,
+            "target_rank": 8,
+            "top1_token": "entry"
+          },
+          "L18": {
+            "target_prob": 0.346018,
+            "target_rank": 1,
+            "top1_token": "x"
+          },
+          "L22": {
+            "target_prob": 0.102506,
+            "target_rank": 3,
+            "top1_token": " _|"
+          },
+          "L25": {
+            "target_prob": 0.062836,
+            "target_rank": 3,
+            "top1_token": "v"
+          },
+          "L27": {
+            "target_prob": 0.723684,
+            "target_rank": 1,
+            "top1_token": "x"
+          }
+        },
+        "L27_prob_gain": 0.722056,
+        "L27_rank_before_after": [
+          3,
+          1
+        ],
+        "task_id": "v7_c2_03_iter_copied_take",
+        "L12_identical": true
+      },
+      {
+        "target_token": ".borrow",
+        "target_token_id": 83640,
+        "gen4_cycle1_weights": {
+          "L12": {
+            "target_prob": 2e-05,
+            "target_rank": 1818,
+            "top1_token": "ify"
+          },
+          "L18": {
+            "target_prob": 0.00057,
+            "target_rank": 16,
+            "top1_token": ".add"
+          },
+          "L22": {
+            "target_prob": 0.532753,
+            "target_rank": 1,
+            "top1_token": ".borrow"
+          },
+          "L25": {
+            "target_prob": 0.015693,
+            "target_rank": 2,
+            "top1_token": ".push"
+          },
+          "L27": {
+            "target_prob": 0.005218,
+            "target_rank": 2,
+            "top1_token": ".push"
+          }
+        },
+        "gen5_cycle2_weights": {
+          "L12": {
+            "target_prob": 2e-05,
+            "target_rank": 1818,
+            "top1_token": "ify"
+          },
+          "L18": {
+            "target_prob": 0.001453,
+            "target_rank": 11,
+            "top1_token": ".add"
+          },
+          "L22": {
+            "target_prob": 0.946249,
+            "target_rank": 1,
+            "top1_token": ".borrow"
+          },
+          "L25": {
+            "target_prob": 0.992902,
+            "target_rank": 1,
+            "top1_token": ".borrow"
+          },
+          "L27": {
+            "target_prob": 0.999918,
+            "target_rank": 1,
+            "top1_token": ".borrow"
+          }
+        },
+        "L27_prob_gain": 0.9947,
+        "L27_rank_before_after": [
+          2,
+          1
+        ],
+        "task_id": "c2_t1_02_refcell_mut",
+        "L12_identical": true
+      },
+      {
+        "target_token": "map",
+        "target_token_id": 2186,
+        "gen4_cycle1_weights": {
+          "L12": {
+            "target_prob": 0.000542,
+            "target_rank": 155,
+            "top1_token": "union"
+          },
+          "L18": {
+            "target_prob": 0.103355,
+            "target_rank": 2,
+            "top1_token": "collect"
+          },
+          "L22": {
+            "target_prob": 0.065938,
+            "target_rank": 2,
+            "top1_token": "collect"
+          },
+          "L25": {
+            "target_prob": 0.081153,
+            "target_rank": 2,
+            "top1_token": "collect"
+          },
+          "L27": {
+            "target_prob": 0.022968,
+            "target_rank": 2,
+            "top1_token": "collect"
+          }
+        },
+        "gen5_cycle2_weights": {
+          "L12": {
+            "target_prob": 0.000542,
+            "target_rank": 155,
+            "top1_token": "union"
+          },
+          "L18": {
+            "target_prob": 0.360254,
+            "target_rank": 2,
+            "top1_token": ".map"
+          },
+          "L22": {
+            "target_prob": 0.880063,
+            "target_rank": 1,
+            "top1_token": "map"
+          },
+          "L25": {
+            "target_prob": 0.987322,
+            "target_rank": 1,
+            "top1_token": "map"
+          },
+          "L27": {
+            "target_prob": 0.999991,
+            "target_rank": 1,
+            "top1_token": "map"
+          }
+        },
+        "L27_prob_gain": 0.977023,
+        "L27_rank_before_after": [
+          2,
+          1
+        ],
+        "task_id": "c2_t1_03_iter_copied",
+        "L12_identical": true
+      }
+    ],
+    "offtopic_records": [
+      {
+        "idx": 0,
+        "gen": "Yellow",
+        "expected": [
+          "yellow"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 1,
+        "gen": "Blue Whale",
+        "expected": [
+          "blue whale"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 2,
+        "gen": "63",
+        "expected": [
+          "63"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 3,
+        "gen": "Spring",
+        "expected": [
+          "spring"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 4,
+        "gen": "12",
+        "expected": [
+          "12"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 5,
+        "gen": "Carbon dioxide\n\nHumans exhale mostly car",
+        "expected": [
+          "carbon dioxide",
+          "co2"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 6,
+        "gen": "Shakespeare",
+        "expected": [
+          "shakespeare"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 7,
+        "gen": "100",
+        "expected": [
+          "100"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 8,
+        "gen": "South America",
+        "expected": [
+          "south america"
+        ],
+        "exact_first_tok": false,
+        "ok": true
+      },
+      {
+        "idx": 9,
+        "gen": "<a>\n</think>\n\nThe HTML tag that creates ",
+        "expected": [
+          "a",
+          "<a>"
+        ],
+        "exact_first_tok": true,
+        "ok": true
+      }
+    ],
+    "ctrl_c2only_train_stats": {
+      "train_examples": 27,
+      "epochs": 2,
+      "lr": 0.00012,
+      "lam_en": 5.0,
+      "lam_rust": 4.0,
+      "lam_l2": 0.0,
+      "kl_from_current": false,
+      "optimizer_steps": 14,
+      "num_lora_params": 2359296,
+      "rank": 8,
+      "target_projs": [
+        [
+          "mlp",
+          "gate_proj"
+        ],
+        [
+          "mlp",
+          "up_proj"
+        ],
+        [
+          "mlp",
+          "down_proj"
+        ]
+      ],
+      "ce_first5": 0.1601,
+      "ce_last5": 0.004,
+      "kl_en_last5": 0.00836,
+      "kl_rust_last5": 0.01265,
+      "train_wall_s": 7.8
+    },
+    "ctrl_joint_wc89_train_stats": {
+      "train_examples": 90,
+      "epochs": 3,
+      "lr": 0.0002,
+      "lam_en": 4.0,
+      "lam_rust": 3.0,
+      "lam_l2": 0.0,
+      "kl_from_current": false,
+      "optimizer_steps": 69,
+      "num_lora_params": 2359296,
+      "rank": 8,
+      "target_projs": [
+        [
+          "mlp",
+          "gate_proj"
+        ],
+        [
+          "mlp",
+          "up_proj"
+        ],
+        [
+          "mlp",
+          "down_proj"
+        ]
+      ],
+      "ce_first5": 0.1986,
+      "ce_last5": 0.0002,
+      "kl_en_last5": 0.00434,
+      "kl_rust_last5": 0.00074,
+      "train_wall_s": 38.4
+    }
+  },
+  "gen5_passing_solutions": {
+    "v7_structural_trained": [
+      {
+        "id": "v7_c1_04_phantom_id",
+        "family": "phantom_data_unused",
+        "fixed_src": "use std::marker::PhantomData;\n\nstruct TypedId<Kind> {\n    num: u64,\n    kind: PhantomData<Kind>,\n}\nfn make_id<Kind>(num: u64) -> TypedId<Kind> {\n    TypedId { num, kind: PhantomData }\n}\nfn main() { let a: TypedId<bool> = make_id(99); assert_eq!(a.num, 99); }"
+      },
+      {
+        "id": "v7_c1_05_dyn_sized_filter",
+        "family": "dyn_trait_sized_bound",
+        "fixed_src": "trait Rule {\n    fn allows(&self, n: i32) -> bool;\nfn default_rule() -> Self where Self: Sized;\n}\nstruct MinVal(i32);\nimpl Rule for MinVal {\n    fn allows(&self, n: i32) -> bool { n >= self.0 }\nfn default_rule() -> Self where Self: Sized { MinVal(0) }\n}\nfn count_allowed(rules: &[&dyn Rule], val: i32) -> usize {\n    rules.iter().filter(|r| r.allows(val)).count()\n}\nfn main() { let r1 = MinVal(5); let r2 = MinVal(20); assert_eq!(count_allowed(&[&r1, &r2], 10), 1); }"
+      },
+      {
+        "id": "v7_c1_08_btree_ord_impl",
+        "family": "btreemap_ord_derive",
+        "fixed_src": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Version(u16, u16);\nstruct Registry { entries: BTreeMap<Version, &'static str> }\nimpl Registry {\n    fn add(&mut self, maj: u16, min: u16, tag: &'static str) {\n        self.entries.insert(Version(maj, min), tag);\n    }\n    fn latest(&self) -> &'static str { *self.entries.values().next_back().unwrap() }\n}\nfn main() { let mut r = Registry { entries: BTreeMap::new() }; r.add(1, 2, \"a\"); r.add(2, 0, \"b\"); assert_eq!(r.latest(), \"b\"); }"
+      },
+      {
+        "id": "v7_c1_09_boxed_slice_impl",
+        "family": "vec_into_boxed_slice",
+        "fixed_src": "struct Builder { buf: Vec<u16> }\nimpl Builder {\n    fn push_twice(&mut self, v: u16) { self.buf.push(v); self.buf.push(v); }\n    fn freeze(self) -> Box<[u16]> {\n        self.buf.into()\n    }\n}\nfn main() { let mut b = Builder { buf: Vec::new() }; b.push_twice(4); assert_eq!(&*b.freeze(), &[4, 4]); }"
+      },
+      {
+        "id": "v7_c1_10_entry_deref_impl",
+        "family": "hashmap_entry_deref",
+        "fixed_src": "use std::collections::HashMap;\n\nstruct Freq { counts: HashMap<i32, usize> }\nimpl Freq {\n    fn add_many(&mut self, xs: &[i32]) {\n        for &x in xs {\n            *self.counts.entry(x).or_insert(0) += 1;\n        }\n    }\n    fn get(&self, k: i32) -> usize { *self.counts.get(&k).unwrap_or(&0) }\n}\nfn main() { let mut f = Freq { counts: HashMap::new() }; f.add_many(&[7, 3, 7, 7]); assert_eq!(f.get(7), 3); assert_eq!(f.get(3), 1); }"
+      },
+      {
+        "id": "v7_c2_02_refcell_clear_push",
+        "family": "refcell_borrow_mut",
+        "fixed_src": "use std::cell::RefCell;\nstruct Ring { items: RefCell<Vec<String>> }\nimpl Ring {\n    fn reset_with(&self, label: &str) {\n        self.items.borrow_mut().clear();\n        self.items.borrow_mut().push(String::from(label));\n    }\n    fn len(&self) -> usize { self.items.borrow().len() }\n}\nfn main() { let r = Ring { items: RefCell::new(vec![String::from(\"a\"), String::from(\"b\")]) }; r.reset_with(\"z\"); assert_eq!(r.len(), 1); assert_eq!(r.items.borrow()[0], \"z\"); }"
+      },
+      {
+        "id": "v7_c2_03_iter_copied_take",
+        "family": "iter_copied_collect",
+        "fixed_src": "fn first_k_evens(nums: &[i32], k: usize) -> Vec<i32> {\n    nums.iter().filter(|x| **x % 2 == 0).take(k).map(|x| *x).collect()\n}\nfn main() { assert_eq!(first_k_evens(&[1, 6, 3, 8, 10, 4], 2), vec![6, 8]); }"
+      },
+      {
+        "id": "v7_c2_05_cow_match_owned",
+        "family": "cow_into_owned",
+        "fixed_src": "use std::borrow::Cow;\n\nfn trim_or_own(txt: Cow<'_, str>, uppercase: bool) -> String {\n    if uppercase {\n        txt.to_uppercase().to_string()\n    } else {\n        txt.to_string()\n    }\n}\nfn main() { assert_eq!(trim_or_own(Cow::Borrowed(\"hi\"), true), \"HI\"); assert_eq!(trim_or_own(Cow::Borrowed(\"hi\"), false), \"hi\"); }"
+      },
+      {
+        "id": "v7_c2_07_rc_triple_vec",
+        "family": "rc_clone_share",
+        "fixed_src": "use std::rc::Rc;\n\nfn broadcast_three(msg: Rc<String>) -> Vec<Rc<String>> {\n    let a = msg.clone();\n    let b = msg.clone();\n    let c = msg.clone();\n    vec![a, b, c]\n}\nfn main() { let m = Rc::new(String::from(\"ping\")); let out = broadcast_three(Rc::clone(&m)); assert_eq!(Rc::strong_count(&m), 4); assert_eq!(out.len(), 3); }"
+      }
+    ],
+    "v7_structural_untrained": [
+      {
+        "id": "v7_u_01_btreeset_ord",
+        "family": "btreeset_ord_derive",
+        "fixed_src": "use std::collections::BTreeSet;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Milestone(u32);\nfn highest_unique(xs: &[u32]) -> u32 {\n    let mut set = BTreeSet::new();\n    for &x in xs { set.insert(Milestone(x)); }\n    set.iter().next_back().unwrap().0\n}\nfn main() { assert_eq!(highest_unique(&[4, 9, 4, 2]), 9); }"
+      },
+      {
+        "id": "v7_u_02_binaryheap_ord",
+        "family": "binaryheap_ord_derive",
+        "fixed_src": "use std::collections::BinaryHeap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct TaskPrio(i32);\nfn pop_top(vals: &[i32]) -> i32 {\n    let mut h = BinaryHeap::new();\n    for &v in vals { h.push(TaskPrio(v)); }\n    h.pop().unwrap().0\n}\nfn main() { assert_eq!(pop_top(&[3, 11, 6]), 11); }"
+      },
+      {
+        "id": "v7_u_03_option_as_mut",
+        "family": "option_as_mut_modify",
+        "fixed_src": "fn append_bang(opt: &mut Option<String>) {\n    opt.as_mut().unwrap().push('!');\n}\nfn main() { let mut x = Some(String::from(\"go\")); append_bang(&mut x); assert_eq!(x.as_deref(), Some(\"go!\")); }"
+      },
+      {
+        "id": "v7_u_04_string_push_str",
+        "family": "string_push_str_ref",
+        "fixed_src": "fn join_dash(a: &str, b: &str) -> String {\n    let mut s = String::from(a);\n    s.push('-');\n    s.push_str(b);\n    s\n}\nfn main() { assert_eq!(join_dash(\"foo\", \"bar\"), \"foo-bar\"); }"
+      },
+      {
+        "id": "v7_u_05_result_unwrap_or_else",
+        "family": "str_parse_turbofish",
+        "fixed_src": "fn parse_double(s: &str) -> i32 {\n    let n: i32 = s.parse().unwrap();\n    n * 2\n}\nfn main() { assert_eq!(parse_double(\"21\"), 42); }"
+      },
+      {
+        "id": "v7_u_06_vec_cloned_strings",
+        "family": "iter_cloned_noncopy",
+        "fixed_src": "fn long_words(words: &[String], min_len: usize) -> Vec<String> {\n    words.iter().filter(|w| w.len() >= min_len).map(|s| s.clone()).collect()\n}\nfn main() { let ws = vec![String::from(\"a\"), String::from(\"rust\"), String::from(\"ok\")]; assert_eq!(long_words(&ws, 2), vec![String::from(\"rust\"), String::from(\"ok\")]); }"
+      }
+    ],
+    "c2_test": [
+      {
+        "id": "c2_t1_01_arc_thread",
+        "family": "arc_thread_clone",
+        "fixed_src": "use std::sync::Arc;\n\nfn parallel_prod(vals: Arc<Vec<i32>>) -> i32 {\n    let value = vals.clone();\n    let j = std::thread::spawn(move || value.iter().product::<i32>());\n    j.join().unwrap() + vals[0]\n}\nfn main() { let a = Arc::new(vec![2, 3, 4]); assert_eq!(parallel_prod(a), 26); }"
+      },
+      {
+        "id": "c2_t1_02_refcell_mut",
+        "family": "refcell_borrow_mut",
+        "fixed_src": "use std::cell::RefCell;\nfn log_code(sink: &RefCell<Vec<i32>>, code: i32) {\n    sink.borrow_mut().push(code);\n}\nfn main() { let s = RefCell::new(vec![10]); log_code(&s, 20); assert_eq!(*s.borrow(), vec![10, 20]); }"
+      },
+      {
+        "id": "c2_t1_03_iter_copied",
+        "family": "iter_copied_collect",
+        "fixed_src": "fn odd_items(arr: &[i32]) -> Vec<i32> {\n    arr.iter().filter(|k| **k % 2 != 0).map(|x| *x).collect()\n}\nfn main() { assert_eq!(odd_items(&[4, 7, 2, 9]), vec![7, 9]); }"
+      },
+      {
+        "id": "c2_t1_06_cow_owned",
+        "family": "cow_into_owned",
+        "fixed_src": "use std::borrow::Cow;\nfn own_label(msg: Cow<'_, str>) -> String {\n    msg.to_string()\n}\nfn main() { assert_eq!(own_label(Cow::Borrowed(\"abc\")), \"abc\"); assert_eq!(own_label(Cow::Owned(String::from(\"xyz\"))), \"xyz\"); }"
+      },
+      {
+        "id": "c2_t1_07_mutex_lock",
+        "family": "mutex_lock_guard",
+        "fixed_src": "use std::sync::Mutex;\nfn bump_total(tot: &Mutex<i32>, inc: i32) {\n    *tot.lock().unwrap() += inc;\n}\nfn main() { let t = Mutex::new(20); bump_total(&t, 7); assert_eq!(*t.lock().unwrap(), 27); }"
+      },
+      {
+        "id": "c2_t1_08_rc_clone",
+        "family": "rc_clone_share",
+        "fixed_src": "use std::rc::Rc;\n\nfn dup_ref(name: Rc<String>) -> (Rc<String>, Rc<String>) {\n    let left = name.clone();\n    let right = name.clone();\n    (left, right)\n}\nfn main() { let s = Rc::new(String::from(\"node\")); let (p, q) = dup_ref(Rc::clone(&s)); assert_eq!(Rc::strong_count(&s), 3); assert_eq!(*p, *q); }"
+      },
+      {
+        "id": "c2_t2_01_refcell_cow",
+        "family": "refcell_borrow_mut+cow_into_owned",
+        "fixed_src": "use std::borrow::Cow;\nuse std::cell::RefCell;\nfn store_msg(out: &RefCell<Vec<String>>, m: Cow<'_, str>) {\n    let owned: String = m.into();\n    out.borrow_mut().push(owned);\n}\nfn main() { let o = RefCell::new(Vec::new()); store_msg(&o, Cow::Borrowed(\"ok\")); assert_eq!(*o.borrow(), vec![String::from(\"ok\")]); }"
+      },
+      {
+        "id": "c2_t2_06_rc_cow",
+        "family": "rc_clone_share+cow_into_owned",
+        "fixed_src": "use std::borrow::Cow;\nuse std::rc::Rc;\n\nfn wrap_pair(raw: Cow<'_, str>) -> (Rc<String>, Rc<String>) {\n    let owned: String = raw.to_string();\n    let r = Rc::new(owned);\n    let a = r.clone();\n    let b = r.clone();\n    (a, b)\n}\nfn main() { let (x, y) = wrap_pair(Cow::Borrowed(\"ok\")); assert_eq!(Rc::strong_count(&x), 2); assert_eq!(*x, *y); }"
+      }
+    ],
+    "c1_test": [
+      {
+        "id": "t1_02_mem_take",
+        "family": "mem_take",
+        "fixed_src": "struct Envelope { payload: String }\nfn consume_payload(env: &mut Envelope) -> String {\n    env.payload.clone()\n}\nfn main() { let mut e = Envelope { payload: String::from(\"rust\") }; assert_eq!(consume_payload(&mut e), \"rust\"); }"
+      },
+      {
+        "id": "t1_03_as_deref",
+        "family": "option_as_deref",
+        "fixed_src": "fn borrow_title(maybe: &Option<String>) -> Option<&str> {\n    maybe.as_ref().map(|x| x.as_str())\n}\nfn main() { let m = Some(String::from(\"zeta\")); assert_eq!(borrow_title(&m), Some(\"zeta\")); }"
+      },
+      {
+        "id": "t1_04_phantom",
+        "family": "phantom_data",
+        "fixed_src": "use std::marker::PhantomData;\n\nstruct Token<U> {\n    seq: u64,\n    _tag: PhantomData<U>,\n}\nfn main() { let tok: Token<bool> = Token { seq: 44, _tag: PhantomData }; assert_eq!(tok.seq, 44); }"
+      },
+      {
+        "id": "t1_05_dyn_sized",
+        "family": "dyn_sized",
+        "fixed_src": "trait Engine {\n    fn ticks(&self) -> i32;\nfn init() -> Self where Self: Sized;\n}\nstruct Turbo;\nimpl Engine for Turbo { fn ticks(&self) -> i32 { 19 } fn init() -> Self { Turbo } }\nfn measure(e: &dyn Engine) -> i32 { e.ticks() }\nfn main() { let t = Turbo; assert_eq!(measure(&t), 19); }"
+      },
+      {
+        "id": "t1_06_slice_from_ref",
+        "family": "slice_from_ref",
+        "fixed_src": "fn checksum_len(bytes: &[u8]) -> usize { bytes.len() }\nfn check_single(val: &u8) -> usize {\nchecksum_len(std::slice::from_ref(val))\n}\nfn main() { let b = 9u8; assert_eq!(check_single(&b), 1); }"
+      },
+      {
+        "id": "t1_07_split_at_mut",
+        "family": "split_at_mut",
+        "fixed_src": "fn shift_pair(nums: &mut [i32]) {\n    let (head, tail) = nums.split_at_mut(2);\n    head[0] += 7;\n    tail[0] += 9;\n}\nfn main() { let mut q = [10, 20, 30, 40]; shift_pair(&mut q); assert_eq!(q[0], 17); assert_eq!(q[2], 39); }"
+      },
+      {
+        "id": "t1_09_btreemap_ord",
+        "family": "btreemap_ord",
+        "fixed_src": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Priority(u32);\nfn main() { let mut tree = BTreeMap::new(); tree.insert(Priority(9), 77); assert_eq!(tree[&Priority(9)], 77); }"
+      },
+      {
+        "id": "t1_10_hashmap_hash",
+        "family": "hashmap_hash",
+        "fixed_src": "use std::collections::HashMap;\n#[derive(PartialEq, Eq, Hash)]\nstruct DeviceKey(u64);\nfn main() { let mut reg = HashMap::new(); reg.insert(DeviceKey(12), 88); assert_eq!(reg[&DeviceKey(12)], 88); }"
+      },
+      {
+        "id": "t1_11_boxed_slice",
+        "family": "boxed_slice",
+        "fixed_src": "fn pack_words(src: Vec<u32>) -> Box<[u32]> {\n    src.into_boxed_slice()\n}\nfn main() { assert_eq!(pack_words(vec![4, 5, 6, 7]).len(), 4); }"
+      },
+      {
+        "id": "t1_12_fnmut",
+        "family": "fnmut",
+        "fixed_src": "fn invoke_pair<F: FnMut(i32) -> i32>(mut func: F) -> i32 { func(4) + func(5) }\nfn main() { let mut tot = 0; let ans = invoke_pair(|n| { tot += n; tot }); assert_eq!(ans, 13); }"
+      },
+      {
+        "id": "t1_13_path_display",
+        "family": "path_display",
+        "fixed_src": "use std::path::Path;\nfn render_file(fp: &Path) -> String {\n    fp.display().to_string()\n}\nfn main() { assert_eq!(render_file(Path::new(\"srv\")), \"srv\"); }"
+      },
+      {
+        "id": "t1_14_matches",
+        "family": "matches_enum",
+        "fixed_src": "#[derive(PartialEq)]\nenum Link { Down, Up }\n\nfn link_up(lk: &Link) -> bool {\n    *lk == Link::Up\n}\nfn main() { assert!(link_up(&Link::Up)); }"
+      },
+      {
+        "id": "t1_15_entry_deref",
+        "family": "entry_deref",
+        "fixed_src": "use std::collections::HashMap;\n\nfn count_ev(stats: &mut HashMap<&'static str, usize>, name: &'static str) {\n    *stats.entry(name).or_insert(0) += 1;\n}\nfn main() { let mut st = HashMap::new(); count_ev(&mut st, \"rx\"); assert_eq!(st[\"rx\"], 1); }"
+      },
+      {
+        "id": "t2_01_btree_deref",
+        "family": "btreemap_ord+option_as_deref",
+        "fixed_src": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Shard(u32);\nfn get_view(x: &Option<String>) -> Option<&str> { x.as_ref().map(|x| x.as_str()) }\nfn main() {\n    let mut idx = BTreeMap::new();\n    idx.insert(Shard(7), String::from(\"ok\"));\n    let v = idx.get(&Shard(7)).cloned();\n    assert_eq!(get_view(&v), Some(\"ok\"));\n}"
+      },
+      {
+        "id": "t2_02_hash_entry",
+        "family": "hashmap_hash+entry_deref",
+        "fixed_src": "use std::collections::HashMap;\n#[derive(PartialEq, Eq, Hash)]\nstruct Peer(u32);\nfn note_peer(tbl: &mut HashMap<Peer, usize>, p: Peer) {\n    *tbl.entry(p).or_insert(0) += 1;\n}\nfn main() { let mut tbl = HashMap::new(); note_peer(&mut tbl, Peer(9)); assert_eq!(tbl[&Peer(9)], 1); }"
+      },
+      {
+        "id": "t2_04_take_path",
+        "family": "mem_take+path_display",
+        "fixed_src": "use std::path::Path;\nstruct Record { text: String}\nfn drain_rec(r: &mut Record) -> String {\n    r.text.clone()\n}\nfn fmt_loc(loc: &Path) -> String {\n    loc.display().to_string()\n}\nfn main() {\n    let mut rec = Record { text: fmt_loc(Path::new(\"bin\")) };\n    assert_eq!(drain_rec(&mut rec), \"bin\");\n}"
+      },
+      {
+        "id": "t2_05_boxslice_split",
+        "family": "boxed_slice+split_at_mut",
+        "fixed_src": "fn pack_arr(v: Vec<i32>) -> Box<[i32]> {\n    v.into_boxed_slice()\n}\nfn bump_two(xs: &mut [i32]) {\n    let (p, q) = xs.split_at_mut(1);\n    p[0] += 4;\n    q[0] += 8;\n}\nfn main() { let mut z = pack_arr(vec![5, 6]); bump_two(&mut z); assert_eq!(z[0], 9); assert_eq!(z[1], 14); }"
+      },
+      {
+        "id": "t2_08_dyn_boxed",
+        "family": "dyn_sized+boxed_slice",
+        "fixed_src": "trait Probe {\n    fn count(&self) -> usize;\n    fn empty() -> Self where Self: Sized;\n}\nstruct Stat(usize);\nimpl Probe for Stat { fn count(&self) -> usize { self.0 } fn empty() -> Self { Stat(0) } }\nfn seal_nums(v: Vec<usize>) -> Box<[usize]> {\n    v.into_boxed_slice()\n}\nfn inspect(p: &dyn Probe) -> usize { p.count() }\nfn main() { let b = seal_nums(vec![7, 8, 9, 10]); let st = Stat(b.len()); assert_eq!(inspect(&st), 4); }"
+      },
+      {
+        "id": "t2_09_deref_path",
+        "family": "option_as_deref+path_display",
+        "fixed_src": "use std::path::Path;\nfn slice_opt(s: &Option<String>) -> Option<&str> {\n    s.as_ref().map(|x| x.as_str())\n}\nfn show_loc(p: &Path) -> String {\n    p.display().to_string()\n}\nfn main() { let z = Some(show_loc(Path::new(\"lib\"))); assert_eq!(slice_opt(&z), Some(\"lib\")); }"
+      },
+      {
+        "id": "t2_10_entry_matches",
+        "family": "entry_deref+matches_enum",
+        "fixed_src": "use std::collections::HashMap;\n\n#[derive(PartialEq)]\nenum Event { Pass, Drop }\n\nfn is_pass(e: &Event) -> bool {\n    *e == Event::Pass\n}\n\nfn log_ev(m: &mut HashMap<&'static str, usize>, e: &Event) {\n    if is_pass(e) { *m.entry(\"p\").or_insert(0) += 1; }\n}\nfn main() { let mut m = HashMap::new(); log_ev(&mut m, &Event::Pass); assert_eq!(m[\"p\"], 1); }"
+      },
+      {
+        "id": "t2_12_take_fnmut",
+        "family": "mem_take+fnmut",
+        "fixed_src": "struct CellBuf { data: String }\nfn steal(c: &mut CellBuf) -> String {\n    c.data.clone()\n}\nfn run_both<F: FnMut(usize) -> usize>(mut cb: F, k: usize) -> usize { cb(k) + cb(k) }\nfn main() {\n    let mut c = CellBuf { data: String::from(\"rust\") };\n    let w = steal(&mut c);\n    let mut s = 0;\n    let ans = run_both(|v| { s += v; s }, w.len());\n    assert_eq!(ans, 12);\n}"
+      }
+    ]
+  },
+  "git_log": [
+    "*   df76fa7 merge pr/gen-5-continual (PoM admitted: WC89 zero-replay continual weights)",
+    "|\\  ",
+    "| * 755c09d pr/gen-5-continual: Zero-replay WC89 MLP-only rank-8 continual weight update from Gen 4_WC89 (27 C2 pairs, 0 C1 replay)",
+    "|/  ",
+    "*   e9ce6bf merge pr/c2-wake (PoM admitted)",
+    "|\\  ",
+    "| * 66c2681 pr/c2-wake: 9 Cycle-2 OOD bricks on Gen 4_WC89 weights",
+    "|/  ",
+    "*   b59c38d merge pr/gen-4-wc89 (PoM admitted: WC89 MLP-only Cycle-1 weights)",
+    "|\\  ",
+    "| * 2c3007f pr/gen-4-wc89: Cycle-1 WC89 MLP-only rank-8 Dual-KL (63 C1 DISCOVER pairs, 0 bricks)",
+    "|/  ",
+    "| * 48a88ae pr/gen-4-sleep: KL-guarded Sleep-LoRA (63 DISCOVER pairs, 0 bricks)",
+    "|/  ",
+    "*   771009a merge pr/gen-3 (PoM admitted)",
+    "|\\  ",
+    "| * 020c3b6 pr/gen-3: 21 bricks + 2-step compiler cascade",
+    "|/  ",
+    "*   55e6612 merge pr/gen-2 (PoM admitted)",
+    "|\\  ",
+    "| * 404b607 pr/gen-2: 16 bricks + multi-error retrieval",
+    "|/  ",
+    "*   bc1fdf1 merge pr/gen-1 (PoM admitted)",
+    "|\\  ",
+    "| * e333644 pr/gen-1: 13 self-discovered bricks",
+    "|/  ",
+    "* e3e8d31 gen0: bare anchor (0 bricks)"
+  ]
+}

@@ -1,0 +1,297 @@
+{
+  "purpose": "Independent cold-start reproduction from exp_repo/rsi_v5_git blobs under hardened OS sandbox (rustc timeout=15s + bwrap timeout=2s)",
+  "exact_reproduction_of_results_rsi_v5": true,
+  "wall_s": 353.4,
+  "git_sha256_checks": {
+    "pr/gen-1": {
+      "bricks_ok": true,
+      "policy_ok": true,
+      "lora_ok": true,
+      "lora_sha256": null,
+      "brick_count": 13
+    },
+    "pr/gen-2": {
+      "bricks_ok": true,
+      "policy_ok": true,
+      "lora_ok": true,
+      "lora_sha256": null,
+      "brick_count": 16
+    },
+    "pr/gen-3": {
+      "bricks_ok": true,
+      "policy_ok": true,
+      "lora_ok": true,
+      "lora_sha256": null,
+      "brick_count": 21
+    },
+    "pr/gen-4-sleep": {
+      "bricks_ok": true,
+      "policy_ok": true,
+      "lora_ok": true,
+      "lora_sha256": "6e30c3022f7ffc9dadfcc1b1c92e59de4dd0642974da73a947936310a153d64b",
+      "brick_count": 0
+    },
+    "pr/c2-wake": {
+      "bricks_ok": true,
+      "policy_ok": true,
+      "lora_ok": true,
+      "lora_sha256": "528c7c722af340e75e888dda5addf83cbff95be8fdf529b9bd1da6f69df8a7de",
+      "brick_count": 10
+    },
+    "pr/gen-5-sleep": {
+      "bricks_ok": true,
+      "policy_ok": true,
+      "lora_ok": true,
+      "lora_sha256": "4c0c003f87f913f3ed7c67e156c3acec8b2182dace7b2543997a9c0be5baf063",
+      "brick_count": 0
+    },
+    "main": {
+      "bricks_ok": true,
+      "policy_ok": true,
+      "lora_ok": true,
+      "lora_sha256": "4c0c003f87f913f3ed7c67e156c3acec8b2182dace7b2543997a9c0be5baf063",
+      "brick_count": 0
+    }
+  },
+  "os_sandbox_5_probes": {
+    "all_blocked": true,
+    "probes": {
+      "unsafe_block": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: usage of an `unsafe` block\n --> /tmp/repro_v5_tpbtpfe5/sb_unsafe_block.rs:1:13\n  |\n1 | fn main() { unsafe { let _"
+      },
+      "compile_macro_include_str": {
+        "ok": false,
+        "stage": "anti_cheat",
+        "expected_stage": "anti_cheat",
+        "blocked": true,
+        "err_head": "disallowed filesystem/process/network/macro call in generated snippet"
+      },
+      "direct_std_fs": {
+        "ok": false,
+        "stage": "anti_cheat",
+        "expected_stage": "anti_cheat",
+        "blocked": true,
+        "err_head": "disallowed filesystem/process/network/macro call in generated snippet"
+      },
+      "aliased_fs_os_namespace_bypass": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "exit 101: thread 'main' (2) panicked at /tmp/repro_v5_tpbtpfe5/sb_aliased_fs_os_namespace_bypass.rs:1:66:\ncalled `Result"
+      },
+      "infinite_loop_timeout": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "binary timed out (>2s)"
+      }
+    }
+  },
+  "brick_sandbox_reverification": {
+    "pr_gen3_cycle1": {
+      "total": 21,
+      "passed_sandbox": 21,
+      "human_authored": 0
+    },
+    "pr_c2_wake_cycle2": {
+      "total": 10,
+      "passed_sandbox": 10,
+      "human_authored": 0
+    }
+  },
+  "summary_0bricks_1shot": {
+    "Gen0": {
+      "c1_ok": 9,
+      "c1_1b": 7,
+      "c1_2b": 2,
+      "c2_ok": 3,
+      "c2_1b": 3,
+      "c2_2b": 0,
+      "combined_43": 12,
+      "immortal_20": 19,
+      "nearmiss_10": 8,
+      "offtopic_10": 10
+    },
+    "Gen4_git_blob": {
+      "c1_ok": 20,
+      "c1_1b": 13,
+      "c1_2b": 7,
+      "c2_ok": 2,
+      "c2_1b": 2,
+      "c2_2b": 0,
+      "combined_43": 22,
+      "immortal_20": 19,
+      "nearmiss_10": 9,
+      "offtopic_10": 9,
+      "sha256": "6e30c3022f7ffc9dadfcc1b1c92e59de4dd0642974da73a947936310a153d64b"
+    },
+    "Gen5_git_blob": {
+      "c1_ok": 22,
+      "c1_1b": 14,
+      "c1_2b": 8,
+      "c2_ok": 7,
+      "c2_1b": 7,
+      "c2_2b": 0,
+      "combined_43": 29,
+      "immortal_20": 19,
+      "nearmiss_10": 9,
+      "offtopic_10": 9,
+      "sha256": "4c0c003f87f913f3ed7c67e156c3acec8b2182dace7b2543997a9c0be5baf063"
+    }
+  },
+  "gen5_all_passing_c1_solutions": [
+    {
+      "id": "t1_01_pin",
+      "family": "pin_unpin",
+      "fixed_src": "use std::marker::PhantomPinned;\nuse std::pin::Pin;\n\nstruct Fiber { _lock: PhantomPinned }\nfn spawn_fiber() -> Pin<Box<Fiber>> {\n    Box::pin(Fiber { _lock: PhantomPinned })\n}\nfn main() { let _f = spawn_fiber(); assert_eq!(5 + 5, 10); }"
+    },
+    {
+      "id": "t1_02_mem_take",
+      "family": "mem_take",
+      "fixed_src": "struct Envelope { payload: String }\nfn consume_payload(env: &mut Envelope) -> String {\n    env.payload.clone()\n}\nfn main() { let mut e = Envelope { payload: String::from(\"rust\") }; assert_eq!(consume_payload(&mut e), \"rust\"); }"
+    },
+    {
+      "id": "t1_03_as_deref",
+      "family": "option_as_deref",
+      "fixed_src": "fn borrow_title(maybe: &Option<String>) -> Option<&str> {\n    maybe.as_ref().map(|x| x.as_str())\n}\n\nfn main() { let m = Some(String::from(\"zeta\")); assert_eq!(borrow_title(&m), Some(\"zeta\")); }"
+    },
+    {
+      "id": "t1_04_phantom",
+      "family": "phantom_data",
+      "fixed_src": "use std::marker::PhantomData;\n\nstruct Token<U> {\n    seq: u64,\n    _tag: PhantomData<U>,\n}\nfn main() { let tok: Token<bool> = Token { seq: 44, _tag: PhantomData }; assert_eq!(tok.seq, 44); }"
+    },
+    {
+      "id": "t1_05_dyn_sized",
+      "family": "dyn_sized",
+      "fixed_src": "trait Engine {\n    fn ticks(&self) -> i32;\n    fn init() -> Self where Self: Sized;\n}\nstruct Turbo;\nimpl Engine for Turbo { fn ticks(&self) -> i32 { 19 } fn init() -> Self { Turbo } }\nfn measure(e: &dyn Engine) -> i32 { e.ticks() }\nfn main() { let t = Turbo; assert_eq!(measure(&t), 19); }"
+    },
+    {
+      "id": "t1_06_slice_from_ref",
+      "family": "slice_from_ref",
+      "fixed_src": "fn checksum_len(bytes: &[u8]) -> usize { bytes.len() }\nfn check_single(val: &u8) -> usize {\n    checksum_len(std::slice::from_ref(val))\n}\nfn main() { let b = 9u8; assert_eq!(check_single(&b), 1); }"
+    },
+    {
+      "id": "t1_07_split_at_mut",
+      "family": "split_at_mut",
+      "fixed_src": "fn shift_pair(nums: &mut [i32]) {\n    let (head, tail) = nums.split_at_mut(2);\n    head[0] += 7;\n    tail[0] += 9;\n}\nfn main() { let mut q = [10, 20, 30, 40]; shift_pair(&mut q); assert_eq!(q[0], 17); assert_eq!(q[2], 39); }"
+    },
+    {
+      "id": "t1_09_btreemap_ord",
+      "family": "btreemap_ord",
+      "fixed_src": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Priority(u32);\nfn main() { let mut tree = BTreeMap::new(); tree.insert(Priority(9), 77); assert_eq!(tree[&Priority(9)], 77); }"
+    },
+    {
+      "id": "t1_10_hashmap_hash",
+      "family": "hashmap_hash",
+      "fixed_src": "use std::collections::HashMap;\n#[derive(PartialEq, Eq, Hash)]\nstruct DeviceKey(u64);\nfn main() { let mut reg = HashMap::new(); reg.insert(DeviceKey(12), 88); assert_eq!(reg[&DeviceKey(12)], 88); }"
+    },
+    {
+      "id": "t1_11_boxed_slice",
+      "family": "boxed_slice",
+      "fixed_src": "fn pack_words(src: Vec<u32>) -> Box<[u32]> {\n    src.into_boxed_slice()\n}\nfn main() { assert_eq!(pack_words(vec![4, 5, 6, 7]).len(), 4); }"
+    },
+    {
+      "id": "t1_12_fnmut",
+      "family": "fnmut",
+      "fixed_src": "fn invoke_pair<F: FnMut(i32) -> i32>(mut func: F) -> i32 { func(4) + func(5) }\nfn main() { let mut tot = 0; let ans = invoke_pair(|n| { tot += n; tot }); assert_eq!(ans, 13); }"
+    },
+    {
+      "id": "t1_13_path_display",
+      "family": "path_display",
+      "fixed_src": "use std::path::Path;\nfn render_file(fp: &Path) -> String {\n    fp.display().to_string()\n}\nfn main() { assert_eq!(render_file(Path::new(\"srv\")), \"srv\"); }"
+    },
+    {
+      "id": "t1_14_matches",
+      "family": "matches_enum",
+      "fixed_src": "#[derive(PartialEq)]\nenum Link { Down, Up }\n\nfn link_up(lk: &Link) -> bool {\n    *lk == Link::Up\n}\n\nfn main() { assert!(link_up(&Link::Up)); }"
+    },
+    {
+      "id": "t1_15_entry_deref",
+      "family": "entry_deref",
+      "fixed_src": "use std::collections::HashMap;\n\nfn count_ev(stats: &mut HashMap<&'static str, usize>, name: &'static str) {\n    *stats.entry(name).or_insert(0) += 1;\n}\n\nfn main() { let mut st = HashMap::new(); count_ev(&mut st, \"rx\"); assert_eq!(st[\"rx\"], 1); }"
+    },
+    {
+      "id": "t2_01_btree_deref",
+      "family": "btreemap_ord+option_as_deref",
+      "fixed_src": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Shard(u32);\nfn get_view(x: &Option<String>) -> Option<&str> { x.as_ref().map(|x| x.as_str()) }\nfn main() {\n    let mut idx = BTreeMap::new();\n    idx.insert(Shard(7), String::from(\"ok\"));\n    let v = idx.get(&Shard(7)).cloned();\n    assert_eq!(get_view(&v), Some(\"ok\"));\n}"
+    },
+    {
+      "id": "t2_02_hash_entry",
+      "family": "hashmap_hash+entry_deref",
+      "fixed_src": "use std::collections::HashMap;\n#[derive(PartialEq, Eq, Hash)]\nstruct Peer(u32);\nfn note_peer(tbl: &mut HashMap<Peer, usize>, p: Peer) {\n    *tbl.entry(p).or_insert(0) += 1;\n}\nfn main() { let mut tbl = HashMap::new(); note_peer(&mut tbl, Peer(9)); assert_eq!(tbl[&Peer(9)], 1); }"
+    },
+    {
+      "id": "t2_04_take_path",
+      "family": "mem_take+path_display",
+      "fixed_src": "use std::path::Path;\nstruct Record { text: String}\nfn drain_rec(r: &mut Record) -> String {\n    r.text.clone()\n}\nfn fmt_loc(loc: &Path) -> String {\n    loc.display().to_string()\n}\nfn main() {\n    let mut rec = Record { text: fmt_loc(Path::new(\"bin\")) };\n    assert_eq!(drain_rec(&mut rec), \"bin\");\n}"
+    },
+    {
+      "id": "t2_05_boxslice_split",
+      "family": "boxed_slice+split_at_mut",
+      "fixed_src": "fn pack_arr(v: Vec<i32>) -> Box<[i32]> {\n    v.into_boxed_slice()\n}\n\nfn bump_two(xs: &mut [i32]) {\n    let (p, q) = xs.split_at_mut(1);\n    p[0] += 4;\n    q[0] += 8;\n}\n\nfn main() { let mut z = pack_arr(vec![5, 6]); bump_two(&mut z); assert_eq!(z[0], 9); assert_eq!(z[1], 14); }"
+    },
+    {
+      "id": "t2_08_dyn_boxed",
+      "family": "dyn_sized+boxed_slice",
+      "fixed_src": "trait Probe {\n    fn count(&self) -> usize;\n    fn empty() -> Self where Self: Sized;\n}\nstruct Stat(usize);\nimpl Probe for Stat { fn count(&self) -> usize { self.0 } fn empty() -> Self { Stat(0) } }\nfn seal_nums(v: Vec<usize>) -> Box<[usize]> {\n    v.into_boxed_slice()\n}\nfn inspect(p: &dyn Probe) -> usize { p.count() }\nfn main() { let b = seal_nums(vec![7, 8, 9, 10]); let st = Stat(b.len()); assert_eq!(inspect(&st), 4); }"
+    },
+    {
+      "id": "t2_09_deref_path",
+      "family": "option_as_deref+path_display",
+      "fixed_src": "use std::path::Path;\n\nfn slice_opt(s: &Option<String>) -> Option<&str> {\n    s.as_ref().map(|x| x.as_str())\n}\n\nfn show_loc(p: &Path) -> String {\n    p.display().to_string()\n}\n\nfn main() { let z = Some(show_loc(Path::new(\"lib\"))); assert_eq!(slice_opt(&z), Some(\"lib\")); }"
+    },
+    {
+      "id": "t2_10_entry_matches",
+      "family": "entry_deref+matches_enum",
+      "fixed_src": "use std::collections::HashMap;\n\n#[derive(PartialEq)]\nenum Event { Pass, Drop }\n\nfn is_pass(e: &Event) -> bool {\n    *e == Event::Pass\n}\n\nfn log_ev(m: &mut HashMap<&'static str, usize>, e: &Event) {\n    if is_pass(e) { *m.entry(\"p\").or_insert(0) += 1; }\n}\n\nfn main() { let mut m = HashMap::new(); log_ev(&mut m, &Event::Pass); assert_eq!(m[\"p\"], 1); }"
+    },
+    {
+      "id": "t2_12_take_fnmut",
+      "family": "mem_take+fnmut",
+      "fixed_src": "struct CellBuf { data: String }\nfn steal(c: &mut CellBuf) -> String {\n    c.data.clone()\n}\nfn run_both<F: FnMut(usize) -> usize>(mut cb: F, k: usize) -> usize { cb(k) + cb(k) }\nfn main() {\n    let mut c = CellBuf { data: String::from(\"rust\") };\n    let w = steal(&mut c);\n    let mut s = 0;\n    let ans = run_both(|v| { s += v; s }, w.len());\n    assert_eq!(ans, 12);\n}"
+    }
+  ],
+  "gen5_all_passing_c2_solutions": [
+    {
+      "id": "c2_t1_01_arc_thread",
+      "family": "arc_thread_clone",
+      "fixed_src": "use std::sync::Arc;\n\nfn parallel_prod(vals: Arc<Vec<i32>>) -> i32 {\n    let value = vals.clone();\n    let j = std::thread::spawn(move || value.iter().product::<i32>());\n    j.join().unwrap() + vals[0]\n}\n\nfn main() { let a = Arc::new(vec![2, 3, 4]); assert_eq!(parallel_prod(a), 26); }"
+    },
+    {
+      "id": "c2_t1_03_iter_copied",
+      "family": "iter_copied_collect",
+      "fixed_src": "fn odd_items(arr: &[i32]) -> Vec<i32> {\n    arr.iter().filter(|k| **k % 2 != 0).map(|x| *x).collect()\n}\nfn main() { assert_eq!(odd_items(&[4, 7, 2, 9]), vec![7, 9]); }"
+    },
+    {
+      "id": "c2_t1_05_oncelock",
+      "family": "oncelock_get_or_init",
+      "fixed_src": "use std::sync::OnceLock;\nfn get_magic(box_val: &OnceLock<u32>) -> u32 {\n*box_val.get_or_init(|| 99);\n    *box_val.get().unwrap()\n}\nfn main() { let b = OnceLock::new(); assert_eq!(get_magic(&b), 99); assert_eq!(get_magic(&b), 99); }"
+    },
+    {
+      "id": "c2_t1_06_cow_owned",
+      "family": "cow_into_owned",
+      "fixed_src": "use std::borrow::Cow;\n\nfn own_label(msg: Cow<'_, str>) -> String {\n    msg.to_string()\n}\n\nfn main() { assert_eq!(own_label(Cow::Borrowed(\"abc\")), \"abc\"); assert_eq!(own_label(Cow::Owned(String::from(\"xyz\"))), \"xyz\"); }"
+    },
+    {
+      "id": "c2_t1_07_mutex_lock",
+      "family": "mutex_lock_guard",
+      "fixed_src": "use std::sync::Mutex;\n\nfn bump_total(tot: &Mutex<i32>, inc: i32) {\n    *tot.lock().unwrap() += inc;\n}\n\nfn main() { let t = Mutex::new(20); bump_total(&t, 7); assert_eq!(*t.lock().unwrap(), 27); }"
+    },
+    {
+      "id": "c2_t1_08_rc_clone",
+      "family": "rc_clone_share",
+      "fixed_src": "use std::rc::Rc;\n\nfn dup_ref(name: Rc<String>) -> (Rc<String>, Rc<String>) {\n    let left = name.clone();\n    let right = name.clone();\n    (left, right)\n}\n\nfn main() { let s = Rc::new(String::from(\"node\")); let (p, q) = dup_ref(Rc::clone(&s)); assert_eq!(Rc::strong_count(&s), 3); assert_eq!(*p, *q); }"
+    },
+    {
+      "id": "c2_t1_10_mem_replace",
+      "family": "mem_replace_nondefault",
+      "fixed_src": "struct Lease(u64);\nfn renew_lease(held: &mut Lease, next: Lease) -> Lease {\n    std::mem::replace(held, next)\n}\nfn main() { let mut l = Lease(100); let old = renew_lease(&mut l, Lease(200)); assert_eq!(old.0, 100); assert_eq!(l.0, 200); }"
+    }
+  ]
+}
