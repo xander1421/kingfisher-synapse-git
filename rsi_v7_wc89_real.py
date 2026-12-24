@@ -282,7 +282,7 @@ def main() -> int:
     v4_data = json.loads(V4_RESULTS.read_text())
     gen0_commit = v4_data["generations"]["Gen0"]["commit"]
     # Reset main to Gen 3 merge commit so Gen 4_WC89 -> c2-wake -> Gen 5_Online_WC89 forms one clean linear lineage!
-    g3_merge_commit = v4_data["generations"]["Gen3_SelfImprove"]["commit"]
+    g3_merge_commit = v4_data["generations"]["Gen3"]["commit"]
     _git(V7_REPO, "checkout", "main")
     _git(V7_REPO, "reset", "--hard", g3_merge_commit)
 
