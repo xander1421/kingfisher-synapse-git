@@ -1,0 +1,115 @@
+{
+  "version": "v2_isotropic_mean_key",
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "model": "Qwen/Qwen3-1.7B",
+  "tau": 0.65,
+  "F0_base": {
+    "exact_hits": 0,
+    "paraphrase_hits": 0,
+    "total": 30,
+    "lat_p50_ms": 20.82254409790039,
+    "immortal": {
+      "qa_ok": 9,
+      "qa_total": 10,
+      "copy_ok": 10,
+      "copy_total": 10,
+      "total_ok": 19,
+      "total": 20
+    }
+  },
+  "arm_hebbian": {
+    "exact_hits": 30,
+    "paraphrase_hits": 26,
+    "total": 30,
+    "immortal_ok": 19,
+    "immortal_qa_ok": 9,
+    "immortal_copy_ok": 10,
+    "pure_birth_p50_ms": 0.3423199951648712,
+    "pure_birth_p95_ms": 0.670527994632721,
+    "e2e_birth_p50_ms": 20.099760055541992,
+    "e2e_birth_p95_ms": 21.79859161376953,
+    "eval_lat_p50_ms": 20.24015998840332
+  },
+  "cosine_geometry": {
+    "exact_min": 0.9999999403953552,
+    "exact_med": 1.0,
+    "para_min": 0.5391180515289307,
+    "para_med": 0.7344470024108887,
+    "para_max": 0.8701760768890381,
+    "offtopic_med": 0.1900046542286873,
+    "offtopic_max": 0.28176018595695496,
+    "unseen_offtopic_med": 0.19936107844114304,
+    "unseen_offtopic_max": 0.21474972367286682,
+    "unseen_false_fires": 0
+  },
+  "F5_rollback": {
+    "removed": 15,
+    "max_abs_diff": 0.0,
+    "pass": true
+  },
+  "arm_polish": {
+    "exact_hits_30": 30,
+    "paraphrase_hits_30": 26,
+    "total_30": 30,
+    "immortal_30_ok": 19,
+    "immortal_100_ok": 19,
+    "immortal_100_qa_ok": 9,
+    "immortal_100_copy_ok": 10,
+    "immortal_100_retention": 1.0,
+    "F3_first20_at_100": 20,
+    "F3_last20_at_100": 6,
+    "F3_ratio": 0.3,
+    "pure_birth_p50_ms": 5.152512073516846,
+    "pure_birth_p95_ms": 6.758880138397217,
+    "e2e_birth_p50_ms": 24.966400146484375,
+    "e2e_birth_p95_ms": 27.986528396606445,
+    "read_overhead_p50_ms": 0.44097599387168884,
+    "read_overhead_p95_ms": 0.5896959900856018,
+    "eval_lat_p50_ms": 20.503583908081055
+  },
+  "ctrl_seq_lora": {
+    "exact_hits": 2,
+    "paraphrase_hits": 1,
+    "total": 30,
+    "immortal_qa_ok": 10,
+    "immortal_copy_ok": 10,
+    "immortal_total_ok": 20,
+    "immortal_retention": 1.0526315789473684,
+    "birth_ms_p50": 246.9715347290039,
+    "birth_ms_p95": 253.557861328125
+  },
+  "ctrl_plain_rag": {
+    "exact_hits": 18,
+    "paraphrase_hits": 7,
+    "total": 30,
+    "lat_exact_p50_ms": 39.92820739746094,
+    "lat_para_p50_ms": 40.47195243835449,
+    "mean_added_tokens": 17.566666666666666
+  },
+  "F6_pom_gate": {
+    "no_pom_refused": true,
+    "no_pom_msg": "REFUSE: growth PR without Proof-of-Maintenance prequel (pom_receipt.json missing)",
+    "bad_immortal_refused": true,
+    "bad_immortal_msg": "REFUSE: CLS immortal pin regression (1)",
+    "valid_admitted": true,
+    "valid_msg": "ADMIT: branch=branch/rust slots=15 lift=+1.000 immortal_reg=0 manifest=9fac92b1261a",
+    "pass": true
+  },
+  "F7_branch_merge": {
+    "rust_solo": 15,
+    "rust_merged": 15,
+    "linux_solo": 15,
+    "linux_merged": 15,
+    "conflicts": 0,
+    "gate_admitted": true,
+    "gate_msg": "ADMIT: branch=pr/merged-rust-linux slots=30 lift=+1.000 immortal_reg=0 manifest=9e005a8216d5",
+    "pass": true
+  },
+  "F8_pom_prune": {
+    "retired_ghost_hits": 0,
+    "retired_total": 10,
+    "kept_hits": 20,
+    "kept_total": 20,
+    "pass": true
+  }
+}
