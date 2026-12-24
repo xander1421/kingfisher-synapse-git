@@ -1,0 +1,474 @@
+"""Generic Local Rust Compiler & Stdlib Documentation Lookup Tool (`rust_doc_tool.py`).
+
+Zero hardcoded task rules, answer maps, or task-specific keyword expansions. Uses ONLY:
+  1. Real `/usr/bin/rustc` `help:` suggestion blocks extracted directly from `rustc_err`.
+  2. Locally installed official Rust stdlib HTML docs (`$SYSROOT/share/doc/rust/html/std/`)
+     — extracting clean Rust signatures (no broken HTML spaces around `< > ( )`),
+     1-sentence doc descriptions, and official in-block `<pre class="rust">` usage examples
+     strictly from each method's own `<div class="docblock">` (skipping `#![feature]` items).
+
+Used strictly during offline autonomous discovery (NEVER at eval time!).
+"""
+from __future__ import annotations
+
+import html
+import math
+import re
+import subprocess
+from functools import lru_cache
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+
+@lru_cache(maxsize=1)
+def get_std_doc_root() -> Path:
+    sysroot = subprocess.run(
+        ["/usr/bin/rustc", "--print", "sysroot"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    p = Path(sysroot) / "share" / "doc" / "rust" / "html" / "std"
+    if not p.exists():
+        raise FileNotFoundError(f"Local rust-docs not found at {p}")
+    return p
+
+
+@lru_cache(maxsize=64)
+def rustc_explain_sections(error_code: str) -> List[str]:
+    p = subprocess.run(
+        ["/usr/bin/rustc", "--explain", error_code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if p.returncode != 0 or not p.stdout.strip():
+        return []
+    text = p.stdout.strip()
+    parts = [pt.strip() for pt in re.split(r"\n(?=#{2,4}\s+)", text) if pt.strip()]
+    subs = [pt for pt in parts if pt.startswith("#")]
+    return subs if subs else parts
+
+
+def _clean_html_text(raw: str) -> str:
+    txt = re.sub(r"<script[^>]*>.*?</script>", " ", raw, flags=re.S | re.I)
+    txt = re.sub(r"<style[^>]*>.*?</style>", " ", txt, flags=re.S | re.I)
+    txt = re.sub(r"<wbr\s*/?>", "", txt, flags=re.I)
+    txt = re.sub(r"<[^>]+>", "", txt)
+    txt = html.unescape(txt)
+    txt = re.sub(r"\s+", " ", txt).strip()
+    return txt
+
+
+def _clean_rust_sig(raw_html: str) -> str:
+    """Clean rustdoc HTML signature preserving exact Rust token adjacency (`Pin<Box<T>>`, `Box::pin(x: T)`)."""
+    txt = _clean_html_text(raw_html)
+    txt = txt.replace("ⓘ", "").strip()
+    txt = re.sub(r"\s+", " ", txt)
+    return txt
+
+
+def _extract_docblock_example(doc_html: str) -> str:
+    """Extract first concise non-nightly official `<pre class="rust">` example inside one method's docblock."""
+    if not doc_html:
+        return ""
+    for m in re.finditer(r'<pre[^>]*class="rust[^"]*"[^>]*><code>(.*?)</code></pre>', doc_html, flags=re.S):
+        code = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
+        if not code or "#![feature" in code or "unsafe " in code:
+            continue
+        lines = [ln.rstrip() for ln in code.splitlines() if ln.strip()]
+        snippet = " ; ".join(lines[:4])
+        if len(snippet) <= 180:
+            return snippet
+    return ""
+
+
+@lru_cache(maxsize=128)
+def parse_rustdoc_inherent_items(html_path: Path) -> List[str]:
+    """Extract clean safe inherent `pub fn` methods & module `<h2 id="functions">` with official examples."""
+    if not html_path.exists():
+        return []
+    raw = html_path.read_text(encoding="utf-8", errors="ignore")
+    entries: List[str] = []
+
+    if html_path.name == "index.html":
+        mod_name = html_path.parent.name
+        m_fn = re.search(
+            r'<h2[^>]*id="functions"[^>]*>.*?</h2>(.*?)(?:<h2\b|</section>\s*</main>|$)',
+            raw,
+            flags=re.S,
+        )
+        if m_fn:
+            for m in re.finditer(r"<dt[^>]*>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>", m_fn.group(1), flags=re.S):
+                head_html = m.group(1)
+                head = _clean_html_text(head_html)
+                desc = _clean_html_text(m.group(2))
+                if not head or not desc or len(head) > 80:
+                    continue
+                if "⚠" in head or "Experimental" in head or "unsafe" in head.lower() or "raw_parts" in head:
+                    continue
+                # Pull exact Rust signature & official example from `fn.<name>.html` in same module dir
+                fn_sig = f"std::{mod_name}::{head}"
+                fn_ex = ""
+                hm = re.search(r'href="(fn\.[^"]+\.html)"', head_html)
+                if hm:
+                    fn_page = html_path.parent / hm.group(1)
+                    if fn_page.exists():
+                        f_raw = fn_page.read_text(encoding="utf-8", errors="ignore")
+                        sm = re.search(r'<pre[^>]*class="rust item-decl"[^>]*><code>(.*?)</code></pre>', f_raw, flags=re.S)
+                        if sm:
+                            sig_decl = _clean_rust_sig(sm.group(1))
+                            sig_decl = re.sub(r"^pub\s+(?:const\s+)?fn\s+", f"std::{mod_name}::", sig_decl)
+                            if len(sig_decl) <= 120:
+                                fn_sig = sig_decl
+                        dm = re.search(r'<details[^>]*class="toggle top-doc"[^>]*>(.*?)</details>', f_raw, flags=re.S)
+                        if dm:
+                            fn_ex = _extract_docblock_example(dm.group(1))
+                item = f"{fn_sig} — {desc[:110]}"
+                if fn_ex:
+                    item += f" | Example: `{fn_ex}`"
+                entries.append(item)
+        return entries
+
+    stem = html_path.stem
+    type_name = stem.split(".", 1)[1] if "." in stem else stem
+
+    m_impl = re.search(
+        r'id="implementations-list"(.*?)(?:id="trait-implementations-list"|id="synthetic-implementations-list"|$)',
+        raw,
+        flags=re.S,
+    )
+    if not m_impl:
+        return []
+    scope = m_impl.group(1)
+    # Match each method `<details class="toggle method-toggle">...</details>` so docblocks never bleed across methods!
+    for m in re.finditer(
+        r'<details[^>]*class="toggle method-toggle"[^>]*>(.*?)</details>',
+        scope,
+        flags=re.S,
+    ):
+        block = m.group(1)
+        mh = re.search(r'<h4[^>]*class="code-header"[^>]*>(.*?)</h4>', block, flags=re.S)
+        if not mh:
+            continue
+        sig = _clean_rust_sig(mh.group(1))
+        if not sig or "fn " not in sig or len(sig) > 160:
+            continue
+        if "unsafe " in sig or "Experimental" in block[:500] or "🧪" in block[:500] or 'class="stab unstable"' in block or "raw" in sig.lower() or "uninit" in sig.lower() or "StaticAllocator" in sig or "Into<!>" in sig or "<!," in sig or ", !>" in sig or "-> *" in sig:
+            continue
+        sig_short = re.sub(r"^pub\s+(?:const\s+)?fn\s+", f"{type_name}::", sig)
+        md = re.search(r'<div[^>]*class="docblock"[^>]*>(.*?)</div>\s*$', block, flags=re.S)
+        doc_html = md.group(1) if md else ""
+        doc_text = _clean_html_text(doc_html).split("§")[0].strip() if doc_html else ""
+        sents = re.split(r"(?<=\.)\s+", doc_text, maxsplit=2)
+        brief = " ".join(sents[:2])[:185]
+        ex = _extract_docblock_example(doc_html)
+        item = f"{sig_short} — {brief}" if brief else sig_short
+        if ex:
+            item += f" | Example: `{ex}`"
+        entries.append(item)
+
+    return entries
+
+
+def _toks(s: str) -> List[str]:
+    stop = {
+        "the", "is", "in", "of", "to", "for", "a", "an", "and", "or", "be", "this",
+        "that", "with", "from", "into", "pub", "fn", "const", "let", "return", "type",
+        "note", "help", "main", "rs", "because", "if", "not", "it", "by", "as",
+        "can", "are", "you", "your", "more", "information", "about", "try", "rustc", "explain",
+        "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64",
+    }
+    return [t for t in re.findall(r"[a-zA-Z_][a-zA-Z0-9_]*", s.lower()) if t not in stop and len(t) >= 2]
+
+
+def _rank_bm25(query: str, docs: List[str], top_k: int = 5) -> List[Tuple[float, str]]:
+    if not docs:
+        return []
+    qt = _toks(query)
+    if not qt:
+        return []
+    # Rank strictly on API signature + doc description (strip arbitrary `| Example:` variable/type noise)
+    d_toks = [_toks(d.split(" | Example:", 1)[0]) for d in docs]
+    avgdl = sum(map(len, d_toks)) / max(1, len(d_toks))
+    df: Dict[str, int] = {}
+    for dt in d_toks:
+        for t in set(dt):
+            df[t] = df.get(t, 0) + 1
+    n = len(d_toks)
+    scored: List[Tuple[float, str]] = []
+    for doc, dt in zip(docs, d_toks):
+        dl = len(dt)
+        sc = 0.0
+        for t in qt:
+            tf = dt.count(t)
+            if tf:
+                idf = math.log(1.0 + (n - df.get(t, 0) + 0.5) / (df.get(t, 0) + 0.5))
+                sc += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * dl / max(1.0, avgdl)))
+        if sc > 0.0:
+            scored.append((sc, doc))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return scored[:top_k]
+
+
+def _weighted_diag_query(rustc_err: str) -> str:
+    lines = []
+    for ln in rustc_err.splitlines():
+        st = ln.strip()
+        if not st or st.startswith("-->") or re.match(r"^\d+\s*\|", st):
+            continue
+        if st.startswith("error: aborting due to"):
+            continue
+        clean = re.sub(r"^error\[E\d{4}\]:\s*", "", st)
+        if "note:" in st or "help:" in st or "expected `" in st:
+            lines.extend([clean, clean, clean])
+        elif st.startswith("error["):
+            lines.extend([clean, clean])
+        else:
+            lines.append(clean)
+    q = " ".join(lines) if lines else rustc_err
+    if "&[" in rustc_err or "&mut [" in rustc_err:
+        q += " slice reference"
+    if "&mut" in rustc_err:
+        q += " mutable"
+    return q
+
+
+@lru_cache(maxsize=1)
+def _build_installed_std_type_index() -> Dict[str, Path]:
+    """Automatically index all installed stdlib structs/enums/traits from `$SYSROOT/share/doc/rust/html/std/`.
+
+    Zero hand-written symbol maps: scans the actual local rust-docs directory tree once.
+    """
+    root = get_std_doc_root()
+    idx: Dict[str, Path] = {}
+    # Prefer top-level canonical modules (sorted by shortest path) so e.g. `std/boxed/struct.Box.html` wins over nested re-exports
+    candidates = sorted(
+        list(root.glob("*/*.html")),
+        key=lambda p: (len(str(p)), str(p)),
+    )
+    for p in candidates:
+        m = re.match(r"^(struct|enum|trait)\.([A-Z][A-Za-z0-9_]*)\.html$", p.name)
+        if m:
+            sym = m.group(2)
+            if sym not in idx:
+                idx[sym] = p
+    return idx
+
+
+def _return_type_boost(item: str, rustc_err: str) -> float:
+    """Generic Hoogle-style type-directed boost matching `rustc` expected type against doc `-> RetTy`."""
+    m_exp = re.search(r"expected (?:reference |mutable reference |struct |enum |slice )?`([^`]+)`", rustc_err)
+    if not m_exp:
+        return 0.0
+    exp_ty = m_exp.group(1).strip()
+    sig = item.split(" — ", 1)[0]
+    if "->" not in sig:
+        return 0.0
+    ret_ty = sig.split("->", 1)[1].strip()
+    if exp_ty.startswith("&[") or exp_ty.startswith("&mut ["):
+        if ret_ty.startswith("&mut [") or ret_ty.startswith("&["):
+            return 12.0
+        if "&mut [" in ret_ty or "&[" in ret_ty:
+            return 4.0
+    m_head = re.match(r"^(?:&(?:mut\s+)?)?([A-Z][A-Za-z0-9_]*)", exp_ty)
+    if m_head and re.search(rf"\b{re.escape(m_head.group(1))}\b", ret_ty):
+        return 3.0
+    return 0.0
+
+
+def discover_std_doc_pages(buggy_src: str, rustc_err: str, error_codes: Tuple[str, ...] = ()) -> List[Path]:
+    root = get_std_doc_root()
+    std_types = _build_installed_std_type_index()
+    text = f"{buggy_src}\n{rustc_err}"
+    type_pages: List[Path] = []
+    mod_pages: List[Path] = []
+    seen = set()
+
+    def add_if_exists(p: Path) -> None:
+        if p.exists() and p not in seen:
+            seen.add(p)
+            if p.name == "index.html":
+                mod_pages.append(p)
+            else:
+                type_pages.append(p)
+
+    # 1. Explicit `std::mod::Type` paths present in source/error
+    for m in re.finditer(r"std::([a-z_]+)(?:::\{([^}]+)\}|::([A-Za-z0-9_]+))?", text):
+        mod = m.group(1)
+        names = []
+        if m.group(2):
+            names = [x.strip() for x in m.group(2).split(",") if x.strip()]
+        elif m.group(3):
+            names = [m.group(3)]
+        for nm in names:
+            for prefix in ("struct", "enum", "trait", "fn", "macro"):
+                add_if_exists(root / mod / f"{prefix}.{nm}.html")
+        add_if_exists(root / mod / "index.html")
+
+    # 2. Automatic lookup of PascalCase Rust identifiers in `buggy_src` against full installed stdlib doc index
+    for sym in dict.fromkeys(re.findall(r"\b([A-Z][A-Za-z0-9_]*)\b", buggy_src)):
+        if sym in std_types:
+            add_if_exists(std_types[sym])
+
+    # 3. Built-in Rust slice syntax (`&[` or `&mut [`) -> std/slice module & slice primitive docs
+    if "&[" in text or "&mut [" in text or "slice" in text.lower():
+        add_if_exists(root / "slice" / "index.html")
+        add_if_exists(root / "primitive.slice.html")
+
+    # 4. If no stdlib pages found in user code/diag, follow `use std::<mod>` mentions inside `rustc --explain <CODE>`
+    if not type_pages and not mod_pages and error_codes:
+        for code in error_codes[:1]:
+            exp_txt = "\n".join(rustc_explain_sections(code))
+            for m in re.finditer(r"\buse\s+std::([a-z_]+)\b", exp_txt):
+                add_if_exists(root / m.group(1) / "index.html")
+
+    return type_pages + mod_pages
+
+
+def extract_rustc_help_candidates(rustc_err: str) -> List[str]:
+    """Extract distinct `help:` suggestion blocks directly from real `/usr/bin/rustc` stderr."""
+    helps: List[str] = []
+    seen = set()
+    lines = rustc_err.splitlines()
+    i = 0
+    while i < len(lines):
+        st = lines[i].strip()
+        if st.startswith("help:") or st.startswith("= help:"):
+            blk = [lines[i]]
+            j = i + 1
+            while j < len(lines) and j < i + 6:
+                nst = lines[j].strip()
+                if not nst or nst.startswith("error[") or nst.startswith("note:") or nst.startswith("help:") or nst.startswith("= help:"):
+                    break
+                blk.append(lines[j])
+                j += 1
+            txt = "\n".join(blk).strip()
+            if txt not in seen:
+                seen.add(txt)
+                helps.append(txt)
+            i = j
+        else:
+            i += 1
+    return helps[:4]
+
+
+def lookup_local_rust_doc_candidates(
+    buggy_src: str, rustc_err: str, error_codes: List[str], max_candidates: int = 8
+) -> List[str]:
+    """Return individual candidate fixes from real `rustc` `help:` blocks + local stdlib docs."""
+    candidates: List[str] = []
+    seen = set()
+
+    for h in extract_rustc_help_candidates(rustc_err):
+        entry = f"Compiler suggestion:\n{h}"
+        if entry not in seen:
+            seen.add(entry)
+            candidates.append(entry)
+
+    q = _weighted_diag_query(rustc_err)
+    # Pure Rust receiver-compatibility filter: on immutable `&T` diagnostics, neither `(&mut self)` nor consuming `(self)` is legal.
+    imm_ref_err = (
+        ("E0596" in error_codes)
+        or ("E0594" in error_codes)
+        or ("behind a `&` reference" in rustc_err)
+        or bool(re.search(r"(?:for|found) reference `&(?!mut\b)", rustc_err))
+    )
+    pages = discover_std_doc_pages(buggy_src, rustc_err, tuple(error_codes))[:6]
+    # If pages came from `rustc --explain` fallback, include the explain text's `mod::fn` tokens in query `q`
+    if pages and all(p.name == "index.html" for p in pages) and error_codes:
+        exp_txt = "\n".join(rustc_explain_sections(error_codes[0]))
+        mod_calls = re.findall(r"\b([a-z_]+)::([a-z_][a-z0-9_]*)\s*\(", exp_txt)
+        if mod_calls:
+            q = q + " " + " ".join(f"{m} {fn} {fn}" for m, fn in mod_calls)
+
+    def _filter_and_rank(page: Path, top_k: int) -> Tuple[List[Tuple[float, str]], List[str]]:
+        items = parse_rustdoc_inherent_items(page)
+        if not items:
+            return [], []
+        if imm_ref_err:
+            shared_items = [it for it in items if "(&mut self" not in it and "(self" not in it]
+            if shared_items:
+                items = shared_items
+        bm = dict((it, sc) for sc, it in _rank_bm25(q, items, top_k=len(items)))
+        rescored: List[Tuple[float, str]] = []
+        for it in items:
+            sc = bm.get(it, 0.0) + _return_type_boost(it, rustc_err)
+            if sc > 0.0:
+                rescored.append((sc, it))
+        rescored.sort(key=lambda x: x[0], reverse=True)
+        return rescored[:top_k], items
+
+    scored_pool: List[Tuple[float, str]] = []
+    compact_fallback: List[str] = []
+    per_page_top: List[str] = []
+
+    for pi, page in enumerate(pages):
+        top_hits, items = _filter_and_rank(page, top_k=4)
+        if not items:
+            continue
+        for sc, it in top_hits:
+            scored_pool.append((sc, it))
+        if pi == 0:
+            for _, it in top_hits[:3]:
+                per_page_top.append(it)
+        elif pi < 3:
+            for _, it in top_hits[:2]:
+                per_page_top.append(it)
+        if len(items) <= 30:
+            for it in items:
+                if re.match(r"^[A-Za-z0-9_]+::new\(", it):
+                    continue
+                compact_fallback.append(it)
+
+    scored_pool.sort(key=lambda x: x[0], reverse=True)
+    # Interleave per-page top hits from primary referenced stdlib pages before global BM25 pool
+    # so smaller wrapper/container pages are not drowned out by large prelude pages.
+    api_list: List[str] = []
+    api_seen = set()
+    for it in per_page_top:
+        if it not in api_seen:
+            api_seen.add(it)
+            api_list.append(it)
+    for _, it in scored_pool[:6]:
+        if it not in api_seen:
+            api_seen.add(it)
+            api_list.append(it)
+    for it in compact_fallback:
+        if it not in api_seen:
+            api_seen.add(it)
+            api_list.append(it)
+    for _, it in scored_pool[6:]:
+        if it not in api_seen:
+            api_seen.add(it)
+            api_list.append(it)
+
+    for api in api_list:
+        entry = f"Local Rust stdlib API:\n- {api}"
+        if entry not in seen:
+            seen.add(entry)
+            candidates.append(entry)
+        if len(candidates) >= max_candidates:
+            break
+
+    # If few stdlib signatures matched, also surface top `rustc --explain <E0xxx>` section
+    if len(candidates) <= 2:
+        for code in error_codes[:1]:
+            exp_secs = rustc_explain_sections(code)
+            top_e = _rank_bm25(q, exp_secs, top_k=1)
+            if top_e:
+                entry = f"rustc --explain {code}:\n{top_e[0][1][:420]}"
+                if entry not in seen:
+                    seen.add(entry)
+                    candidates.append(entry)
+
+    return candidates[:max_candidates]
+
+
+def lookup_local_rust_docs(buggy_src: str, rustc_err: str, error_codes: List[str], max_chars: int = 850) -> str:
+    """Compact concatenated doc excerpt for whole-file discovery attempts."""
+    cands = lookup_local_rust_doc_candidates(buggy_src, rustc_err, error_codes, max_candidates=6)
+    std_lines = [c.split("\n", 1)[1] for c in cands if c.startswith("Local Rust stdlib API:")]
+    if std_lines:
+        return ("Relevant Rust stdlib APIs:\n" + "\n".join(std_lines[:5]))[:max_chars]
+    return ""
