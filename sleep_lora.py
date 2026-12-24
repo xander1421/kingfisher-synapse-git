@@ -141,6 +141,7 @@ class SleepLoRAController:
         rank: int = 16,
         alpha: float = 32.0,
         seed: int = 42,
+        target_projs: Optional[Tuple[Tuple[str, str], ...]] = None,
     ) -> None:
         self.model = model
         self.device = next(model.parameters()).device
@@ -148,6 +149,7 @@ class SleepLoRAController:
         self.rank = rank
         self.alpha = alpha
         self.scale = alpha / float(rank)
+        self.target_projs = tuple(target_projs) if target_projs is not None else self.TARGET_PROJS
         self.handles: List = []
         self.enabled: bool = False
         self.adapters = nn.ModuleDict()
@@ -156,7 +158,7 @@ class SleepLoRAController:
         n_layers = len(model.model.layers)
         for li in range(start_layer, n_layers):
             layer = model.model.layers[li]
-            for block_nm, proj_nm in self.TARGET_PROJS:
+            for block_nm, proj_nm in self.target_projs:
                 lin = getattr(getattr(layer, block_nm), proj_nm)
                 key = f"L{li}_{proj_nm}"
                 in_f, out_f = lin.in_features, lin.out_features
@@ -180,7 +182,7 @@ class SleepLoRAController:
         n_layers = len(self.model.model.layers)
         for li in range(self.start_layer, n_layers):
             layer = self.model.model.layers[li]
-            for block_nm, proj_nm in self.TARGET_PROJS:
+            for block_nm, proj_nm in self.target_projs:
                 lin = getattr(getattr(layer, block_nm), proj_nm)
                 key = f"L{li}_{proj_nm}"
                 mod = self.adapters[key]
@@ -210,6 +212,7 @@ class SleepLoRAController:
             "start_layer": self.start_layer,
             "rank": self.rank,
             "alpha": self.alpha,
+            "target_projs": [list(x) for x in self.target_projs],
             "state_dict": sd,
         }
         torch.save(payload, path)

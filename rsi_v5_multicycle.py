@@ -249,11 +249,13 @@ def load_lora_from_git_ref(
     pt_path.parent.mkdir(parents=True, exist_ok=True)
     pt_path.write_bytes(w_raw.stdout)
     payload = torch.load(pt_path, map_location="cpu", weights_only=True)
+    tp_raw = payload.get("target_projs")
     ctrl = SleepLoRAController(
         model,
         start_layer=int(payload["start_layer"]),
         rank=int(payload["rank"]),
         alpha=float(payload["alpha"]),
+        target_projs=tuple((a, b) for a, b in tp_raw) if tp_raw else None,
     )
     ctrl.load(pt_path)
     pt_path.unlink(missing_ok=True)
