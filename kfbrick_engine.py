@@ -48,6 +48,7 @@ class KingfisherDomainBrick:
         sha256: str = "",
         sign: float = 1.0,
         gate_enabled: bool = True,
+        fisher_diag: Optional[Dict[str, torch.Tensor]] = None,
     ) -> None:
         self.model = model
         self.device = next(model.parameters()).device
@@ -59,6 +60,9 @@ class KingfisherDomainBrick:
         self.sha256 = sha256
         self.sign = float(sign)
         self.gate_enabled = bool(gate_enabled)
+        self.fisher_diag: Optional[Dict[str, torch.Tensor]] = (
+            {k: v.detach().cpu().float() for k, v in fisher_diag.items()} if fisher_diag is not None else None
+        )
         self.handles: List = []
         self.enabled: bool = False
         self.gate_fired: bool = False
@@ -140,18 +144,21 @@ def save_kfbrick(
     keys: torch.Tensor,
     taus: torch.Tensor,
     abstain_w: float = KFBRICK_ABSTAIN_W,
+    fisher_diag: Optional[Dict[str, torch.Tensor]] = None,
 ) -> str:
-    """Serialize self-contained `.kfbrick` (WC89 MLP weights + `L15` neural domain gate)."""
+    """Serialize self-contained `.kfbrick` (WC89 MLP weights + `L15` neural domain gate + optional Diagonal Fisher EWC)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     sd = {k: v.detach().cpu() for k, v in ctrl.adapters.state_dict().items()}
+    fd_fp16 = {k: v.detach().cpu().to(torch.float16) for k, v in fisher_diag.items()} if fisher_diag is not None else None
     payload = {
-        "format": "kingfisher_domain_kfbrick_v1",
+        "format": "kingfisher_domain_kfbrick_v2",
         "cycle": int(cycle_num),
         "start_layer": int(ctrl.start_layer),
         "rank": int(ctrl.rank),
         "alpha": float(ctrl.alpha),
         "target_projs": [list(x) for x in ctrl.target_projs],
         "state_dict": sd,
+        "fisher_diag": fd_fp16,
         "router_layer": ROUTER_LAYER,
         "abstain_w": float(abstain_w),
         "mu_rust": mu_rust.detach().cpu().float(),
@@ -185,6 +192,8 @@ def load_kfbrick(
         target_projs=tp,
     )
     ctrl.adapters.load_state_dict({k: v.to(ctrl.device) for k, v in payload["state_dict"].items()})
+    raw_fd = payload.get("fisher_diag")
+    fd_fp32 = {k: v.float() for k, v in raw_fd.items()} if raw_fd is not None else None
     brick = KingfisherDomainBrick(
         model=model,
         ctrl=ctrl,
@@ -194,6 +203,7 @@ def load_kfbrick(
         sha256=sha,
         sign=sign,
         gate_enabled=gate_enabled,
+        fisher_diag=fd_fp32,
     )
     swap_ms = round((time.perf_counter() - t0) * 1000.0, 3)
     return brick, sha, swap_ms, int(payload["cycle"])

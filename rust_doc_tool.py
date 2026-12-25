@@ -188,9 +188,17 @@ def _toks(s: str) -> List[str]:
         "that", "with", "from", "into", "pub", "fn", "const", "let", "return", "type",
         "note", "help", "main", "rs", "because", "if", "not", "it", "by", "as",
         "can", "are", "you", "your", "more", "information", "about", "try", "rustc", "explain",
-        "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64",
+        "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize",
     }
-    return [t for t in re.findall(r"[a-zA-Z_][a-zA-Z0-9_]*", s.lower()) if t not in stop and len(t) >= 2]
+    out: List[str] = []
+    for t in re.findall(r"[a-zA-Z_][a-zA-Z0-9_]*", s.lower()):
+        if t not in stop and len(t) >= 2:
+            out.append(t)
+        if "_" in t:
+            for part in t.split("_"):
+                if part not in stop and len(part) >= 2 and part != t:
+                    out.append(part)
+    return out
 
 
 def _rank_bm25(query: str, docs: List[str], top_k: int = 5) -> List[Tuple[float, str]]:
@@ -226,7 +234,12 @@ def _weighted_diag_query(rustc_err: str) -> str:
     lines = []
     for ln in rustc_err.splitlines():
         st = ln.strip()
-        if not st or st.startswith("-->") or re.match(r"^\d+\s*\|", st):
+        if not st or st.startswith("-->"):
+            continue
+        m_src = re.match(r"^\d+\s*\|\s*(.*)$", st)
+        if m_src:
+            # Include identifiers from the failing compiler-pointed source line (1x weight) so BM25 knows which method/op failed
+            lines.append(m_src.group(1))
             continue
         if st.startswith("error: aborting due to"):
             continue
@@ -351,7 +364,7 @@ def extract_rustc_help_candidates(rustc_err: str) -> List[str]:
         if st.startswith("help:") or st.startswith("= help:"):
             blk = [lines[i]]
             j = i + 1
-            while j < len(lines) and j < i + 6:
+            while j < len(lines) and j < i + 9:
                 nst = lines[j].strip()
                 if not nst or nst.startswith("error[") or nst.startswith("note:") or nst.startswith("help:") or nst.startswith("= help:"):
                     break
@@ -392,6 +405,7 @@ def lookup_local_rust_doc_candidates(
         or (has_imm_param_in_src and any(c in error_codes for c in ("E0614", "E0368", "E0599")))
     )
     skip_constructors = any(c in error_codes for c in ("E0614", "E0368", "E0599", "E0596", "E0594", "E0507"))
+    missing_traits = set(re.findall(r"the trait `([A-Z][A-Za-z0-9_]*)` is not implemented", rustc_err))
     pages = discover_std_doc_pages(buggy_src, rustc_err, tuple(error_codes))[:6]
     # Include `mod::fn` mentions from `rustc --explain <CODE>` in BM25 query when module index pages are present
     if any(p.name == "index.html" for p in pages) and error_codes:
@@ -412,6 +426,18 @@ def lookup_local_rust_doc_candidates(
             shared_items = [it for it in items if "(&mut self" not in it and "(self" not in it]
             if shared_items:
                 items = shared_items
+        if missing_traits:
+            # Generic type-bound exclusion: if rustc says trait `X` is NOT implemented, skip methods requiring `T: X`!
+            compat_items = [
+                it
+                for it in items
+                if not any(
+                    re.search(rf":\s*(?:[A-Za-z0-9_]+\s*\+\s*)*{re.escape(tr)}\b", it.split(" — ", 1)[0])
+                    for tr in missing_traits
+                )
+            ]
+            if compat_items:
+                items = compat_items
         bm = dict((it, sc) for sc, it in _rank_bm25(q, items, top_k=len(items)))
         rescored: List[Tuple[float, str]] = []
         for it in items:

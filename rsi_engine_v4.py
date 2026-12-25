@@ -590,7 +590,17 @@ class RSIModelRunner:
                 required_type_markers=task.get("required_type_markers"),
             )
             if ok:
-                return cand, k + 1, use_docs
+                # Generic surgical-diff guard: reject candidates that copy extra unrelated `fn` definitions from text bricks
+                b_fn_n = len(re.findall(r"\bfn\s+[a-zA-Z_]", task["buggy_src"]))
+                c_fn_n = len(re.findall(r"\bfn\s+[a-zA-Z_]", cand))
+                if c_fn_n <= b_fn_n + 1 and len(cand.splitlines()) <= len(task["buggy_src"].splitlines()) + 8:
+                    return cand, k + 1, use_docs
+                prev_fail = (
+                    cand,
+                    "Your solution added extra unrelated functions/lines. Keep ONLY the original functions and apply a minimal fix.\n"
+                    + task["rustc_full_err"],
+                )
+                continue
             if st == "compile" and cand.strip():
                 if cand.strip() == task["buggy_src"].strip():
                     prev_fail = (cand, "Your output was identical to the broken code. Modify the failing line.\n" + err)
@@ -618,7 +628,7 @@ class RSIModelRunner:
         blines = bsrc.splitlines()
         rerr = task["rustc_full_err"]
         err_lns = self._extract_error_line_numbers(bsrc, rerr)
-        cands = lookup_local_rust_doc_candidates(bsrc, rerr, task["error_codes"], max_candidates=6)
+        cands = lookup_local_rust_doc_candidates(bsrc, rerr, task["error_codes"], max_candidates=8)
         span_tries = 0
         for ln_no in err_lns:
             old_line = blines[ln_no - 1]

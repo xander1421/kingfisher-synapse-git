@@ -129,15 +129,23 @@ def train_wc89_dual_kl(
     lam_en: float,
     lam_rust: float,
     lam_l2: float = 0.0,
+    fisher_diag: Optional[Dict[str, torch.Tensor]] = None,
+    lam_ewc: float = 0.0,
     grad_accum: int = 4,
     seed: int = 42,
 ) -> Dict:
-    """Train WC89 MLP-only Sleep-LoRA with Dual-KL (English + unlabeled Rust self-KL) and optional L2-SP anchor."""
+    """Train WC89 MLP-only Sleep-LoRA with Dual-KL (English + unlabeled Rust self-KL), L2-SP, and optional Diagonal Fisher EWC."""
     t0 = time.time()
     model = runner.model
     tok = runner.tok
     device = runner.device
-    anchor_params = {k: v.detach().clone() for k, v in ctrl.adapters.state_dict().items()} if lam_l2 > 0.0 else None
+    need_anchor = (lam_l2 > 0.0) or (lam_ewc > 0.0 and fisher_diag is not None)
+    anchor_params = {k: v.detach().clone() for k, v in ctrl.adapters.state_dict().items()} if need_anchor else None
+    fisher_dev = (
+        {k: v.float().to(device) for k, v in fisher_diag.items()}
+        if (lam_ewc > 0.0 and fisher_diag is not None)
+        else None
+    )
 
     if kl_from_current:
         ctrl.enable()
@@ -242,10 +250,16 @@ def train_wc89_dual_kl(
             klr_val = _chunked_kl_backward(h_r, r_ref, scale=lam_rust / float(grad_accum))
             del h_r
 
-            if lam_l2 > 0.0 and anchor_params is not None:
-                l2 = sum(((pc - anchor_params[k]) ** 2).sum() for k, pc in ctrl.adapters.named_parameters())
-                ((lam_l2 * l2) / float(grad_accum)).backward()
-                del l2
+            if anchor_params is not None:
+                reg = None
+                if lam_l2 > 0.0:
+                    reg = lam_l2 * sum(((pc - anchor_params[k]) ** 2).sum() for k, pc in ctrl.adapters.named_parameters())
+                if lam_ewc > 0.0 and fisher_dev is not None:
+                    ewc = lam_ewc * sum((fisher_dev[k] * ((pc - anchor_params[k]) ** 2)).sum() for k, pc in ctrl.adapters.named_parameters())
+                    reg = ewc if reg is None else (reg + ewc)
+                if reg is not None:
+                    (reg / float(grad_accum)).backward()
+                    del reg
 
             ce_h.append(ce_val)
             kle_h.append(kle_val)
@@ -264,6 +278,7 @@ def train_wc89_dual_kl(
         "lam_en": lam_en,
         "lam_rust": lam_rust,
         "lam_l2": lam_l2,
+        "lam_ewc": lam_ewc,
         "kl_from_current": kl_from_current,
         "optimizer_steps": steps,
         "num_lora_params": ctrl.num_params(),
@@ -275,6 +290,62 @@ def train_wc89_dual_kl(
         "kl_rust_last5": round(sum(klr_h[-5:]) / max(1, len(klr_h[-5:])), 5),
         "train_wall_s": round(time.time() - t0, 1),
     }
+
+
+def compute_wc89_diagonal_fisher(
+    runner: RSIModelRunner,
+    ctrl: SleepLoRAController,
+    train_pairs: List[Tuple[str, str, str]],
+    max_clamp: float = 50.0,
+) -> Dict[str, torch.Tensor]:
+    """Compute dimensionless normalized Diagonal Empirical Fisher over THIS cycle's OWN pairs (0 prior replay!)."""
+    model = runner.model
+    tok = runner.tok
+    device = runner.device
+    was_en = ctrl.enabled
+    ctrl.enable()
+    fisher = {k: torch.zeros_like(p, dtype=torch.float32, device="cpu") for k, p in ctrl.adapters.named_parameters()}
+    n_valid = 0
+    try:
+        for b_src, r_err, f_src in train_pairs:
+            p_txt = runner.build_repair_prompt(b_src, r_err, [], doc_excerpt="")
+            ans = f"```rust\n{f_src.strip()}\n```{tok.eos_token}"
+            p_ids = tok(p_txt, return_tensors="pt").input_ids[0]
+            f_ids = tok(p_txt + ans, return_tensors="pt").input_ids[0]
+            if len(f_ids) <= len(p_ids):
+                continue
+            ctrl.adapters.zero_grad(set_to_none=True)
+            f_t = f_ids.unsqueeze(0).to(device)
+            h_f = model.model(input_ids=f_t, use_cache=False).last_hidden_state[:, len(p_ids) - 1 : -1, :]
+            targets = f_t[0, len(p_ids) :]
+            t_len = targets.shape[0]
+            h_det = h_f.detach().requires_grad_(True)
+            h_grad = torch.zeros_like(h_det)
+            for s0 in range(0, t_len, 32):
+                s1 = min(t_len, s0 + 32)
+                hc = h_det[:, s0:s1, :].detach().requires_grad_(True)
+                lg = model.lm_head(hc).float()
+                loss_c = F.cross_entropy(lg.reshape(-1, lg.shape[-1]), targets[s0:s1], reduction="sum") / float(t_len)
+                loss_c.backward()
+                h_grad[:, s0:s1, :] = hc.grad
+                del hc, lg, loss_c
+            h_f.backward(h_grad)
+            for k, param in ctrl.adapters.named_parameters():
+                if param.grad is not None:
+                    fisher[k] += param.grad.detach().float().cpu() ** 2
+            del f_t, h_f, h_det, h_grad
+            n_valid += 1
+        ctrl.adapters.zero_grad(set_to_none=True)
+    finally:
+        if not was_en:
+            ctrl.disable()
+    if n_valid > 0:
+        tot_sum = sum(float(v.sum().item()) for v in fisher.values())
+        tot_n = sum(v.numel() for v in fisher.values())
+        mean_raw = max(tot_sum / max(1, tot_n), 1e-12)
+        for k in fisher:
+            fisher[k] = (fisher[k] / mean_raw).clamp(0.0, max_clamp)
+    return fisher
 
 
 def compute_wc89_lineage(ctrl_before: SleepLoRAController, ctrl_after: SleepLoRAController, model) -> Dict[str, float]:
