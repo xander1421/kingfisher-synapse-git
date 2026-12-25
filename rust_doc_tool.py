@@ -130,6 +130,17 @@ def parse_rustdoc_inherent_items(html_path: Path) -> List[str]:
                 entries.append(item)
         return entries
 
+    if html_path.name.startswith("type."):
+        # Generic rustdoc type-alias redirect follower (e.g. `type.AtomicUsize.html` -> `struct.Atomic.html`)
+        m_decl = re.search(r'<pre[^>]*class="rust item-decl"[^>]*>(.*?)</pre>', raw, flags=re.S)
+        if m_decl:
+            m_href = re.search(r'href="([^"]*(?:struct|enum)\.[A-Z][A-Za-z0-9_]*\.html)"', m_decl.group(1))
+            if m_href:
+                target = (html_path.parent / m_href.group(1)).resolve()
+                if target.exists() and target != html_path:
+                    return parse_rustdoc_inherent_items(target)
+        return []
+
     stem = html_path.stem
     type_name = stem.split(".", 1)[1] if "." in stem else stem
 
@@ -244,11 +255,11 @@ def _build_installed_std_type_index() -> Dict[str, Path]:
     idx: Dict[str, Path] = {}
     # Prefer top-level canonical modules (sorted by shortest path) so e.g. `std/boxed/struct.Box.html` wins over nested re-exports
     candidates = sorted(
-        list(root.glob("*/*.html")),
+        list(root.glob("*/*.html")) + list(root.glob("*/*/*.html")),
         key=lambda p: (len(str(p)), str(p)),
     )
     for p in candidates:
-        m = re.match(r"^(struct|enum|trait)\.([A-Z][A-Za-z0-9_]*)\.html$", p.name)
+        m = re.match(r"^(struct|enum|trait|type)\.([A-Z][A-Za-z0-9_]*)\.html$", p.name)
         if m:
             sym = m.group(2)
             if sym not in idx:
@@ -293,28 +304,31 @@ def discover_std_doc_pages(buggy_src: str, rustc_err: str, error_codes: Tuple[st
             else:
                 type_pages.append(p)
 
-    # 1. Explicit `std::mod::Type` paths present in source/error
-    for m in re.finditer(r"std::([a-z_]+)(?:::\{([^}]+)\}|::([A-Za-z0-9_]+))?", text):
-        mod = m.group(1)
+    # 1. Explicit `std::mod(::submod)?::Type` paths present in source/error
+    for m in re.finditer(r"std::([a-z_]+(?:::[a-z_]+)?)(?:::\{([^}]+)\}|::([A-Z][A-Za-z0-9_]*))?", text):
+        mod_rel = Path(*m.group(1).split("::"))
         names = []
         if m.group(2):
             names = [x.strip() for x in m.group(2).split(",") if x.strip()]
         elif m.group(3):
             names = [m.group(3)]
         for nm in names:
-            for prefix in ("struct", "enum", "trait", "fn", "macro"):
-                add_if_exists(root / mod / f"{prefix}.{nm}.html")
-        add_if_exists(root / mod / "index.html")
+            for prefix in ("struct", "enum", "trait", "type", "fn", "macro"):
+                add_if_exists(root / mod_rel / f"{prefix}.{nm}.html")
+        add_if_exists(root / mod_rel / "index.html")
 
     # 2. Automatic lookup of PascalCase Rust identifiers in `buggy_src` against full installed stdlib doc index
     for sym in dict.fromkeys(re.findall(r"\b([A-Z][A-Za-z0-9_]*)\b", buggy_src)):
         if sym in std_types:
             add_if_exists(std_types[sym])
 
-    # 3. Built-in Rust slice syntax (`&[` or `&mut [`) -> std/slice module & slice primitive docs
+    # 3. Built-in Rust slice & primitive syntax -> std primitive docs
     if "&[" in text or "&mut [" in text or "slice" in text.lower():
         add_if_exists(root / "slice" / "index.html")
         add_if_exists(root / "primitive.slice.html")
+    for prim in ("f64", "f32", "str", "char"):
+        if re.search(rf"\b{prim}\b", buggy_src):
+            add_if_exists(root / f"primitive.{prim}.html")
 
     # 4. Also follow `use std::<mod>` mentions inside `rustc --explain <CODE>` (official compiler guidance)
     if error_codes:
@@ -409,7 +423,7 @@ def lookup_local_rust_doc_candidates(
 
     scored_pool: List[Tuple[float, str]] = []
     compact_fallback: List[str] = []
-    per_page_top: List[str] = []
+    page_top_lists: List[List[str]] = []
 
     for pi, page in enumerate(pages):
         top_hits, items = _filter_and_rank(page, top_k=4)
@@ -417,17 +431,19 @@ def lookup_local_rust_doc_candidates(
             continue
         for sc, it in top_hits:
             scored_pool.append((sc, it))
-        if pi == 0:
-            for _, it in top_hits[:3]:
-                per_page_top.append(it)
-        elif pi < 4 or page.name == "index.html":
-            for _, it in top_hits[:2]:
-                per_page_top.append(it)
+        page_top_lists.append([it for _, it in top_hits[:3]])
         if len(items) <= 30:
             for it in items:
                 if re.match(r"^[A-Za-z0-9_]+::new\(", it):
                     continue
                 compact_fallback.append(it)
+
+    # Round-robin top hits across all referenced stdlib pages so no single page starves another
+    per_page_top: List[str] = []
+    for rank_i in range(3):
+        for lst in page_top_lists:
+            if rank_i < len(lst):
+                per_page_top.append(lst[rank_i])
 
     scored_pool.sort(key=lambda x: x[0], reverse=True)
     # Interleave per-page top hits from primary referenced stdlib pages before global BM25 pool

@@ -421,7 +421,7 @@ class RSIModelRunner:
                 )
             else:
                 prompt = self.build_repair_prompt(cur_src, cur_err, bricks, doc_excerpt="")
-            raw = self.generate(prompt, max_new_tokens=192, temperature=0.0)
+            raw = self.generate(prompt, max_new_tokens=320, temperature=0.0)
             cand = extract_rust_code(raw)
             ok, st, err = compile_and_run_verified(
                 cand,
@@ -578,7 +578,7 @@ class RSIModelRunner:
                 )
 
             tid_seed = int(hashlib.sha256(task["id"].encode()).hexdigest()[:8], 16) % 997
-            raw = self.generate(prompt, max_new_tokens=192, temperature=temp, seed=1000 * gen_num + 37 * k + tid_seed)
+            raw = self.generate(prompt, max_new_tokens=320, temperature=temp, seed=1000 * gen_num + 37 * k + tid_seed)
             cand = extract_rust_code(raw)
             ok, st, err = compile_and_run_verified(
                 cand,

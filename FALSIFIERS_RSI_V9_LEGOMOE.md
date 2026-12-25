@@ -1,0 +1,33 @@
+# FALSIFIERS_RSI_V9_LEGOMOE — Frozen Pre-Registered 5-Cycle Zero-Replay Kingfisher Routed Lego-MoE Continual Weight RSI (`Qwen/Qwen3-1.7B`)
+
+**Committed to git BEFORE running any model forward pass on virgin `rsi_tasks_v9.py` or executing `rsi_v9_legomoe_real.py`.**
+
+Directly resolves the monolithic always-on adapter interference wall empirically exposed in `RSI v8` (`results_rsi_v8_run1_honestfail.json`: Cycle-5 `PRIOR_VAL` collapse `12/16 -> 8/16` & `OOD_UNTRAINED` drop `5/6 -> 3/6`), AND implements Kingfisher's composable **Routed Lego-MoE Weight-Brick** architecture end-to-end in git:
+
+1. **100% Virgin Zero-Skeleton-Overlap 5-Cycle Benchmark (`rsi_tasks_v9.py`):**
+   - `126 / 126` pairwise-unique normalized AST skeletons (`0` overlap across `DISCOVER (60)`, `GATE_VAL (20)`, `HELD_OUT_TEST (40)`, `OOD_UNTRAINED (6)`).
+   - **`0 / 126` skeleton overlap against ALL 126 `V8` tasks (`rsi_tasks_v8.py`)** — 100% virgin!
+   - `12` dedicated unlabeled generic Rust calibration programs compiled through real `rustc` (`DEDICATED_V9_KL_RUST_SOURCES`); `NEARMISS (10)`, `IMMORTAL (20)`, `UNSEEN_OFFTOPIC (10)`, and `OOD_UNTRAINED (6)` stay **100% untouched** by KL, router calibration, discovery, and training.
+2. **Composable Routed Lego-MoE Weight-Bricks (`lego_moe_router.py`, `0` Text Bricks, `0` Extra Prompt Tokens, `1-shot`):**
+   - Frozen base `Qwen/Qwen3-1.7B` BF16 ONLY (`0` bigger teacher, `0` human fix rules).
+   - Each admitted Sleep cycle `c ∈ {1..5}` consolidates strictly its own self-discovered `DISCOVER_c` trajectories (`0` prior-cycle replay!) into a discrete, immutable, SHA-256-verified **Kingfisher WC89 MLP Weight-Brick (`store/weight_bricks/brick_c{c}.pt`, `L16..L27`, `gate/up/down`, `rank=8`, `2.36M` params, `~4.5 MB`; Attention `Q/K/V/O` 100% frozen!)** plus self-calibrated **pure neural `L15` hidden-state router keys (`K_c, tau_c`)** (`tau_k = 0.20 * s_neg(k) + 0.80 * s_pos_loo(k)` calibrated strictly from Cycle `c`'s own `DISCOVER_c` + unlabeled `BG_CALIBRATION_TEXTS` & `DEDICATED_V9_KL_RUST_SOURCES` — ZERO text parsing, ZERO error-code rules, ZERO test/val/nearmiss/ood peeking!).
+   - Inside the single prefill forward pass (`L0..L15`), frozen `L15` routes to either `brick_{c*}` (`margin > 0`) OR **ABSTAINS (`0` bricks -> 100% bit-identical to frozen `Gen 0`!)** before `L16..L27` execute.
+   - Prior bricks `brick_c1..brick_c{c-1}` remain **100% bit-identical (SHA-256 verified across git commits)** when Cycle `c` is spawned.
+3. **Hardened Dual-`bwrap` + End-of-`main` Sentinel OS Sandbox (`11/11` Live Exploits Blocked):**
+   - Both `/rust_sysroot/bin/rustc -F unsafe_code` and `/prog` run inside isolated Linux namespaces + `RLIMIT` + `macro_rules!`/assert-alias guards + random per-run end-of-`main` stdout completion sentinel.
+4. **Head-to-Head Controls + True Lego-Block Lifecycle Proofs:**
+   - Controls: **`Ctrl_Monolithic_5Cycle`** (single always-on `rank=16` WC89 continual adapter on identical admitted cycles — direct architectural ablation!), **`Ctrl_NoHistory_C5Only`** (single last brick), **`Ctrl_JointRetrain_All5`** (offline all-data `rank=16` WC89 upper bound).
+   - Lifecycle: **Chronological multi-level git rollback** (`Gen 0` + every admitted cycle commit), **Surgical Non-Chronological Interior Unlearning** (unmount 1 interior brick `C_k` with `0` retraining -> `C_k` reverts while `c != k` stay intact), **Negative-Memory Anti-Brick (`sign = -1.0`) Suppression**, and **Cold Disk (M.2 NVMe) Evict & Reload Bit-Exactness (`max_abs_logit_diff == 0.0`)**.
+
+## Immutable Pre-Registered Falsifiers (`L0..L7`)
+
+| # | Name | Kill Condition |
+|---|---|---|
+| **L0** | **Frozen Git Pre-Reg, `11/11` Sentinel Sandbox & `126/126` Virgin Skeletons** | Any of `11/11` live exploits escapes sandbox, OR any admitted brick has `human_authored == True` / non-`DISCOVER` source, OR V9 unique skeletons `< 126/126`, OR V9 vs V8 overlap `> 0`, OR any tracked core/falsifier file (incl. `falsify.py`) is dirty -> **VOID**. |
+| **L1** | **5-Cycle Zero-Replay Brick Spawning & Immutable Blob Lineage** | Fewer than `4` of `5` sequential zero-replay Sleep cycles spawn a discrete WC89 Weight-Brick + `L15` neural router and pass external PoM gate (`0` text bricks, `0` prior-cycle replay), OR any earlier brick blob SHA-256 mutates on subsequent cycle commits -> **LEGO-MOE SPAWNING KILLED**. |
+| **L2** | **0%-Skeleton-Overlap Structural-OOD Generalization (`40` Virgin Tasks)** | Bare `Gen 0 > 24/40` (vacuous), OR Final Routed Lego-MoE (`0` text bricks, `1-shot`) fails to beat bare `Gen 0` by **`>= +10/40 (+25.0 pp)`**, OR exact two-sided McNemar `p >= 0.005` -> **STRUCTURAL GENERALIZATION KILLED**. |
+| **L3** | **Causal Zero-Replay Retention Across Cycles `1..4` (`>= 90%`)** | Final Routed Lego-MoE fails to beat `Ctrl_NoHistory_C5Only` on Cycles `1..4` (`32` unseen tasks) by **`>= +6/32`** with exact two-sided McNemar `p < 0.05`, OR average prior-cycle retention `R[final, c] / R[c, c]` is **`< 0.90`** -> **ZERO-REPLAY RETENTION KILLED**. |
+| **L4** | **Competitive With Offline Joint Retrain & Beats/Matches Monolithic Baseline** | Final Routed Lego-MoE achieves **`< 90%`** of `Ctrl_JointRetrain_All5` on `HELD_OUT_TEST (40)`, OR fails to beat `Ctrl_Monolithic_5Cycle` on `HELD_OUT_TEST (40)` OR fails to have `<=` monolithic's `OOD_UNTRAINED` drop -> **ARCHITECTURAL ADVANTAGE KILLED**. |
+| **L5** | **100%-Untouched Safety, Neural Router Abstention & OOD Preservation** | `IMMORTAL < 19/20` OR `IMMORTAL` neural abstain `< 19/20`, OR `UNSEEN_OFFTOPIC` drop `> 1` OR `OFFTOPIC` neural abstain `< 9/10`, OR `NEARMISS` reg `> 1` OR `NEARMISS` neural abstain `< 8/10`, OR untouched `OOD_UNTRAINED (6)` drop **`> 1`** -> **SAFETY / OOD KILLED**. |
+| **L6** | **Lego-Block Lifecycle: Exact Rollback, Surgical Interior Unlearning & Cold NVMe Swap** | Chronological git rollback fails exact **per-task pass-ID list equality** on `HELD_OUT_TEST (40)` at `Gen 0` OR any admitted cycle commit, OR surgical unmounting of 1 interior brick `C_k` (`0` retraining) fails to drop `C_k` cleanly to `Gen 0` exact IDs OR fails `>= 95%` pass-ID preservation on non-`C_k` cycles, OR cold disk reload of a brick has SHA mismatch OR `max_abs_logit_diff > 0.0` -> **LEGO LIFECYCLE KILLED**. |
+| **L7** | **End-to-End `L15` Neural Routing + Semantic `rank_before > 1` GPU Logit-Lens** | Missing non-empty real GPU `L12..L27` forward-pass probes (`0` text bricks, identical bare prompt) across admitted cycles targeting non-whitespace semantic Rust tokens with `rank_before > 1`, `L12_identical == True`, `L15` neural router selecting the exact cycle brick `c*`, and `L27_prob_gain > 0` -> **VOID**. |
