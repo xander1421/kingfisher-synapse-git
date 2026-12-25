@@ -66,12 +66,19 @@ class KingfisherDomainBrick:
         self.handles: List = []
         self.enabled: bool = False
         self.gate_fired: bool = False
+        self.gate_fired_vec: Optional[torch.Tensor] = None
+        self.batch_attention_mask: Optional[torch.Tensor] = None
         self.last_margin: float = -999.0
         self.gate_history: List[Tuple[bool, float]] = []
+
+    def set_batch_mask(self, attention_mask: Optional[torch.Tensor]) -> None:
+        self.batch_attention_mask = attention_mask
 
     def reset_history(self) -> None:
         self.gate_history.clear()
         self.gate_fired = False
+        self.gate_fired_vec = None
+        self.batch_attention_mask = None
         self.last_margin = -999.0
 
     def set_sign(self, sign: float) -> None:
@@ -89,20 +96,48 @@ class KingfisherDomainBrick:
         def _gate_hook(_mod, _inp, out):
             h = out[0] if isinstance(out, tuple) else out
             if h.shape[1] > 1:
-                if self.sign == 0.0:
-                    self.gate_fired = False
-                    self.last_margin = -999.0
-                elif not self.gate_enabled:
-                    self.gate_fired = True
-                    self.last_margin = 999.0
+                bsz, seq_len, _ = h.shape
+                if bsz == 1:
+                    if self.sign == 0.0:
+                        self.gate_fired = False
+                        self.last_margin = -999.0
+                    elif not self.gate_enabled:
+                        self.gate_fired = True
+                        self.last_margin = 999.0
+                    else:
+                        u_end = max(1, seq_len - PROMPT_TAIL_STRIP)
+                        u = F.normalize(h[0, :u_end].float().mean(dim=0), dim=-1)
+                        z = F.normalize(u - self.mu_rust_dev, dim=-1)
+                        margin = float(((z @ self.keys_dev.T) - self.taus_dev).max().item())
+                        self.gate_fired = margin > 0.0
+                        self.last_margin = margin
+                    self.gate_fired_vec = None
+                    self.gate_history.append((self.gate_fired, round(self.last_margin, 4)))
                 else:
-                    u_end = max(1, h.shape[1] - PROMPT_TAIL_STRIP)
-                    u = F.normalize(h[0, :u_end].float().mean(dim=0), dim=-1)
-                    z = F.normalize(u - self.mu_rust_dev, dim=-1)
-                    margin = float(((z @ self.keys_dev.T) - self.taus_dev).max().item())
-                    self.gate_fired = margin > 0.0
-                    self.last_margin = margin
-                self.gate_history.append((self.gate_fired, round(self.last_margin, 4)))
+                    fired_list = []
+                    mask = self.batch_attention_mask
+                    for bi in range(bsz):
+                        if self.sign == 0.0:
+                            f_b, mg_b = False, -999.0
+                        elif not self.gate_enabled:
+                            f_b, mg_b = True, 999.0
+                        else:
+                            if mask is not None and mask.shape[0] == bsz and mask.shape[1] == seq_len:
+                                nz = torch.nonzero(mask[bi], as_tuple=False)
+                                st_b = int(nz[0].item()) if nz.numel() > 0 else 0
+                                en_b = int(nz[-1].item()) + 1 if nz.numel() > 0 else seq_len
+                            else:
+                                st_b, en_b = 0, seq_len
+                            u_end_b = max(st_b + 1, en_b - PROMPT_TAIL_STRIP)
+                            u_b = F.normalize(h[bi, st_b:u_end_b].float().mean(dim=0), dim=-1)
+                            z_b = F.normalize(u_b - self.mu_rust_dev, dim=-1)
+                            mg_b = float(((z_b @ self.keys_dev.T) - self.taus_dev).max().item())
+                            f_b = mg_b > 0.0
+                        fired_list.append(1.0 if f_b else 0.0)
+                        self.gate_history.append((f_b, round(mg_b, 4)))
+                        self.last_margin = mg_b
+                    self.gate_fired = any(x > 0.5 for x in fired_list)
+                    self.gate_fired_vec = torch.tensor(fired_list, device=h.device, dtype=torch.float32).view(bsz, 1, 1)
             return out
 
         self.handles.append(self.model.model.layers[ROUTER_LAYER].register_forward_hook(_gate_hook))
@@ -121,6 +156,12 @@ class KingfisherDomainBrick:
                         mod = self.ctrl.adapters[k_name]
                         x = inp[0]
                         delta = (x.float() @ mod.A) @ (mod.B * (self.ctrl.scale * self.sign))
+                        if self.gate_fired_vec is not None:
+                            # Handle beam/num_return_sequences expansion cleanly (`x.shape[0]` multiple of `vec.shape[0]`)
+                            gv = self.gate_fired_vec
+                            if x.shape[0] != gv.shape[0] and x.shape[0] % gv.shape[0] == 0:
+                                gv = gv.repeat_interleave(x.shape[0] // gv.shape[0], dim=0)
+                            delta = delta * gv
                         return out + delta.to(out.dtype)
 
                     return _hook
