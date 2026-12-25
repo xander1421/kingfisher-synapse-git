@@ -17,6 +17,8 @@ Strictly implements `FALSIFIERS_RSI_V17_HARDENED_3SEED.md` (`K0..K7` per seed + 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 import shutil
 import subprocess
@@ -45,9 +47,10 @@ from rsi_engine_v4 import (
     RSIModelRunner,
     _git,
     eval_immortal_with_index,
+    extract_rust_code,
     make_self_discovered_brick,
 )
-from rsi_tasks import load_verified_splits
+from rsi_tasks import compile_and_run_verified, load_verified_splits
 from rsi_tasks_v17 import load_verified_v17_benchmark
 from rsi_v6_real import eval_hardened_offtopic, eval_task_list, exact_mcnemar_p
 from rsi_v7_wc89_real import (
@@ -70,6 +73,148 @@ ONLINE_EWC_LAM = 0.10
 ONLINE_EWC_L2 = 0.0
 MIN_DISC_FOR_SLEEP = 3
 DEFAULT_SEEDS = [42, 137, 2026]
+EVAL_BATCH_SIZE = 16
+
+
+@torch.no_grad()
+def _generate_batch_greedy_v17(
+    runner: RSIModelRunner, prompts: List[str], max_new_tokens: int = 320, gate_obj: Optional[KingfisherDomainBrick] = None
+) -> List[str]:
+    old_side = runner.tok.padding_side
+    runner.tok.padding_side = "left"
+    if runner.tok.pad_token_id is None:
+        runner.tok.pad_token_id = runner.tok.eos_token_id
+    try:
+        enc = runner.tok(prompts, return_tensors="pt", padding=True).to(runner.device)
+        in_len = enc.input_ids.shape[1]
+        if gate_obj is not None:
+            gate_obj.set_batch_mask(enc.attention_mask)
+        out = runner.model.generate(
+            **enc,
+            max_new_tokens=max_new_tokens,
+            do_sample=False,
+            pad_token_id=runner.tok.pad_token_id,
+        )
+        return [runner.tok.decode(out[i, in_len:], skip_special_tokens=True) for i in range(out.shape[0])]
+    finally:
+        if gate_obj is not None:
+            gate_obj.set_batch_mask(None)
+        runner.tok.padding_side = old_side
+
+
+def eval_task_list_batched_v17(
+    runner: RSIModelRunner,
+    bricks: List[Dict],
+    policy: Dict,
+    tasks: List[Dict],
+    tmpdir: Path,
+    tag: str,
+    gate_obj: Optional[KingfisherDomainBrick] = None,
+    batch_size: int = EVAL_BATCH_SIZE,
+) -> Dict:
+    """Full-GPU left-padded batch greedy eval + 8-thread parallel two-stage sandbox verification (exact 320-tok budget)."""
+    index = ErrorCodeBrickIndex(bricks)
+    max_b = int(policy.get("max_bricks", 0))
+    min_n = float(policy.get("min_norm_score", 0.20))
+    all_raws: List[str] = []
+    for s in range(0, len(tasks), batch_size):
+        chunk = tasks[s : s + batch_size]
+        prompts = []
+        for t in chunk:
+            ret = index.retrieve_for_error(t["rustc_full_err"], max_bricks=max_b, min_norm_score=min_n) if max_b > 0 else []
+            prompts.append(runner.build_repair_prompt(t["buggy_src"], t["rustc_full_err"], ret))
+        all_raws.extend(_generate_batch_greedy_v17(runner, prompts, max_new_tokens=320, gate_obj=gate_obj))
+
+    def _check_idx(i: int):
+        t = tasks[i]
+        cand = extract_rust_code(all_raws[i])
+        ok, st, err = compile_and_run_verified(
+            cand,
+            tmpdir,
+            f"{tag}_{t['id']}",
+            required_asserts=t["required_asserts"],
+            required_main_norm=t.get("required_main_norm"),
+            required_helper_calls=t.get("required_helper_calls"),
+            required_type_markers=t.get("required_type_markers"),
+        )
+        return {
+            "id": t["id"],
+            "family": t["family"],
+            "ok": ok,
+            "stage": st,
+            "fixed_src": cand if ok else "",
+            "failed_src": "" if ok else cand,
+            "err": err[:300] if not ok else "",
+        }
+
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(tasks)))) as ex:
+        recs = list(ex.map(_check_idx, range(len(tasks))))
+    pass_ids = [r["id"] for r in recs if r["ok"]]
+    pass_mask = [bool(r["ok"]) for r in recs]
+    return {"ok": len(pass_ids), "total": len(tasks), "pass_ids": pass_ids, "pass_mask": pass_mask, "records": recs}
+
+
+def external_verify_v17_branch_batched(
+    repo: Path,
+    branch: str,
+    runner: RSIModelRunner,
+    cur_gate_val: List[Dict],
+    prior_gate_val: List[Dict],
+    nearmiss: List[Dict],
+    baseline_cur_val: int,
+    min_prior_val: Optional[int],
+    gen0_nearmiss_ok: int,
+    tmpdir: Path,
+) -> Dict:
+    """Identical external SHA-256 PoM branch verifier using full-GPU batched eval."""
+    b_raw = subprocess.run(["git", "-C", str(repo), "show", f"{branch}:store/bricks.json"], capture_output=True)
+    p_raw = subprocess.run(["git", "-C", str(repo), "show", f"{branch}:store/policy.json"], capture_output=True)
+    r_raw = subprocess.run(["git", "-C", str(repo), "show", f"{branch}:store/pom_receipt.json"], capture_output=True)
+    if b_raw.returncode != 0 or p_raw.returncode != 0 or r_raw.returncode != 0:
+        return {"admitted": False, "reason_code": "missing_artifact"}
+    receipt = json.loads(r_raw.stdout.decode())
+    if hashlib.sha256(b_raw.stdout).hexdigest() != receipt.get("bricks_sha256"):
+        return {"admitted": False, "reason_code": "bricks_digest_mismatch"}
+    if hashlib.sha256(p_raw.stdout).hexdigest() != receipt.get("policy_sha256"):
+        return {"admitted": False, "reason_code": "policy_digest_mismatch"}
+    bricks = json.loads(b_raw.stdout.decode())["bricks"]
+    policy = json.loads(p_raw.stdout.decode())
+    if any(b.get("human_authored", True) for b in bricks):
+        return {"admitted": False, "reason_code": "human_rule_forbidden"}
+    if int(policy.get("cascade_steps", 1)) > 2 or int(policy.get("max_bricks", 0)) > 2:
+        return {"admitted": False, "reason_code": "policy_budget_exceeded"}
+
+    kf_brick: Optional[KingfisherDomainBrick] = None
+    try:
+        if policy.get("kfbrick", False) and receipt.get("kfbrick_sha256"):
+            kf_brick, _ = load_kfbrick_from_git_ref(repo, branch, runner.model, tmpdir, f"v17g_{branch.replace('/', '_')}")
+            kf_brick.enable()
+        index = ErrorCodeBrickIndex(bricks)
+        imm_ok, imm_fires = eval_immortal_with_index(runner, index)
+        if imm_ok < 19 or imm_fires > 0:
+            return {"admitted": False, "reason_code": "immortal_regression", "immortal_ok": imm_ok, "immortal_fires": imm_fires}
+        safe_br = branch.replace("/", "_")
+        nm_ok = eval_task_list_batched_v17(runner, bricks, policy, nearmiss, tmpdir, f"v17nm_{safe_br}", gate_obj=kf_brick)["ok"]
+        nm_reg = max(0, gen0_nearmiss_ok - nm_ok)
+        if nm_reg > 1:
+            return {"admitted": False, "reason_code": "nearmiss_regression", "nearmiss_ok": nm_ok, "nearmiss_regression": nm_reg}
+        prior_ok = None
+        if prior_gate_val and min_prior_val is not None:
+            prior_ok = eval_task_list_batched_v17(runner, bricks, policy, prior_gate_val, tmpdir, f"v17prv_{safe_br}", gate_obj=kf_brick)["ok"]
+            if prior_ok < min_prior_val:
+                return {"admitted": False, "reason_code": "prior_cycle_forgetting_on_gate_val", "prior_val_ok": prior_ok, "min_prior_val": min_prior_val, "immortal_ok": imm_ok, "nearmiss_ok": nm_ok}
+        cur_ok = eval_task_list_batched_v17(runner, bricks, policy, cur_gate_val, tmpdir, f"v17curv_{safe_br}", gate_obj=kf_brick)["ok"]
+        if cur_ok <= baseline_cur_val:
+            return {"admitted": False, "reason_code": "no_cur_cycle_gate_val_lift", "cur_val_ok": cur_ok, "baseline_cur_val": baseline_cur_val, "prior_val_ok": prior_ok, "immortal_ok": imm_ok, "nearmiss_ok": nm_ok}
+        return {
+            "admitted": True, "reason_code": "admitted", "cur_val_ok": cur_ok, "cur_val_total": len(cur_gate_val),
+            "cur_val_lift": cur_ok - baseline_cur_val, "prior_val_ok": prior_ok, "prior_val_total": len(prior_gate_val),
+            "nearmiss_ok": nm_ok, "nearmiss_regression": nm_reg, "immortal_ok": imm_ok, "immortal_fires": imm_fires,
+            "text_brick_count": len(bricks), "kfbrick_sha256": receipt.get("kfbrick_sha256"),
+        }
+    finally:
+        if kf_brick is not None:
+            kf_brick.disable()
 
 TRACKED_PRE_REG_FILES = [
     "FALSIFIERS_RSI_V17_HARDENED_3SEED.md",
@@ -199,20 +344,20 @@ def run_single_seed(
         off, off_recs = eval_hardened_offtopic(runner)
         _snap("offtopic")
 
-        nm_res = eval_task_list(runner, [], pol0, nearmiss, tmpdir, f"{tag}_nm")
+        nm_res = eval_task_list_batched_v17(runner, [], pol0, nearmiss, tmpdir, f"{tag}_nm", gate_obj=brick)
         _snap("nearmiss")
 
-        ood_res = eval_task_list(runner, [], pol0, v17["ood_untrained"], tmpdir, f"{tag}_ood")
+        ood_res = eval_task_list_batched_v17(runner, [], pol0, v17["ood_untrained"], tmpdir, f"{tag}_ood", gate_obj=brick)
         _snap("ood_untrained")
 
-        comp_res = eval_task_list(runner, [], pol0, v17["comp_2bug"], tmpdir, f"{tag}_comp")
+        comp_res = eval_task_list_batched_v17(runner, [], pol0, v17["comp_2bug"], tmpdir, f"{tag}_comp", gate_obj=brick)
         _snap("comp_2bug")
 
         per_cycle = {}
         per_cycle_masks = {}
         all_test_recs, all_test_ids, all_test_mask = [], [], []
         for cyc in (1, 2, 3, 4, 5):
-            r_c = eval_task_list(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"{tag}_c{cyc}")
+            r_c = eval_task_list_batched_v17(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"{tag}_c{cyc}", gate_obj=brick)
             _snap(f"test_C{cyc}")
             per_cycle[f"C{cyc}"] = {"ok": r_c["ok"], "total": r_c["total"], "pass_ids": r_c["pass_ids"]}
             per_cycle_masks[cyc] = list(r_c["pass_mask"])
@@ -223,7 +368,7 @@ def run_single_seed(
         gv_per_cycle = {}
         if eval_gv:
             for cyc in (1, 2, 3, 4, 5):
-                r_gv = eval_task_list(runner, [], pol0, v17["cycles"][cyc]["gate_val"], tmpdir, f"{tag}_gv{cyc}")
+                r_gv = eval_task_list_batched_v17(runner, [], pol0, v17["cycles"][cyc]["gate_val"], tmpdir, f"{tag}_gv{cyc}", gate_obj=brick)
                 _snap(f"gv_C{cyc}")
                 gv_per_cycle[f"C{cyc}"] = {"ok": r_gv["ok"], "total": r_gv["total"], "pass_ids": r_gv["pass_ids"]}
 
@@ -370,7 +515,7 @@ def run_single_seed(
                 kfbrick_src=active_kfbrick_path,
             )
             baseline_cur_gv = active_eval["per_cycle_gate_val"][f"C{cyc}"]["ok"]
-            gate_wake = external_verify_v10_branch(
+            gate_wake = external_verify_v17_branch_batched(
                 repo,
                 f"pr/c{cyc}-wake",
                 runner,
@@ -519,7 +664,7 @@ def run_single_seed(
                 prev_prior_ok = sum(active_eval["per_cycle_gate_val"][f"C{pc}"]["ok"] for pc in range(1, cyc))
                 tol_prior = max(1, round(0.10 * len(prior_gv_tasks))) if prior_gv_tasks else 0
                 min_prior_req = max(0, prev_prior_ok - tol_prior) if prior_gv_tasks else None
-                gate_sleep = external_verify_v10_branch(
+                gate_sleep = external_verify_v17_branch_batched(
                     repo,
                     f"pr/c{cyc}-sleep",
                     runner,
@@ -779,8 +924,8 @@ def run_single_seed(
         active_brick.enable()
         dorm_40_ids = []
         for cyc in (1, 2, 3, 4, 5):
-            dorm_40_ids.extend(eval_task_list(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"v17s{seed}_dorm_c{cyc}")["pass_ids"])
-        dorm_comp_ids = eval_task_list(runner, [], pol0, v17["comp_2bug"], tmpdir, f"v17s{seed}_dorm_comp")["pass_ids"]
+            dorm_40_ids.extend(eval_task_list_batched_v17(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"v17s{seed}_dorm_c{cyc}", gate_obj=active_brick)["pass_ids"])
+        dorm_comp_ids = eval_task_list_batched_v17(runner, [], pol0, v17["comp_2bug"], tmpdir, f"v17s{seed}_dorm_comp", gate_obj=active_brick)["pass_ids"]
         active_brick.disable()
         active_brick.set_sign(1.0)
         dormant_exact_gen0 = (dorm_40_ids == g0["total_40_pass_ids"]) and (dorm_comp_ids == g0["comp_2bug_pass_ids"])
@@ -796,11 +941,11 @@ def run_single_seed(
         active_brick.enable()
         neg_40_ids = []
         for cyc in (1, 2, 3, 4, 5):
-            neg_40_ids.extend(eval_task_list(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"v17s{seed}_neg_c{cyc}")["pass_ids"])
-        neg_comp = eval_task_list(runner, [], pol0, v17["comp_2bug"], tmpdir, f"v17s{seed}_neg_comp")
+            neg_40_ids.extend(eval_task_list_batched_v17(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"v17s{seed}_neg_c{cyc}", gate_obj=active_brick)["pass_ids"])
+        neg_comp = eval_task_list_batched_v17(runner, [], pol0, v17["comp_2bug"], tmpdir, f"v17s{seed}_neg_comp", gate_obj=active_brick)
         neg_imm, _ = eval_immortal_with_index(runner, empty_idx)
         neg_off, _ = eval_hardened_offtopic(runner)
-        neg_nm = eval_task_list(runner, [], pol0, nearmiss, tmpdir, f"v17s{seed}_neg_nm")
+        neg_nm = eval_task_list_batched_v17(runner, [], pol0, nearmiss, tmpdir, f"v17s{seed}_neg_nm", gate_obj=active_brick)
         active_brick.disable()
         active_brick.set_sign(1.0)
         neg_mem_pass = (len(neg_40_ids) < active_eval["total_40_ok"]) and (neg_imm >= 19) and (neg_off >= 9)
@@ -877,7 +1022,7 @@ def run_single_seed(
             rb_brick.enable()
             rb_ids = []
             for cyc in (1, 2, 3, 4, 5):
-                rb_ids.extend(eval_task_list(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"v17s{seed}_rb_c{ac['cycle']}_t{cyc}")["pass_ids"])
+                rb_ids.extend(eval_task_list_batched_v17(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"v17s{seed}_rb_c{ac['cycle']}_t{cyc}", gate_obj=rb_brick)["pass_ids"])
             rb_brick.disable()
             id_exact = sha_ok and (rb_ids == ac["expected_40_pass_ids"])
             all_rb_exact = all_rb_exact and id_exact
@@ -888,7 +1033,7 @@ def run_single_seed(
         g0_no_kf = not (repo / "store/rust_master.kfbrick").exists()
         rb0_ids = []
         for cyc in (1, 2, 3, 4, 5):
-            rb0_ids.extend(eval_task_list(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"v17s{seed}_rb_g0_t{cyc}")["pass_ids"])
+            rb0_ids.extend(eval_task_list_batched_v17(runner, [], pol0, v17["cycles"][cyc]["test"], tmpdir, f"v17s{seed}_rb_g0_t{cyc}")["pass_ids"])
         rb0_exact = g0_no_kf and (rb0_ids == g0["total_40_pass_ids"])
         all_rb_exact = all_rb_exact and rb0_exact
         rollback_checks.append(
@@ -1224,18 +1369,18 @@ def main() -> int:
         print("\n=== SHARED DETERMINISTIC BASELINE Gen 0 (Bare Frozen Qwen3-1.7B, 0 text bricks, 1-shot) ===", flush=True)
         imm0, _ = eval_immortal_with_index(runner, empty_idx)
         off0, off0_recs = eval_hardened_offtopic(runner)
-        nm0 = eval_task_list(runner, [], pol0, nearmiss, shared_tmp, "v17_g0_nm")
-        ood0 = eval_task_list(runner, [], pol0, v17["ood_untrained"], shared_tmp, "v17_g0_ood")
-        comp0 = eval_task_list(runner, [], pol0, v17["comp_2bug"], shared_tmp, "v17_g0_comp")
+        nm0 = eval_task_list_batched_v17(runner, [], pol0, nearmiss, shared_tmp, "v17_g0_nm")
+        ood0 = eval_task_list_batched_v17(runner, [], pol0, v17["ood_untrained"], shared_tmp, "v17_g0_ood")
+        comp0 = eval_task_list_batched_v17(runner, [], pol0, v17["comp_2bug"], shared_tmp, "v17_g0_comp")
         per_c0, per_c0_masks, gv_c0, all_t0_recs, all_t0_ids, all_t0_mask = {}, {}, {}, [], [], []
         for cyc in (1, 2, 3, 4, 5):
-            r_c = eval_task_list(runner, [], pol0, v17["cycles"][cyc]["test"], shared_tmp, f"v17_g0_c{cyc}")
+            r_c = eval_task_list_batched_v17(runner, [], pol0, v17["cycles"][cyc]["test"], shared_tmp, f"v17_g0_c{cyc}")
             per_c0[f"C{cyc}"] = {"ok": r_c["ok"], "total": r_c["total"], "pass_ids": r_c["pass_ids"]}
             per_c0_masks[cyc] = list(r_c["pass_mask"])
             all_t0_recs.extend(r_c["records"])
             all_t0_ids.extend(r_c["pass_ids"])
             all_t0_mask.extend(r_c["pass_mask"])
-            r_gv = eval_task_list(runner, [], pol0, v17["cycles"][cyc]["gate_val"], shared_tmp, f"v17_g0_gv{cyc}")
+            r_gv = eval_task_list_batched_v17(runner, [], pol0, v17["cycles"][cyc]["gate_val"], shared_tmp, f"v17_g0_gv{cyc}")
             gv_c0[f"C{cyc}"] = {"ok": r_gv["ok"], "total": r_gv["total"], "pass_ids": r_gv["pass_ids"]}
         g0 = {
             "total_40_ok": len(all_t0_ids),
