@@ -66,7 +66,7 @@ from rsi_v10_kfbrick_real import (
     init_fresh_v10_git_repo,
     run_kfbrick_logit_lens,
 )
-from rust_doc_tool import lookup_local_rust_docs
+from rust_doc_tool import lookup_local_rust_doc_candidates, lookup_local_rust_docs
 from sleep_lora import SleepLoRAController, alpha_rename_verified_variants
 
 ONLINE_EWC_GAMMA = 0.85
@@ -76,7 +76,7 @@ MIN_DISC_FOR_SLEEP = 3
 MATCHED_T3_BUDGET = 32
 GEN0_T3_TEST_K = 16
 EVAL_BATCH_SIZE = 16
-WAKE_BATCH_SIZE = 16
+WAKE_BATCH_SIZE = 8
 
 
 def compute_exact_gain_retention(
@@ -146,6 +146,7 @@ def discover_with_fixed_budget(
             gen_num=seed_offset + idx_t * 3,
             max_attempts=max_total_attempts,
             batch_size=WAKE_BATCH_SIZE,
+            gate_obj=brick,
         )
         used_dorm = False
         if found is None and allow_dormant_fb and brick is not None:
@@ -211,8 +212,9 @@ class V18Runner(RSIModelRunner):
         gen_num: int,
         max_attempts: int = 32,
         batch_size: int = 8,
+        gate_obj=None,
     ) -> Optional[Tuple[str, int, bool]]:
-        """Matched-budget `K`-candidate batched GPU discovery (same frozen `rust_doc_tool.py`, 8 parallel CPU `rustc` workers)."""
+        """Matched-budget `K`-candidate full-GPU batched discovery (Phase A reflection + Phase B batched span rewrite on 1-error best)."""
         max_bricks = int(policy.get("max_bricks", 1))
         min_norm = float(policy.get("min_norm_score", 0.20))
         init_bricks = index.retrieve_for_error(task["rustc_full_err"], max_bricks=max_bricks, min_norm_score=min_norm)
@@ -222,17 +224,37 @@ class V18Runner(RSIModelRunner):
         tid_seed = int(hashlib.sha256(task["id"].encode()).hexdigest()[:8], 16) % 997
 
         prev_fail: Optional[Tuple[str, str]] = None
-        best_err_cnt = 999
+        best_compile: Tuple[str, str] = (task["buggy_src"], task["rustc_full_err"])
+        best_err_cnt = len(re.findall(r"^error(?:\[E\d{4}\])?:", task["rustc_full_err"], flags=re.M))
         used_attempts = 0
-        temps = [0.60, 0.70, 0.80, 0.85, 0.75, 0.90]
+        # Reserve up to half the budget (min 8, max 16) for batched Phase-B span rewrite if Phase A leaves <=1 compile error
+        phase_a_cap = max(batch_size, max_attempts - min(16, max(8, max_attempts // 2)))
+        temps = [0.60, 0.75, 0.85, 0.70]
         round_idx = 0
 
-        while used_attempts < max_attempts:
-            cur_bs = min(batch_size, max_attempts - used_attempts)
-            use_docs = True
+        def _check_batch(cands: List[str], tag_pfx: str):
+            def _one(item: Tuple[int, str]):
+                k_local, cand = item
+                ok, st, err = compile_and_run_verified(
+                    cand,
+                    tmpdir,
+                    f"{tag_pfx}_k{k_local}",
+                    required_asserts=task["required_asserts"],
+                    required_main_norm=task.get("required_main_norm"),
+                    required_helper_calls=task.get("required_helper_calls"),
+                    required_type_markers=task.get("required_type_markers"),
+                )
+                return k_local, cand, ok, st, err
+
+            with ThreadPoolExecutor(max_workers=min(8, max(1, len(cands)))) as ex:
+                return list(ex.map(_one, enumerate(cands)))
+
+        # Phase A: batched whole-file sampling + reflection (fewest remaining errors + runtime + anti_cheat feedback!)
+        while used_attempts < phase_a_cap:
+            cur_bs = min(batch_size, phase_a_cap - used_attempts)
             if prev_fail is not None:
                 p_codes = extract_error_codes(prev_fail[1]) or task["error_codes"]
-                doc_txt = lookup_local_rust_docs(task["buggy_src"], prev_fail[1], p_codes) or orig_docs
+                doc_txt = lookup_local_rust_docs(prev_fail[0], prev_fail[1], p_codes) or orig_docs
                 cur_bricks = index.retrieve_for_error(prev_fail[1], max_bricks=max(1, max_bricks), min_norm_score=min_norm)
                 merged_bricks = list({b["brick_id"]: b for b in (init_bricks + cur_bricks)}.values())[: max(1, max_bricks)]
                 prompt = self.build_repair_prompt(
@@ -246,44 +268,90 @@ class V18Runner(RSIModelRunner):
                 prompt, n=cur_bs, max_new_tokens=448, temperature=temp, seed=1000 * gen_num + 97 * round_idx + tid_seed
             )
             cands = [extract_rust_code(r) for r in raws]
-
-            def _check_one(item: Tuple[int, str]):
-                k_local, cand = item
-                ok, st, err = compile_and_run_verified(
-                    cand,
-                    tmpdir,
-                    f"bdisc_g{gen_num}_{task['id']}_r{round_idx}_k{k_local}",
-                    required_asserts=task["required_asserts"],
-                    required_main_norm=task.get("required_main_norm"),
-                    required_helper_calls=task.get("required_helper_calls"),
-                    required_type_markers=task.get("required_type_markers"),
-                )
-                return k_local, cand, ok, st, err
-
-            with ThreadPoolExecutor(max_workers=cur_bs) as ex:
-                results = list(ex.map(_check_one, enumerate(cands)))
+            results = _check_batch(cands, f"bdisc_g{gen_num}_{task['id']}_r{round_idx}")
 
             for k_local, cand, ok, st, err in results:
                 att_no = used_attempts + k_local + 1
                 if ok:
                     c_fn_n = len(re.findall(r"\bfn\s+[a-zA-Z_]", cand))
                     if c_fn_n <= b_fn_n + 1 and len(cand.splitlines()) <= b_lines_n + 8:
-                        return cand, att_no, use_docs
+                        return cand, att_no, True
                 if st == "compile" and cand.strip() and cand.strip() != task["buggy_src"].strip():
                     ec = len(re.findall(r"^error(?:\[E\d{4}\])?:", err, flags=re.M))
-                    if ec < best_err_cnt:
+                    if ec > 0 and ec <= best_err_cnt:
                         best_err_cnt = ec
+                        best_compile = (cand, err)
                         prev_fail = (cand, err)
-                elif st == "runtime" and cand.strip() and best_err_cnt > 0:
-                    best_err_cnt = 0
+                elif st == "runtime" and cand.strip():
                     prev_fail = (
                         cand,
-                        f"Your code compiled, but failed a runtime test ({err[:240]}). Fix the implementation so all assertions pass.\n"
+                        f"Your code compiled, but failed a runtime assertion ({err[:240]}). Fix logic without editing main().\n"
+                        + task["rustc_full_err"],
+                    )
+                elif st == "anti_cheat" and cand.strip() and prev_fail is None:
+                    prev_fail = (
+                        cand,
+                        f"Invalid edit ({err}). Keep `fn main()`, struct derives, and helper signatures unchanged; fix only the helper body.\n"
                         + task["rustc_full_err"],
                     )
 
             used_attempts += cur_bs
             round_idx += 1
+
+        # Phase B (strictly within remaining `max_attempts` budget!): batched span-localized single-line doc rewrite
+        # Runs on `best_compile` (works on 1-bug Tier-1 directly, AND on Tier-3 ONLY IF Phase A already reduced 3 bugs -> 1 remaining bug!)
+        rem = max_attempts - used_attempts
+        if rem <= 0:
+            return None
+        bsrc, rerr = best_compile
+        blines = bsrc.splitlines()
+        err_lns = self._extract_error_line_numbers(bsrc, rerr)
+        p_codes = extract_error_codes(rerr) or task["error_codes"]
+        hyps = lookup_local_rust_doc_candidates(bsrc, rerr, p_codes, max_candidates=8)
+        span_prompts: List[str] = []
+        span_meta: List[Tuple[int, str]] = []
+        for ln_no in err_lns:
+            if not (1 <= ln_no <= len(blines)):
+                continue
+            old_line = blines[ln_no - 1]
+            for hyp in hyps:
+                if len(span_prompts) >= rem:
+                    break
+                diag_for_hyp = self._strip_help_lines(rerr) if hyp.startswith("Local Rust stdlib API:") else rerr
+                msg = (
+                    f"Replace ONLY line {ln_no} (`{old_line.strip()}`) in the Rust file below using the exact API/suggestion shown.\n"
+                    f"Output ONLY the single replacement line inside a ```rust code block (no other lines).\n\n"
+                    f"{hyp}\n\n"
+                    f"Buggy Rust code (numbered lines):\n```rust\n"
+                    + "\n".join(f"{i+1}: {l}" for i, l in enumerate(blines))
+                    + f"\n```\n\nrustc error:\n```\n{diag_for_hyp}\n```"
+                )
+                span_prompts.append(qwen_chat(msg))
+                span_meta.append((ln_no, old_line))
+            if len(span_prompts) >= rem:
+                break
+
+        if not span_prompts:
+            return None
+        # Generate all span replacements in ONE batched full-GPU call (reusing left-pad mask-aware helper)!
+        raw_lines = self.generate_batch_greedy(span_prompts, max_new_tokens=64, gate_obj=gate_obj)
+
+        patched_cands: List[str] = []
+        for (ln_no, old_line), rl in zip(span_meta, raw_lines):
+            rep = extract_rust_code(rl).strip()
+            rep_lines = [ln for ln in rep.splitlines() if ln.strip()]
+            new_ln = rep_lines[0] if rep_lines else ""
+            # Strip accidental line number prefix like "3: "
+            new_ln = re.sub(r"^\s*\d+\s*:\s*", "", new_ln)
+            indent = re.match(r"^\s*", old_line).group(0)
+            cand_lines = list(blines)
+            cand_lines[ln_no - 1] = indent + new_ln.lstrip()
+            patched_cands.append("\n".join(cand_lines) + "\n")
+
+        res_b = _check_batch(patched_cands, f"bspan_g{gen_num}_{task['id']}")
+        for k_local, cand, ok, st, err in res_b:
+            if ok:
+                return cand, used_attempts + k_local + 1, True
         return None
 
 
@@ -566,7 +634,7 @@ def main() -> int:
         t1_kf_sha: Optional[str] = None
 
         for tn in (1, 2, 3):
-            budget = MATCHED_T3_BUDGET if tn == 3 else 12
+            budget = MATCHED_T3_BUDGET if tn == 3 else 24
             print(f"\n==================== VERTICAL LADDER TIER {tn} / 3 (budget={budget}, 0 replay) ====================", flush=True)
             trajs, bricks, dlog, dmask = discover_with_fixed_budget(
                 runner,
