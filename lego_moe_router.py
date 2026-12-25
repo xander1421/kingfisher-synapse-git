@@ -47,7 +47,7 @@ def extract_l15_mean_activations(
     layer_idx: int = ROUTER_LAYER,
     tail_strip: int = PROMPT_TAIL_STRIP,
 ) -> torch.Tensor:
-    """Extract raw FP32 mean `L15` activations over user prompt tokens from frozen base model."""
+    """Extract unit-sphere FP32 mean `L15` activations over user prompt tokens from frozen base model."""
     device = next(model.parameters()).device
     outs: List[torch.Tensor] = []
     cap: Dict[str, torch.Tensor] = {}
@@ -64,7 +64,7 @@ def extract_l15_mean_activations(
             _ = model(input_ids=ids, use_cache=False)
             h = cap["h"]
             u_end = max(1, h.shape[0] - tail_strip)
-            outs.append(h[:u_end].mean(dim=0).cpu())
+            outs.append(F.normalize(h[:u_end].mean(dim=0), dim=-1).cpu())
     finally:
         hnd.remove()
     return torch.stack(outs, dim=0)
@@ -104,7 +104,7 @@ def build_brick_router_keys(
         s_pos_loo = sim.max(dim=0).values
     else:
         s_pos_loo = torch.full_like(s_neg, 0.85)
-    taus = (1.0 - abstain_w) * s_neg + abstain_w * s_pos_loo
+    taus = torch.maximum(s_neg + 0.05, (1.0 - abstain_w) * s_neg + abstain_w * s_pos_loo)
     stats = {
         "num_keys": int(keys.shape[0]),
         "abstain_w": float(abstain_w),
@@ -234,7 +234,8 @@ class KingfisherLegoMoERouter:
             h = out[0] if isinstance(out, tuple) else out
             if h.shape[1] > 1:
                 u_end = max(1, h.shape[1] - PROMPT_TAIL_STRIP)
-                z = F.normalize(h[0, :u_end].float().mean(dim=0) - self.mu_rust_dev, dim=-1)
+                u = F.normalize(h[0, :u_end].float().mean(dim=0), dim=-1)
+                z = F.normalize(u - self.mu_rust_dev, dim=-1)
                 best_c, best_m = 0, -999.0
                 for cid, entry in self.mounted.items():
                     if entry["sign"] == 0.0:

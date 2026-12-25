@@ -726,8 +726,9 @@ def main() -> int:
                     _git(V9_REPO, "merge", "--no-ff", f"pr/c{cyc}-sleep", "-m", f"merge pr/c{cyc}-sleep (PoM admitted: Lego Weight-Brick C{cyc})")
                     sleep_commit = _git(V9_REPO, "rev-parse", "main")
 
-                    # Persist brick path cleanly & mount into active_router
-                    persisted_pt = V9_REPO / "store" / "weight_bricks" / f"brick_c{cyc}.pt"
+                    # Persist immutable brick copy inside `tmpdir` (outside `V9_REPO/store/weight_bricks/` so future commits never self-delete!)
+                    persisted_pt = tmpdir / f"admitted_brick_c{cyc}.pt"
+                    shutil.copy2(cand_pt, persisted_pt)
                     admitted_brick_files[cyc] = persisted_pt
                     admitted_brick_original_shas[cyc] = brick_sha
                     admitted_pairs_by_cycle[cyc] = list(cyc_pairs)
