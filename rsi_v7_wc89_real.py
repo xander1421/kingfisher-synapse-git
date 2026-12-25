@@ -345,6 +345,11 @@ def compute_wc89_diagonal_fisher(
         mean_raw = max(tot_sum / max(1, tot_n), 1e-12)
         for k in fisher:
             fisher[k] = (fisher[k] / mean_raw).clamp(0.0, max_clamp)
+        # Re-normalize AFTER clamping heavy tail so mean(F_c) == 1.0000 exact on every cycle!
+        post_sum = sum(float(v.sum().item()) for v in fisher.values())
+        mean_post = max(post_sum / max(1, tot_n), 1e-12)
+        for k in fisher:
+            fisher[k] = fisher[k] / mean_post
     return fisher
 
 
