@@ -227,8 +227,8 @@ class V18Runner(RSIModelRunner):
         best_compile: Tuple[str, str] = (task["buggy_src"], task["rustc_full_err"])
         best_err_cnt = len(re.findall(r"^error(?:\[E\d{4}\])?:", task["rustc_full_err"], flags=re.M))
         used_attempts = 0
-        # Reserve up to half the budget (min 8, max 16) for batched Phase-B span rewrite if Phase A leaves <=1 compile error
-        phase_a_cap = max(batch_size, max_attempts - min(16, max(8, max_attempts // 2)))
+        # Reserve half the budget for batched Phase-B span rewrite if Phase A leaves <=1 compile error
+        phase_a_cap = max(batch_size, max_attempts // 2)
         temps = [0.60, 0.75, 0.85, 0.70]
         round_idx = 0
 
@@ -305,18 +305,27 @@ class V18Runner(RSIModelRunner):
             return None
         bsrc, rerr = best_compile
         blines = bsrc.splitlines()
-        err_lns = self._extract_error_line_numbers(bsrc, rerr)
+        raw_lns = self._extract_error_line_numbers(bsrc, rerr)
+        # Expand each error line with its immediate enclosing call/loop/match line `ln - 1` (e.g. `.retain(|v| {` above `*v += ...`)
+        expanded_lns: List[int] = []
+        for ln_no in raw_lns:
+            if 1 <= ln_no <= len(blines) and ln_no not in expanded_lns:
+                expanded_lns.append(ln_no)
+            prev_ln = ln_no - 1
+            if 1 <= prev_ln <= len(blines) and prev_ln not in expanded_lns:
+                s_prev = blines[prev_ln - 1].strip()
+                if s_prev and not s_prev.startswith(("fn ", "pub fn ", "struct ", "impl", "use ", "#[", "{", "}")):
+                    expanded_lns.append(prev_ln)
         p_codes = extract_error_codes(rerr) or task["error_codes"]
         hyps = lookup_local_rust_doc_candidates(bsrc, rerr, p_codes, max_candidates=8)
+        # Round-robin across hypotheses AND error/enclosing lines so every target line gets every doc hit!
         span_prompts: List[str] = []
         span_meta: List[Tuple[int, str]] = []
-        for ln_no in err_lns:
-            if not (1 <= ln_no <= len(blines)):
-                continue
-            old_line = blines[ln_no - 1]
-            for hyp in hyps:
+        for hyp in hyps:
+            for ln_no in expanded_lns:
                 if len(span_prompts) >= rem:
                     break
+                old_line = blines[ln_no - 1]
                 diag_for_hyp = self._strip_help_lines(rerr) if hyp.startswith("Local Rust stdlib API:") else rerr
                 msg = (
                     f"Replace ONLY line {ln_no} (`{old_line.strip()}`) in the Rust file below using the exact API/suggestion shown.\n"
@@ -333,8 +342,10 @@ class V18Runner(RSIModelRunner):
 
         if not span_prompts:
             return None
-        # Generate all span replacements in ONE batched full-GPU call (reusing left-pad mask-aware helper)!
-        raw_lines = self.generate_batch_greedy(span_prompts, max_new_tokens=64, gate_obj=gate_obj)
+        # Generate all span replacements in full-GPU batches of 16 (reusing left-pad mask-aware helper)!
+        raw_lines: List[str] = []
+        for s in range(0, len(span_prompts), EVAL_BATCH_SIZE):
+            raw_lines.extend(self.generate_batch_greedy(span_prompts[s : s + EVAL_BATCH_SIZE], max_new_tokens=64, gate_obj=gate_obj))
 
         patched_cands: List[str] = []
         for (ln_no, old_line), rl in zip(span_meta, raw_lines):
@@ -634,7 +645,7 @@ def main() -> int:
         t1_kf_sha: Optional[str] = None
 
         for tn in (1, 2, 3):
-            budget = MATCHED_T3_BUDGET if tn == 3 else 24
+            budget = MATCHED_T3_BUDGET if tn == 3 else 48
             print(f"\n==================== VERTICAL LADDER TIER {tn} / 3 (budget={budget}, 0 replay) ====================", flush=True)
             trajs, bricks, dlog, dmask = discover_with_fixed_budget(
                 runner,
