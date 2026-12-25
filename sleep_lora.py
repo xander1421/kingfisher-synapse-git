@@ -191,8 +191,8 @@ class SleepLoRAController:
                 def _make_hook(m_ref, sc):
                     def _hook(_mod, inp, out):
                         x = inp[0]
-                        delta = (x.float() @ m_ref.A) @ m_ref.B
-                        return out + (delta * sc).to(out.dtype)
+                        delta = (x.float() @ m_ref.A) @ (m_ref.B * sc)
+                        return out + delta.to(out.dtype)
 
                     return _hook
 

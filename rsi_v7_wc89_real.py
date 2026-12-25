@@ -149,17 +149,25 @@ def train_wc89_dual_kl(
         for txt in bg_en_prompts:
             ids = tok(txt, return_tensors="pt").input_ids.to(device)
             tw = min(16, ids.shape[1])
-            lg = model(input_ids=ids, use_cache=False).logits[:, -tw:, :].float()
+            h_e = model.model(input_ids=ids, use_cache=False).last_hidden_state[:, -tw:, :]
+            lg = model.lm_head(h_e).float()
             en_refs.append((ids.cpu(), F.softmax(lg.reshape(-1, lg.shape[-1]), dim=-1).detach().cpu(), tw))
+            del ids, h_e, lg
         for p, gen in rust_self_kl:
             p_ids = tok(p, return_tensors="pt").input_ids[0]
             f_ids = tok(p + gen, return_tensors="pt").input_ids[0]
             if len(f_ids) <= len(p_ids) + 2:
                 continue
             f_t = f_ids.unsqueeze(0).to(device)
-            lg = model(input_ids=f_t, use_cache=False).logits[:, len(p_ids) - 1 : -1, :].float()
-            ru_refs.append((f_t.cpu(), len(p_ids), F.softmax(lg.reshape(-1, lg.shape[-1]), dim=-1).detach().cpu()))
-            del f_t, lg
+            h_r = model.model(input_ids=f_t, use_cache=False).last_hidden_state[:, len(p_ids) - 1 : -1, :]
+            # Chunk lm_head to avoid huge [T, 151936] FP32 peaks
+            p_chunks = []
+            for s0 in range(0, h_r.shape[1], 32):
+                lg_c = model.lm_head(h_r[:, s0 : s0 + 32, :]).float()
+                p_chunks.append(F.softmax(lg_c.reshape(-1, lg_c.shape[-1]), dim=-1).detach().cpu())
+                del lg_c
+            ru_refs.append((f_t.cpu(), len(p_ids), torch.cat(p_chunks, dim=0)))
+            del f_t, h_r, p_chunks
     torch.cuda.empty_cache()
 
     ctrl.enable()
@@ -170,7 +178,7 @@ def train_wc89_dual_kl(
         p_ids = tok(p, return_tensors="pt").input_ids[0]
         f_ids = tok(p + ans, return_tensors="pt").input_ids[0]
         if len(f_ids) > len(p_ids):
-            exs.append((f_ids.unsqueeze(0).to(device), len(p_ids)))
+            exs.append((f_ids.unsqueeze(0), len(p_ids)))
 
     opt = torch.optim.AdamW(ctrl.parameters(), lr=lr, weight_decay=0.01)
     rng = torch.Generator().manual_seed(seed)
@@ -178,31 +186,61 @@ def train_wc89_dual_kl(
     opt.zero_grad(set_to_none=True)
     steps = 0
 
+    def _chunked_ce_backward(h_slice: torch.Tensor, targets: torch.Tensor, scale: float, chunk: int = 32) -> float:
+        # Mathematically exact CE over target tokens while keeping peak lm_head VRAM < 25 MiB
+        t_len = targets.shape[0]
+        h_det = h_slice.detach().requires_grad_(True)
+        h_grad = torch.zeros_like(h_det)
+        total_loss = 0.0
+        for s0 in range(0, t_len, chunk):
+            s1 = min(t_len, s0 + chunk)
+            hc = h_det[:, s0:s1, :].detach().requires_grad_(True)
+            lg = model.lm_head(hc).float()
+            loss_c = F.cross_entropy(lg.reshape(-1, lg.shape[-1]), targets[s0:s1], reduction="sum") / float(t_len)
+            total_loss += float(loss_c.item())
+            (loss_c * scale).backward()
+            h_grad[:, s0:s1, :] = hc.grad
+            del hc, lg, loss_c
+        h_slice.backward(h_grad)
+        return total_loss
+
+    def _chunked_kl_backward(h_slice: torch.Tensor, ref_probs_cpu: torch.Tensor, scale: float, chunk: int = 32) -> float:
+        # Mathematically exact batchmean KL while keeping peak lm_head VRAM < 25 MiB
+        t_len = h_slice.shape[1]
+        h_det = h_slice.detach().requires_grad_(True)
+        h_grad = torch.zeros_like(h_det)
+        total_kl = 0.0
+        for s0 in range(0, t_len, chunk):
+            s1 = min(t_len, s0 + chunk)
+            hc = h_det[:, s0:s1, :].detach().requires_grad_(True)
+            lg = model.lm_head(hc).float()
+            ref_c = ref_probs_cpu[s0:s1].to(device)
+            kl_c = F.kl_div(F.log_softmax(lg.reshape(-1, lg.shape[-1]), dim=-1), ref_c, reduction="sum") / float(t_len)
+            total_kl += float(kl_c.item())
+            (kl_c * scale).backward()
+            h_grad[:, s0:s1, :] = hc.grad
+            del hc, lg, ref_c, kl_c
+        h_slice.backward(h_grad)
+        return total_kl
+
     for ep in range(epochs):
         order = torch.randperm(len(exs), generator=rng).tolist()
         for bi, idx in enumerate(order):
-            f_ids, p_len = exs[idx]
-            # Sequential backward over additive loss terms: mathematically identical gradients,
-            # ~65% lower peak activation VRAM so training runs safely alongside desktop GPU processes.
-            lg = model(input_ids=f_ids, use_cache=False).logits[:, p_len - 1 : -1, :].float()
-            ce = F.cross_entropy(lg.reshape(-1, lg.shape[-1]), f_ids[:, p_len:].reshape(-1))
-            ce_val = float(ce.item())
-            (ce / float(grad_accum)).backward()
-            del lg, ce
+            f_ids_cpu, p_len = exs[idx]
+            f_ids = f_ids_cpu.to(device)
+            h_f = model.model(input_ids=f_ids, use_cache=False).last_hidden_state[:, p_len - 1 : -1, :]
+            ce_val = _chunked_ce_backward(h_f, f_ids[0, p_len:], scale=1.0 / float(grad_accum))
+            del f_ids, h_f
 
             e_ids, e_ref, tw = en_refs[(ep * len(exs) + bi) % len(en_refs)]
-            el = model(input_ids=e_ids.to(device), use_cache=False).logits[:, -tw:, :].float()
-            kl_en = F.kl_div(F.log_softmax(el.reshape(-1, el.shape[-1]), dim=-1), e_ref.to(device), reduction="batchmean")
-            kle_val = float(kl_en.item())
-            ((lam_en * kl_en) / float(grad_accum)).backward()
-            del el, kl_en
+            h_e = model.model(input_ids=e_ids.to(device), use_cache=False).last_hidden_state[:, -tw:, :]
+            kle_val = _chunked_kl_backward(h_e, e_ref, scale=lam_en / float(grad_accum))
+            del h_e
 
             r_ids, r_plen, r_ref = ru_refs[(ep * len(exs) + bi) % len(ru_refs)]
-            rl = model(input_ids=r_ids.to(device), use_cache=False).logits[:, r_plen - 1 : -1, :].float()
-            kl_ru = F.kl_div(F.log_softmax(rl.reshape(-1, rl.shape[-1]), dim=-1), r_ref.to(device), reduction="batchmean")
-            klr_val = float(kl_ru.item())
-            ((lam_rust * kl_ru) / float(grad_accum)).backward()
-            del rl, kl_ru
+            h_r = model.model(input_ids=r_ids.to(device), use_cache=False).last_hidden_state[:, r_plen - 1 : -1, :]
+            klr_val = _chunked_kl_backward(h_r, r_ref, scale=lam_rust / float(grad_accum))
+            del h_r
 
             if lam_l2 > 0.0 and anchor_params is not None:
                 l2 = sum(((pc - anchor_params[k]) ** 2).sum() for k, pc in ctrl.adapters.named_parameters())

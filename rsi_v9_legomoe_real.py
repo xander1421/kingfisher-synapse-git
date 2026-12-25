@@ -420,7 +420,10 @@ def main() -> int:
 
         print(f"3. Loading {MODEL_PATH} BF16 on CUDA:0...", flush=True)
         tok = AutoTokenizer.from_pretrained(MODEL_PATH, local_files_only=True)
-        model = AutoModelForCausalLM.from_pretrained(MODEL_PATH, dtype=torch.bfloat16, local_files_only=True).to("cuda:0").eval()
+        model = AutoModelForCausalLM.from_pretrained(MODEL_PATH, dtype=torch.bfloat16, local_files_only=True)
+        if torch.equal(model.model.embed_tokens.weight, model.lm_head.weight):
+            model.lm_head.weight = model.model.embed_tokens.weight
+        model = model.to("cuda:0").eval()
         for p in model.parameters():
             p.requires_grad_(False)
         runner = RSIModelRunner(model, tok)
