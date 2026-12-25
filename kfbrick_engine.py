@@ -32,7 +32,7 @@ from lego_moe_router import PROMPT_TAIL_STRIP, ROUTER_LAYER
 from rsi_v7_wc89_real import WC89_MLP_PROJS
 from sleep_lora import SleepLoRAController
 
-KFBRICK_ABSTAIN_W = 0.65
+KFBRICK_ABSTAIN_W = 0.55
 
 
 class KingfisherDomainBrick:

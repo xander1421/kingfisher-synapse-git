@@ -695,6 +695,49 @@ class RSIModelRunner:
                             )
                             if ok2:
                                 return cand_src2, max_attempts + span_tries, True
+
+        # Phase B2 (generic multi-line fallback): for fixes requiring >1 line (e.g. `use ...;` import + usage,
+        # struct + constructor field, or scoped block), try at most 3 distinct compiler/stdlib hypotheses whole-file.
+        b_fn_n = len(re.findall(r"\bfn\s+[a-zA-Z_]", bsrc))
+        wf_hyps: List[str] = []
+        for h in cands:
+            if h.startswith("Compiler suggestion:") or h.startswith("rustc --explain"):
+                wf_hyps.append(h)
+        for h in cands:
+            if h not in wf_hyps:
+                wf_hyps.append(h)
+        for hi, hyp in enumerate(wf_hyps[:3]):
+            for temp in (0.0, 0.55):
+                span_tries += 1
+                wf_msg = (
+                    "Fix the Rust file below by applying ONLY the minimal change guided by the compiler/stdlib hint.\n"
+                    "Keep all original functions and `fn main()` intact. Output ONLY one ```rust``` code block.\n\n"
+                    f"File:\n```rust\n{bsrc}```\n\n"
+                    f"Compiler error:\n{concise_rustc_diag(rerr, max_lines=14)}\n\n"
+                    f"{hyp}"
+                )
+                raw_wf = self.generate(
+                    qwen_chat(wf_msg),
+                    max_new_tokens=320,
+                    temperature=temp,
+                    seed=900 + hi * 31 + int(temp * 100),
+                )
+                cand_wf = extract_rust_code(raw_wf)
+                if not cand_wf.strip() or cand_wf.strip() == bsrc.strip():
+                    continue
+                ok_wf, _, _ = compile_and_run_verified(
+                    cand_wf,
+                    tmpdir,
+                    f"disc_g{gen_num}_{task['id']}_wf{span_tries}",
+                    required_asserts=task["required_asserts"],
+                    required_main_norm=task.get("required_main_norm"),
+                    required_helper_calls=task.get("required_helper_calls"),
+                    required_type_markers=task.get("required_type_markers"),
+                )
+                if ok_wf:
+                    c_fn_n = len(re.findall(r"\bfn\s+[a-zA-Z_]", cand_wf))
+                    if c_fn_n <= b_fn_n + 1 and len(cand_wf.splitlines()) <= len(blines) + 8:
+                        return cand_wf, max_attempts + span_tries, True
         return None
 
 

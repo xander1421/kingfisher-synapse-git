@@ -322,10 +322,30 @@ def _return_type_boost(item: str, rustc_err: str) -> float:
             return 12.0
         if "&mut [" in ret_ty or "&[" in ret_ty:
             return 4.0
+    m_nested = re.match(r"^([A-Z][A-Za-z0-9_]*)<([A-Z][A-Za-z0-9_]*)", exp_ty)
+    if m_nested:
+        o_ty, i_ty = m_nested.group(1), m_nested.group(2)
+        if re.search(rf"\b{re.escape(o_ty)}<\s*{re.escape(i_ty)}\b", ret_ty):
+            return 10.0
     m_head = re.match(r"^(?:&(?:mut\s+)?)?([A-Z][A-Za-z0-9_]*)", exp_ty)
     if m_head and re.search(rf"\b{re.escape(m_head.group(1))}\b", ret_ty):
         return 3.0
     return 0.0
+
+
+def _extract_failing_calls(rustc_err: str) -> Tuple[set, set]:
+    """Extract method names (`.foo(`) and qualified calls (`m::foo(`) on compiler-pointed source lines."""
+    dot_calls, mod_calls = set(), set()
+    for ln in rustc_err.splitlines():
+        m_src = re.match(r"^\s*\d+\s*\|\s*(.*)$", ln)
+        if not m_src:
+            continue
+        code = m_src.group(1)
+        for m in re.finditer(r"\.([a-z][a-z0-9_]*)\s*(?:::<[^>]*>)?\s*\(", code):
+            dot_calls.add(m.group(1))
+        for m in re.finditer(r"\b([a-z_][a-z0-9_]*)::([a-z][a-z0-9_]*)\s*(?:::<[^>]*>)?\s*\(", code):
+            mod_calls.add(m.group(2))
+    return dot_calls, mod_calls
 
 
 def discover_std_doc_pages(buggy_src: str, rustc_err: str, error_codes: Tuple[str, ...] = ()) -> List[Path]:
@@ -336,10 +356,10 @@ def discover_std_doc_pages(buggy_src: str, rustc_err: str, error_codes: Tuple[st
     mod_pages: List[Path] = []
     seen = set()
 
-    def add_if_exists(p: Path) -> None:
+    def add_if_exists(p: Path, priority_mod: bool = False) -> None:
         if p.exists() and p not in seen:
             seen.add(p)
-            if p.name == "index.html":
+            if p.name == "index.html" and not priority_mod:
                 mod_pages.append(p)
             else:
                 type_pages.append(p)
@@ -355,7 +375,8 @@ def discover_std_doc_pages(buggy_src: str, rustc_err: str, error_codes: Tuple[st
         for nm in names:
             for prefix in ("struct", "enum", "trait", "type", "fn", "macro"):
                 add_if_exists(root / mod_rel / f"{prefix}.{nm}.html")
-        add_if_exists(root / mod_rel / "index.html")
+        # If source explicitly imported a module without a specific PascalCase type (e.g. `use std::thread;`), prioritize that module index
+        add_if_exists(root / mod_rel / "index.html", priority_mod=(len(names) == 0))
 
     # 2. Automatic lookup of PascalCase Rust identifiers in `buggy_src` against full installed stdlib doc index
     if "FromIterator" in rustc_err or "iterator over elements" in rustc_err:
@@ -372,10 +393,13 @@ def discover_std_doc_pages(buggy_src: str, rustc_err: str, error_codes: Tuple[st
         if re.search(rf"\b{prim}\b", buggy_src):
             add_if_exists(root / f"primitive.{prim}.html")
 
-    # 4. Also follow `use std::<mod>` mentions inside `rustc --explain <CODE>` (official compiler guidance)
-    if error_codes:
-        for code in error_codes[:1]:
+    # 4. Also follow `use std::<mod>` mentions inside `rustc --explain <CODE>` (official compiler guidance, root error first)
+    ordered_codes = list(dict.fromkeys(re.findall(r"error\[(E\d{4})\]", rustc_err))) or list(error_codes)
+    if ordered_codes:
+        for code in ordered_codes[:1]:
             exp_txt = "\n".join(rustc_explain_sections(code))
+            for m in re.finditer(r"\buse\s+std::([a-z_]+)\s*;", exp_txt):
+                add_if_exists(root / m.group(1) / "index.html", priority_mod=True)
             for m in re.finditer(r"\buse\s+std::([a-z_]+)\b", exp_txt):
                 add_if_exists(root / m.group(1) / "index.html")
 
@@ -423,24 +447,26 @@ def lookup_local_rust_doc_candidates(
             candidates.append(entry)
 
     q = _weighted_diag_query(rustc_err)
-    # Pure Rust receiver-compatibility filter: on immutable `&T` diagnostics (or deref/op errors on `&self` / `: &T`),
+    dot_calls, mod_calls_src = _extract_failing_calls(rustc_err)
+    failing_syms = dot_calls | mod_calls_src
+    # Pure Rust receiver-compatibility filter: on immutable `&T` diagnostics (only when source has NO `&mut` param),
     # neither `(&mut self)` nor consuming `(self)` methods are legal on an immutable reference.
     has_imm_param_in_src = bool(re.search(r"&\s*self\b|:\s*&(?!mut\b)[A-Z]", buggy_src))
-    has_mut_param_in_src = bool(re.search(r"&\s*mut\s+self\b|:\s*&\s*mut\b", buggy_src))
-    imm_ref_err = (
+    has_mut_param_in_src = bool(re.search(r"&\s*mut\s+self\b|:\s*&\s*mut\b|\bmut\s+[a-z_]", buggy_src))
+    imm_ref_err = (not has_mut_param_in_src) and (
         ("E0596" in error_codes)
         or ("E0594" in error_codes)
         or ("behind a `&` reference" in rustc_err)
         or bool(re.search(r"(?:for|found) reference `&(?!mut\b)", rustc_err))
-        or (has_imm_param_in_src and any(c in error_codes for c in ("E0614", "E0368", "E0599")))
-        or (has_imm_param_in_src and (not has_mut_param_in_src) and ("E0308" in error_codes))
+        or (has_imm_param_in_src and any(c in error_codes for c in ("E0614", "E0368", "E0599", "E0308")))
     )
     skip_constructors = any(c in error_codes for c in ("E0614", "E0368", "E0599", "E0596", "E0594", "E0507"))
     missing_traits = set(re.findall(r"the trait `([A-Z][A-Za-z0-9_]*)(?:<[^`]*>)?` is not implemented", rustc_err))
     pages = discover_std_doc_pages(buggy_src, rustc_err, tuple(error_codes))[:6]
-    # Include `mod::fn` mentions from `rustc --explain <CODE>` in BM25 query when module index pages are present
-    if any(p.name == "index.html" for p in pages) and error_codes:
-        exp_txt = "\n".join(rustc_explain_sections(error_codes[0]))
+    # Include `mod::fn` mentions from `rustc --explain <CODE>` (root error first) in BM25 query when module index pages are present
+    ordered_codes = list(dict.fromkeys(re.findall(r"error\[(E\d{4})\]", rustc_err))) or list(error_codes)
+    if any(p.name == "index.html" for p in pages) and ordered_codes:
+        exp_txt = "\n".join(rustc_explain_sections(ordered_codes[0]))
         mod_calls = re.findall(r"\b([a-z_]+)::([a-z_][a-z0-9_]*)\s*\(", exp_txt)
         if mod_calls:
             q = q + " " + " ".join(f"{m} {fn} {fn}" for m, fn in mod_calls)
@@ -473,6 +499,15 @@ def lookup_local_rust_doc_candidates(
         rescored: List[Tuple[float, str]] = []
         for it in items:
             sc = bm.get(it, 0.0) + _return_type_boost(it, rustc_err)
+            m_sym = re.match(r"^[A-Za-z0-9_:]+::([a-z_][a-z0-9_]*)\s*[<(]", it)
+            if m_sym:
+                sym = m_sym.group(1)
+                if sym in failing_syms:
+                    # Generic demotion: do not re-recommend the exact symbol already failing on the error line
+                    sc *= 0.25
+                elif any(sym.startswith(dc + "_") for dc in dot_calls):
+                    # Generic sibling-method boost (e.g. `retain` -> `retain_mut`, `chunks` -> `chunks_mut`, `sort` -> `sort_by`)
+                    sc += 8.0
             if sc > 0.0:
                 rescored.append((sc, it))
         rescored.sort(key=lambda x: x[0], reverse=True)
@@ -534,9 +569,9 @@ def lookup_local_rust_doc_candidates(
         if len(candidates) >= max_candidates:
             break
 
-    # If few stdlib signatures matched, also surface top `rustc --explain <E0xxx>` section
+    # If few stdlib signatures matched, also surface top `rustc --explain <E0xxx>` section (root error first)
     if len(candidates) <= 2:
-        for code in error_codes[:1]:
+        for code in ordered_codes[:1]:
             exp_secs = rustc_explain_sections(code)
             top_e = _rank_bm25(q, exp_secs, top_k=1)
             if top_e:
@@ -549,9 +584,13 @@ def lookup_local_rust_doc_candidates(
 
 
 def lookup_local_rust_docs(buggy_src: str, rustc_err: str, error_codes: List[str], max_chars: int = 850) -> str:
-    """Compact concatenated doc excerpt for whole-file discovery attempts."""
+    """Compact concatenated doc excerpt (compiler `help:` + local stdlib APIs) for whole-file discovery attempts."""
     cands = lookup_local_rust_doc_candidates(buggy_src, rustc_err, error_codes, max_candidates=6)
+    parts: List[str] = []
+    help_lines = [c for c in cands if c.startswith("Compiler suggestion:") or c.startswith("rustc --explain")]
+    if help_lines:
+        parts.append("\n".join(help_lines[:2]))
     std_lines = [c.split("\n", 1)[1] for c in cands if c.startswith("Local Rust stdlib API:")]
     if std_lines:
-        return ("Relevant Rust stdlib APIs:\n" + "\n".join(std_lines[:5]))[:max_chars]
-    return ""
+        parts.append("Relevant Rust stdlib APIs:\n" + "\n".join(std_lines[:4]))
+    return "\n\n".join(parts)[:max_chars]

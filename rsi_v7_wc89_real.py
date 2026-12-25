@@ -362,20 +362,20 @@ def compute_wc89_lineage(ctrl_before: SleepLoRAController, ctrl_after: SleepLoRA
         seed=43,
         target_projs=ctrl_after.target_projs,
     )
-    a_pre = torch.cat([m.A.detach().float().cpu().flatten() for m in ctrl_before.adapters.values()])
-    a_post = torch.cat([m.A.detach().float().cpu().flatten() for m in ctrl_after.adapters.values()])
-    a_r43 = torch.cat([m.A.detach().float().cpu().flatten() for m in ctrl_r43.adapters.values()])
-    b_pre = torch.cat([m.B.detach().float().cpu().flatten() for m in ctrl_before.adapters.values()])
-    b_post = torch.cat([m.B.detach().float().cpu().flatten() for m in ctrl_after.adapters.values()])
+    a_pre = torch.cat([m.A.detach().double().cpu().flatten() for m in ctrl_before.adapters.values()])
+    a_post = torch.cat([m.A.detach().double().cpu().flatten() for m in ctrl_after.adapters.values()])
+    a_r43 = torch.cat([m.A.detach().double().cpu().flatten() for m in ctrl_r43.adapters.values()])
+    b_pre = torch.cat([m.B.detach().double().cpu().flatten() for m in ctrl_before.adapters.values()])
+    b_post = torch.cat([m.B.detach().double().cpu().flatten() for m in ctrl_after.adapters.values()])
     return {
         "rank_before": ctrl_before.rank,
         "rank_after": ctrl_after.rank,
         "params_before": ctrl_before.num_params(),
         "params_after": ctrl_after.num_params(),
         "target_projs": [list(x) for x in ctrl_after.target_projs],
-        "cos_A_gen4_gen5": round(float(F.cosine_similarity(a_pre, a_post, dim=0)), 6),
-        "cos_A_rand43_gen5": round(float(F.cosine_similarity(a_r43, a_post, dim=0)), 6),
-        "cos_B_gen4_gen5": round(float(F.cosine_similarity(b_pre, b_post, dim=0)), 6),
+        "cos_A_gen4_gen5": round(float(F.cosine_similarity(a_pre, a_post, dim=0).clamp(-1.0, 1.0)), 6),
+        "cos_A_rand43_gen5": round(float(F.cosine_similarity(a_r43, a_post, dim=0).clamp(-1.0, 1.0)), 6),
+        "cos_B_gen4_gen5": round(float(F.cosine_similarity(b_pre, b_post, dim=0).clamp(-1.0, 1.0)), 6),
         "l2_B_gen4": round(float(b_pre.norm()), 5),
         "l2_B_gen5": round(float(b_post.norm()), 5),
         "l2_B_delta": round(float((b_post - b_pre).norm()), 5),
