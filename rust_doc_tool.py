@@ -144,14 +144,25 @@ def parse_rustdoc_inherent_items(html_path: Path) -> List[str]:
     stem = html_path.stem
     type_name = stem.split(".", 1)[1] if "." in stem else stem
 
-    m_impl = re.search(
-        r'id="implementations-list"(.*?)(?:id="trait-implementations-list"|id="synthetic-implementations-list"|$)',
-        raw,
-        flags=re.S,
-    )
-    if not m_impl:
-        return []
-    scope = m_impl.group(1)
+    if html_path.name.startswith("trait."):
+        # Generic rustdoc trait page parser: extract safe provided & required trait methods
+        m_tr = re.search(
+            r'(?:id="required-methods"|id="provided-methods")(.*?)(?:id="dyn-compatibility"|id="implementors"|id="foreign-impls"|$)',
+            raw,
+            flags=re.S,
+        )
+        if not m_tr:
+            return []
+        scope = m_tr.group(1)
+    else:
+        m_impl = re.search(
+            r'id="implementations-list"(.*?)(?:id="trait-implementations-list"|id="synthetic-implementations-list"|$)',
+            raw,
+            flags=re.S,
+        )
+        if not m_impl:
+            return []
+        scope = m_impl.group(1)
     # Match each method `<details class="toggle method-toggle">...</details>` so docblocks never bleed across methods!
     seen_method_names = set()
     for m in re.finditer(
@@ -168,7 +179,7 @@ def parse_rustdoc_inherent_items(html_path: Path) -> List[str]:
             continue
         if "unsafe " in sig or "Experimental" in block[:500] or "🧪" in block[:500] or 'class="stab unstable"' in block or "raw" in sig.lower() or "uninit" in sig.lower() or "StaticAllocator" in sig or "Into<!>" in sig or "<!," in sig or ", !>" in sig or "-> *" in sig:
             continue
-        sig_short = re.sub(r"^pub\s+(?:const\s+)?fn\s+", f"{type_name}::", sig)
+        sig_short = re.sub(r"^(?:pub\s+)?(?:const\s+)?fn\s+", f"{type_name}::", sig)
         method_key = sig_short.split("(", 1)[0].split("<", 1)[0].strip()
         if method_key in seen_method_names:
             continue
@@ -262,6 +273,15 @@ def _weighted_diag_query(rustc_err: str) -> str:
         q += " slice reference"
     if "&mut" in rustc_err:
         q += " mutable"
+    # Generic Rust operator-to-concept tokenization (since `\w+` strips punctuation tokens)
+    if "`+=`" in rustc_err or "+=" in q:
+        q += " add add assign"
+    if "`-=`" in rustc_err or "-=" in q:
+        q += " sub sub assign"
+    if "E0614" in rustc_err or "cannot be dereferenced" in rustc_err or re.search(r"(?<![=!<>])=(?![=>])", q):
+        q += " set init initializing"
+    if "FromIterator<&" in rustc_err or "elements of type `&" in rustc_err:
+        q += " copies copy elements"
     return q
 
 
@@ -338,6 +358,8 @@ def discover_std_doc_pages(buggy_src: str, rustc_err: str, error_codes: Tuple[st
         add_if_exists(root / mod_rel / "index.html")
 
     # 2. Automatic lookup of PascalCase Rust identifiers in `buggy_src` against full installed stdlib doc index
+    if "FromIterator" in rustc_err or "iterator over elements" in rustc_err:
+        add_if_exists(root / "iter" / "trait.Iterator.html")
     for sym in dict.fromkeys(re.findall(r"\b([A-Z][A-Za-z0-9_]*)\b", buggy_src)):
         if sym in std_types:
             add_if_exists(std_types[sym])
@@ -414,7 +436,7 @@ def lookup_local_rust_doc_candidates(
         or (has_imm_param_in_src and (not has_mut_param_in_src) and ("E0308" in error_codes))
     )
     skip_constructors = any(c in error_codes for c in ("E0614", "E0368", "E0599", "E0596", "E0594", "E0507"))
-    missing_traits = set(re.findall(r"the trait `([A-Z][A-Za-z0-9_]*)` is not implemented", rustc_err))
+    missing_traits = set(re.findall(r"the trait `([A-Z][A-Za-z0-9_]*)(?:<[^`]*>)?` is not implemented", rustc_err))
     pages = discover_std_doc_pages(buggy_src, rustc_err, tuple(error_codes))[:6]
     # Include `mod::fn` mentions from `rustc --explain <CODE>` in BM25 query when module index pages are present
     if any(p.name == "index.html" for p in pages) and error_codes:
@@ -431,7 +453,7 @@ def lookup_local_rust_doc_candidates(
             non_new = [it for it in items if not re.match(r"^[A-Za-z0-9_:]+::new\(", it)]
             if non_new:
                 items = non_new
-        if imm_ref_err and page.name != "index.html":
+        if imm_ref_err and page.name != "index.html" and not page.name.startswith("trait."):
             shared_items = [it for it in items if "(&mut self" not in it and "(self" not in it]
             if shared_items:
                 items = shared_items
@@ -473,11 +495,13 @@ def lookup_local_rust_doc_candidates(
                     continue
                 compact_fallback.append(it)
 
-    # Round-robin top hits across all referenced stdlib pages so no single page starves another
+    # Give primary referenced page its top-2 hits before round-robining secondary pages
     per_page_top: List[str] = []
+    if page_top_lists:
+        per_page_top.extend(page_top_lists[0][:2])
     for rank_i in range(3):
         for lst in page_top_lists:
-            if rank_i < len(lst):
+            if rank_i < len(lst) and lst[rank_i] not in per_page_top:
                 per_page_top.append(lst[rank_i])
 
     scored_pool.sort(key=lambda x: x[0], reverse=True)
