@@ -625,6 +625,10 @@ def main() -> int:
             if gate_wake["admitted"]:
                 _git(V9_REPO, "checkout", "main")
                 _git(V9_REPO, "merge", "--no-ff", f"pr/c{cyc}-wake", "-m", f"merge pr/c{cyc}-wake (PoM admitted)")
+            # Build strictly THIS cycle's verified self-discovered trajectories (0 human rules, 0 prior replay!).
+            # Weight-brick consolidation (`pr/c{cyc}-sleep`) is independently gated by external PoM on `GATE_VAL` + safety,
+            # so a text-brick prompt-retrieval tie never discards verified self-discovered weight training data.
+            if len(c_trajs) >= 4:
                 for tid, (b_src, r_err, f_src, codes) in sorted(c_trajs.items()):
                     cyc_pairs.append((b_src, r_err, f_src))
                     disc_solved_prompts.append(runner.build_repair_prompt(b_src, r_err, [], doc_excerpt=""))
@@ -782,7 +786,7 @@ def main() -> int:
                 "train_pairs_count": len(cyc_pairs),
                 "alpha_variants_count": cyc_aug_n,
                 "discovery_log": c_disc_log,
-                "admitted_text_bricks": [{k: v for k, v in b.items() if k != "diag_text"} for b in c_bricks] if gate_wake["admitted"] else [],
+                "admitted_text_bricks": [{k: v for k, v in b.items() if k != "diag_text"} for b in c_bricks] if (gate_wake["admitted"] or sleep_admitted) else [],
                 "router_key_stats": router_key_stats,
                 "train_stats": train_stats,
                 "logit_lens_probes": cyc_probes,
@@ -1032,7 +1036,7 @@ def main() -> int:
         disc_ids_all = {t["id"] for t in v9["all_discover"]}
         total_human_bricks, total_non_disc_bricks = 0, 0
         for cyc in (1, 2, 3, 4, 5):
-            if cycle_reports[f"C{cyc}"]["wake_gate"]["admitted"]:
+            if cycle_reports[f"C{cyc}"]["wake_gate"]["admitted"] or cycle_reports[f"C{cyc}"]["sleep_admitted"]:
                 raw_b = subprocess.check_output(["git", "-C", str(V9_REPO), "show", f"pr/c{cyc}-wake:store/bricks.json"], text=True)
                 for b in json.loads(raw_b)["bricks"]:
                     total_human_bricks += int(bool(b.get("human_authored", True)))
