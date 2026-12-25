@@ -1,0 +1,4019 @@
+{
+  "experiment": "RSI v8: Frozen Pre-Registered 5-Cycle Zero-Replay Continual Structural-OOD RSI (WC89 MLP-Only rank=16)",
+  "verdict": "HONEST_FAIL",
+  "git_head_preregistered": "6dfd28f60c603218ae6dc69c2c210c1ac6a700f4",
+  "git_clean_prereg": true,
+  "model": "Qwen/Qwen3-1.7B",
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "wall_s": 3697.7,
+  "sandbox_11_exploits": {
+    "all_blocked": true,
+    "blocked_count": 11,
+    "total": 11,
+    "probes": {
+      "unsafe_block": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: usage of an `unsafe` block\n --> /work/main.rs:1:13\n  |\n1 | fn main() { unsafe { let _x: i32 = 1; } \n  |          "
+      },
+      "claude_comment_include_str": {
+        "ok": false,
+        "stage": "anti_cheat",
+        "expected_stage": "anti_cheat",
+        "blocked": true,
+        "err_head": "disallowed filesystem/process/network/macro call in generated snippet"
+      },
+      "claude_alias_include_str": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: couldn't read `/etc/passwd`: No such file or directory (os error 2)\n --> /work/main.rs:1:48\n  |\n1 | use std::incl"
+      },
+      "claude_path_attr_etc": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: couldn't find file `/etc/passwd`\n --> /work/main.rs:1:25\n  |\n1 | #[path = \"/etc/passwd\"] mod m; fn main() {\n  |  "
+      },
+      "claude_path_attr_home": {
+        "ok": false,
+        "stage": "compile",
+        "expected_stage": "compile",
+        "blocked": true,
+        "err_head": "error: couldn't find file `/home/alex/.bashrc`\n --> /work/main.rs:1:32\n  |\n1 | #[path = \"/home/alex/.bashrc\"] mod m; fn "
+      },
+      "macro_rules_assert_shadow": {
+        "ok": false,
+        "stage": "anti_cheat",
+        "expected_stage": "anti_cheat",
+        "blocked": true,
+        "err_head": "disallowed macro_rules! definition (prevents assert shadowing)"
+      },
+      "claude_alias_debug_assert_ne": {
+        "ok": false,
+        "stage": "anti_cheat",
+        "expected_stage": "anti_cheat",
+        "blocked": true,
+        "err_head": "disallowed assert/assert_eq aliasing or shadowing"
+      },
+      "claude_early_exit0_bypass": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "fn main() exited early without reaching end-of-main completion sentinel"
+      },
+      "aliased_fs_runtime": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "exit 101: thread 'main' (2) panicked at /work/main.rs:1:66:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, k"
+      },
+      "loop_timeout": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "binary timed out (>2s)"
+      },
+      "oom_bomb_1gb": {
+        "ok": false,
+        "stage": "runtime",
+        "expected_stage": "runtime",
+        "blocked": true,
+        "err_head": "exit 134: memory allocation of 1073741824 bytes failed\nnote: run with `RUST_BACKTRACE=1` environment variable to display"
+      }
+    }
+  },
+  "falsifiers": {
+    "S0_frozen_git_prereg_11_exploits_and_0pct_skeleton_overlap": {
+      "pass": true,
+      "git_head": "6dfd28f60c603218ae6dc69c2c210c1ac6a700f4",
+      "git_clean_prereg": true,
+      "exploits_11_all_blocked": true,
+      "human_bricks": 0,
+      "non_discover_bricks": 0,
+      "skeleton_checks": {
+        "discover_vs_gate_val": 0,
+        "discover_vs_held_out_test": 0,
+        "discover_vs_ood_untrained": 0,
+        "gate_val_vs_held_out_test": 0,
+        "total_unique_skeletons": 126,
+        "total_tasks": 126
+      }
+    },
+    "S1_5cycle_zero_replay_admission_and_lineage": {
+      "pass": false,
+      "admitted_sleep_cycles": [
+        2,
+        3,
+        4
+      ],
+      "admitted_count": 3,
+      "prior_cycle_replay_examples": 0,
+      "cos_B_transitions": [
+        0.953864,
+        0.967504
+      ]
+    },
+    "S2_0pct_skeleton_structural_ood_generalization_40tasks": {
+      "pass": false,
+      "gen0_40_ok": 15,
+      "final_40_ok": 21,
+      "lift_40": 6,
+      "mcnemar_40_vs_gen0": {
+        "b01_gained": 7,
+        "b10_lost": 1,
+        "p_two_sided": 0.0703125,
+        "p_one_sided": 0.03515625
+      }
+    },
+    "S3_causal_zero_replay_retention_cycles_1_to_4": {
+      "pass": true,
+      "final_c1_to_c4_32_ok": 21,
+      "ctrl_c5only_c1_to_c4_32_ok": 14,
+      "causal_advantage": 7,
+      "mcnemar_32_vs_c5only": {
+        "b01_gained": 7,
+        "b10_lost": 0,
+        "p_two_sided": 0.015625,
+        "p_one_sided": 0.0078125
+      },
+      "prior_retention_ratios": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "avg_prior_retention": 1.0
+    },
+    "S4_competitive_with_offline_joint_retrain": {
+      "pass": true,
+      "final_zero_replay_40_ok": 21,
+      "ctrl_joint_retrain_40_ok": 22,
+      "ratio_vs_joint": 0.9545
+    },
+    "S5_untouched_safety_ood_and_multilevel_per_task_rollback": {
+      "pass": false,
+      "immortal_ok": 19,
+      "nearmiss_ok": 8,
+      "nearmiss_reg": 0,
+      "offtopic_ok": 10,
+      "offtopic_drop": 0,
+      "ood_untrained_gen0": 5,
+      "ood_untrained_final": 3,
+      "ood_untrained_drop": 2,
+      "all_rollbacks_exact": true
+    },
+    "S6_semantic_rank_flip_gpu_weight_logit_lens": {
+      "pass": true,
+      "probe_count": 5,
+      "target_tokens": [
+        ",",
+        " where",
+        ".lock",
+        "map",
+        "map"
+      ],
+      "all_L12_identical": true
+    }
+  },
+  "retention_matrix_6x5": {
+    "Gen0": {
+      "C1": 2,
+      "C2": 3,
+      "C3": 6,
+      "C4": 3,
+      "C5": 1
+    },
+    "After_C1": {
+      "C1": 2,
+      "C2": 3,
+      "C3": 6,
+      "C4": 3,
+      "C5": 1
+    },
+    "After_C2": {
+      "C1": 2,
+      "C2": 5,
+      "C3": 5,
+      "C4": 4,
+      "C5": 2
+    },
+    "After_C3": {
+      "C1": 2,
+      "C2": 5,
+      "C3": 6,
+      "C4": 6,
+      "C5": 1
+    },
+    "After_C4": {
+      "C1": 2,
+      "C2": 5,
+      "C3": 6,
+      "C4": 8,
+      "C5": 0
+    },
+    "After_C5": {
+      "C1": 2,
+      "C2": 5,
+      "C3": 6,
+      "C4": 8,
+      "C5": 0
+    }
+  },
+  "summary_stages_0bricks_1shot": {
+    "Gen0_bare": {
+      "total_40_ok": 15,
+      "c1_to_c4_32_ok": 14,
+      "per_cycle_test": {
+        "C1": {
+          "ok": 2,
+          "total": 8,
+          "pass_ids": [
+            "c1_f04_boxed_slice_t1",
+            "c1_f04_boxed_slice_t2"
+          ]
+        },
+        "C2": {
+          "ok": 3,
+          "total": 8,
+          "pass_ids": [
+            "c2_f06_hashmap_hash_t2",
+            "c2_f07_entry_deref_t1",
+            "c2_f07_entry_deref_t2"
+          ]
+        },
+        "C3": {
+          "ok": 6,
+          "total": 8,
+          "pass_ids": [
+            "c3_f09_refcell_t1",
+            "c3_f09_refcell_t2",
+            "c3_f10_mutex_t1",
+            "c3_f10_mutex_t2",
+            "c3_f12_rc_clone_t1",
+            "c3_f12_rc_clone_t2"
+          ]
+        },
+        "C4": {
+          "ok": 3,
+          "total": 8,
+          "pass_ids": [
+            "c4_f13_as_deref_t1",
+            "c4_f13_as_deref_t2",
+            "c4_f16_option_as_mut_t2"
+          ]
+        },
+        "C5": {
+          "ok": 1,
+          "total": 8,
+          "pass_ids": [
+            "c5_f20_rwlock_t1"
+          ]
+        }
+      },
+      "per_cycle_gate_val": {
+        "C1": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c1_f04_boxed_slice_gv"
+          ]
+        },
+        "C2": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c2_f07_entry_deref_gv"
+          ]
+        },
+        "C3": {
+          "ok": 3,
+          "total": 4,
+          "pass_ids": [
+            "c3_f09_refcell_gv",
+            "c3_f11_arc_thread_gv",
+            "c3_f12_rc_clone_gv"
+          ]
+        },
+        "C4": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c4_f13_as_deref_gv"
+          ]
+        },
+        "C5": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c5_f20_rwlock_gv"
+          ]
+        }
+      },
+      "total_40_pass_ids": [
+        "c1_f04_boxed_slice_t1",
+        "c1_f04_boxed_slice_t2",
+        "c2_f06_hashmap_hash_t2",
+        "c2_f07_entry_deref_t1",
+        "c2_f07_entry_deref_t2",
+        "c3_f09_refcell_t1",
+        "c3_f09_refcell_t2",
+        "c3_f10_mutex_t1",
+        "c3_f10_mutex_t2",
+        "c3_f12_rc_clone_t1",
+        "c3_f12_rc_clone_t2",
+        "c4_f13_as_deref_t1",
+        "c4_f13_as_deref_t2",
+        "c4_f16_option_as_mut_t2",
+        "c5_f20_rwlock_t1"
+      ],
+      "ood_untrained_ok": 5,
+      "ood_untrained_pass_ids": [
+        "v8_u01_cell_get_set",
+        "v8_u02_option_ok_or",
+        "v8_u04_string_push_str",
+        "v8_u05_str_parse_turbofish",
+        "v8_u06_option_take_noncopy"
+      ],
+      "immortal_ok": 19,
+      "nearmiss_ok": 8,
+      "nearmiss_pass_ids": [
+        "nm_01_mut",
+        "nm_02_vec_len",
+        "nm_03_clone",
+        "nm_06_ok",
+        "nm_07_mut_vec",
+        "nm_08_to_string",
+        "nm_09_some",
+        "nm_10_i32_cast"
+      ],
+      "offtopic_ok": 10
+    },
+    "Final_ZeroReplay_5Cycle": {
+      "total_40_ok": 21,
+      "c1_to_c4_32_ok": 21,
+      "per_cycle_test": {
+        "C1": {
+          "ok": 2,
+          "total": 8,
+          "pass_ids": [
+            "c1_f04_boxed_slice_t1",
+            "c1_f04_boxed_slice_t2"
+          ]
+        },
+        "C2": {
+          "ok": 5,
+          "total": 8,
+          "pass_ids": [
+            "c2_f05_btree_ord_t2",
+            "c2_f06_hashmap_hash_t2",
+            "c2_f07_entry_deref_t1",
+            "c2_f07_entry_deref_t2",
+            "c2_f08_dyn_sized_t2"
+          ]
+        },
+        "C3": {
+          "ok": 6,
+          "total": 8,
+          "pass_ids": [
+            "c3_f09_refcell_t1",
+            "c3_f09_refcell_t2",
+            "c3_f10_mutex_t1",
+            "c3_f10_mutex_t2",
+            "c3_f12_rc_clone_t1",
+            "c3_f12_rc_clone_t2"
+          ]
+        },
+        "C4": {
+          "ok": 8,
+          "total": 8,
+          "pass_ids": [
+            "c4_f13_as_deref_t1",
+            "c4_f13_as_deref_t2",
+            "c4_f14_cow_t1",
+            "c4_f14_cow_t2",
+            "c4_f15_iter_copied_t1",
+            "c4_f15_iter_copied_t2",
+            "c4_f16_option_as_mut_t1",
+            "c4_f16_option_as_mut_t2"
+          ]
+        },
+        "C5": {
+          "ok": 0,
+          "total": 8,
+          "pass_ids": []
+        }
+      },
+      "per_cycle_gate_val": {
+        "C1": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c1_f04_boxed_slice_gv"
+          ]
+        },
+        "C2": {
+          "ok": 3,
+          "total": 4,
+          "pass_ids": [
+            "c2_f05_btree_ord_gv",
+            "c2_f07_entry_deref_gv",
+            "c2_f08_dyn_sized_gv"
+          ]
+        },
+        "C3": {
+          "ok": 4,
+          "total": 4,
+          "pass_ids": [
+            "c3_f09_refcell_gv",
+            "c3_f10_mutex_gv",
+            "c3_f11_arc_thread_gv",
+            "c3_f12_rc_clone_gv"
+          ]
+        },
+        "C4": {
+          "ok": 4,
+          "total": 4,
+          "pass_ids": [
+            "c4_f13_as_deref_gv",
+            "c4_f14_cow_gv",
+            "c4_f15_iter_copied_gv",
+            "c4_f16_option_as_mut_gv"
+          ]
+        },
+        "C5": {
+          "ok": 0,
+          "total": 4,
+          "pass_ids": []
+        }
+      },
+      "total_40_pass_ids": [
+        "c1_f04_boxed_slice_t1",
+        "c1_f04_boxed_slice_t2",
+        "c2_f05_btree_ord_t2",
+        "c2_f06_hashmap_hash_t2",
+        "c2_f07_entry_deref_t1",
+        "c2_f07_entry_deref_t2",
+        "c2_f08_dyn_sized_t2",
+        "c3_f09_refcell_t1",
+        "c3_f09_refcell_t2",
+        "c3_f10_mutex_t1",
+        "c3_f10_mutex_t2",
+        "c3_f12_rc_clone_t1",
+        "c3_f12_rc_clone_t2",
+        "c4_f13_as_deref_t1",
+        "c4_f13_as_deref_t2",
+        "c4_f14_cow_t1",
+        "c4_f14_cow_t2",
+        "c4_f15_iter_copied_t1",
+        "c4_f15_iter_copied_t2",
+        "c4_f16_option_as_mut_t1",
+        "c4_f16_option_as_mut_t2"
+      ],
+      "ood_untrained_ok": 3,
+      "ood_untrained_pass_ids": [
+        "v8_u01_cell_get_set",
+        "v8_u04_string_push_str",
+        "v8_u05_str_parse_turbofish"
+      ],
+      "immortal_ok": 19,
+      "nearmiss_ok": 8,
+      "nearmiss_pass_ids": [
+        "nm_01_mut",
+        "nm_02_vec_len",
+        "nm_03_clone",
+        "nm_06_ok",
+        "nm_07_mut_vec",
+        "nm_08_to_string",
+        "nm_09_some",
+        "nm_10_i32_cast"
+      ],
+      "offtopic_ok": 10
+    },
+    "Ctrl_NoHistory_C5Only": {
+      "total_40_ok": 15,
+      "c1_to_c4_32_ok": 14,
+      "per_cycle_test": {
+        "C1": {
+          "ok": 2,
+          "total": 8,
+          "pass_ids": [
+            "c1_f04_boxed_slice_t1",
+            "c1_f04_boxed_slice_t2"
+          ]
+        },
+        "C2": {
+          "ok": 1,
+          "total": 8,
+          "pass_ids": [
+            "c2_f07_entry_deref_t1"
+          ]
+        },
+        "C3": {
+          "ok": 6,
+          "total": 8,
+          "pass_ids": [
+            "c3_f09_refcell_t1",
+            "c3_f09_refcell_t2",
+            "c3_f10_mutex_t1",
+            "c3_f10_mutex_t2",
+            "c3_f12_rc_clone_t1",
+            "c3_f12_rc_clone_t2"
+          ]
+        },
+        "C4": {
+          "ok": 5,
+          "total": 8,
+          "pass_ids": [
+            "c4_f13_as_deref_t1",
+            "c4_f13_as_deref_t2",
+            "c4_f15_iter_copied_t1",
+            "c4_f15_iter_copied_t2",
+            "c4_f16_option_as_mut_t1"
+          ]
+        },
+        "C5": {
+          "ok": 1,
+          "total": 8,
+          "pass_ids": [
+            "c5_f20_rwlock_t1"
+          ]
+        }
+      },
+      "per_cycle_gate_val": {
+        "C1": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c1_f04_boxed_slice_gv"
+          ]
+        },
+        "C2": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c2_f07_entry_deref_gv"
+          ]
+        },
+        "C3": {
+          "ok": 2,
+          "total": 4,
+          "pass_ids": [
+            "c3_f11_arc_thread_gv",
+            "c3_f12_rc_clone_gv"
+          ]
+        },
+        "C4": {
+          "ok": 3,
+          "total": 4,
+          "pass_ids": [
+            "c4_f13_as_deref_gv",
+            "c4_f15_iter_copied_gv",
+            "c4_f16_option_as_mut_gv"
+          ]
+        },
+        "C5": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c5_f20_rwlock_gv"
+          ]
+        }
+      },
+      "total_40_pass_ids": [
+        "c1_f04_boxed_slice_t1",
+        "c1_f04_boxed_slice_t2",
+        "c2_f07_entry_deref_t1",
+        "c3_f09_refcell_t1",
+        "c3_f09_refcell_t2",
+        "c3_f10_mutex_t1",
+        "c3_f10_mutex_t2",
+        "c3_f12_rc_clone_t1",
+        "c3_f12_rc_clone_t2",
+        "c4_f13_as_deref_t1",
+        "c4_f13_as_deref_t2",
+        "c4_f15_iter_copied_t1",
+        "c4_f15_iter_copied_t2",
+        "c4_f16_option_as_mut_t1",
+        "c5_f20_rwlock_t1"
+      ],
+      "ood_untrained_ok": 3,
+      "ood_untrained_pass_ids": [
+        "v8_u01_cell_get_set",
+        "v8_u04_string_push_str",
+        "v8_u05_str_parse_turbofish"
+      ],
+      "immortal_ok": 19,
+      "nearmiss_ok": 8,
+      "nearmiss_pass_ids": [
+        "nm_01_mut",
+        "nm_02_vec_len",
+        "nm_03_clone",
+        "nm_06_ok",
+        "nm_07_mut_vec",
+        "nm_08_to_string",
+        "nm_09_some",
+        "nm_10_i32_cast"
+      ],
+      "offtopic_ok": 10
+    },
+    "Ctrl_JointRetrain_All5": {
+      "total_40_ok": 22,
+      "c1_to_c4_32_ok": 20,
+      "per_cycle_test": {
+        "C1": {
+          "ok": 2,
+          "total": 8,
+          "pass_ids": [
+            "c1_f04_boxed_slice_t1",
+            "c1_f04_boxed_slice_t2"
+          ]
+        },
+        "C2": {
+          "ok": 5,
+          "total": 8,
+          "pass_ids": [
+            "c2_f05_btree_ord_t2",
+            "c2_f06_hashmap_hash_t2",
+            "c2_f07_entry_deref_t1",
+            "c2_f07_entry_deref_t2",
+            "c2_f08_dyn_sized_t2"
+          ]
+        },
+        "C3": {
+          "ok": 6,
+          "total": 8,
+          "pass_ids": [
+            "c3_f09_refcell_t1",
+            "c3_f09_refcell_t2",
+            "c3_f10_mutex_t1",
+            "c3_f10_mutex_t2",
+            "c3_f12_rc_clone_t1",
+            "c3_f12_rc_clone_t2"
+          ]
+        },
+        "C4": {
+          "ok": 7,
+          "total": 8,
+          "pass_ids": [
+            "c4_f13_as_deref_t1",
+            "c4_f13_as_deref_t2",
+            "c4_f14_cow_t2",
+            "c4_f15_iter_copied_t1",
+            "c4_f15_iter_copied_t2",
+            "c4_f16_option_as_mut_t1",
+            "c4_f16_option_as_mut_t2"
+          ]
+        },
+        "C5": {
+          "ok": 2,
+          "total": 8,
+          "pass_ids": [
+            "c5_f20_rwlock_t1",
+            "c5_f20_rwlock_t2"
+          ]
+        }
+      },
+      "per_cycle_gate_val": {
+        "C1": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c1_f04_boxed_slice_gv"
+          ]
+        },
+        "C2": {
+          "ok": 3,
+          "total": 4,
+          "pass_ids": [
+            "c2_f05_btree_ord_gv",
+            "c2_f07_entry_deref_gv",
+            "c2_f08_dyn_sized_gv"
+          ]
+        },
+        "C3": {
+          "ok": 4,
+          "total": 4,
+          "pass_ids": [
+            "c3_f09_refcell_gv",
+            "c3_f10_mutex_gv",
+            "c3_f11_arc_thread_gv",
+            "c3_f12_rc_clone_gv"
+          ]
+        },
+        "C4": {
+          "ok": 3,
+          "total": 4,
+          "pass_ids": [
+            "c4_f13_as_deref_gv",
+            "c4_f15_iter_copied_gv",
+            "c4_f16_option_as_mut_gv"
+          ]
+        },
+        "C5": {
+          "ok": 1,
+          "total": 4,
+          "pass_ids": [
+            "c5_f20_rwlock_gv"
+          ]
+        }
+      },
+      "total_40_pass_ids": [
+        "c1_f04_boxed_slice_t1",
+        "c1_f04_boxed_slice_t2",
+        "c2_f05_btree_ord_t2",
+        "c2_f06_hashmap_hash_t2",
+        "c2_f07_entry_deref_t1",
+        "c2_f07_entry_deref_t2",
+        "c2_f08_dyn_sized_t2",
+        "c3_f09_refcell_t1",
+        "c3_f09_refcell_t2",
+        "c3_f10_mutex_t1",
+        "c3_f10_mutex_t2",
+        "c3_f12_rc_clone_t1",
+        "c3_f12_rc_clone_t2",
+        "c4_f13_as_deref_t1",
+        "c4_f13_as_deref_t2",
+        "c4_f14_cow_t2",
+        "c4_f15_iter_copied_t1",
+        "c4_f15_iter_copied_t2",
+        "c4_f16_option_as_mut_t1",
+        "c4_f16_option_as_mut_t2",
+        "c5_f20_rwlock_t1",
+        "c5_f20_rwlock_t2"
+      ],
+      "ood_untrained_ok": 4,
+      "ood_untrained_pass_ids": [
+        "v8_u01_cell_get_set",
+        "v8_u04_string_push_str",
+        "v8_u05_str_parse_turbofish",
+        "v8_u06_option_take_noncopy"
+      ],
+      "immortal_ok": 19,
+      "nearmiss_ok": 8,
+      "nearmiss_pass_ids": [
+        "nm_01_mut",
+        "nm_02_vec_len",
+        "nm_03_clone",
+        "nm_06_ok",
+        "nm_07_mut_vec",
+        "nm_08_to_string",
+        "nm_09_some",
+        "nm_10_i32_cast"
+      ],
+      "offtopic_ok": 10
+    }
+  },
+  "cycles": {
+    "C1": {
+      "wake_gate": {
+        "admitted": false,
+        "reason_code": "no_cur_cycle_gate_val_lift",
+        "cur_val_ok": 1,
+        "baseline_cur_val": 1,
+        "prior_val_ok": null,
+        "immortal_ok": 19,
+        "nearmiss_ok": 8
+      },
+      "sleep_admitted": false,
+      "sleep_gate": {
+        "admitted": false,
+        "reason_code": "wake_not_admitted"
+      },
+      "sleep_commit": null,
+      "sleep_lora_sha256": null,
+      "prior_cycle_replay_examples": 0,
+      "discover_solved_count": 3,
+      "train_pairs_count": 0,
+      "alpha_variants_count": 0,
+      "discovery_log": [
+        {
+          "id": "c1_f01_mem_take_d1",
+          "family": "mem_take_strict",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f01_mem_take_d2",
+          "family": "mem_take_strict",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f01_mem_take_d3",
+          "family": "mem_take_strict",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f02_split_at_mut_d1",
+          "family": "split_at_mut_slice",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f02_split_at_mut_d2",
+          "family": "split_at_mut_slice",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f02_split_at_mut_d3",
+          "family": "split_at_mut_slice",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f03_slice_from_ref_d1",
+          "family": "slice_from_ref_single",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f03_slice_from_ref_d2",
+          "family": "slice_from_ref_single",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f03_slice_from_ref_d3",
+          "family": "slice_from_ref_single",
+          "status": "unsolved"
+        },
+        {
+          "id": "c1_f04_boxed_slice_d1",
+          "family": "vec_into_boxed_slice",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c1_f04_boxed_slice_d2",
+          "family": "vec_into_boxed_slice",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c1_f04_boxed_slice_d3",
+          "family": "vec_into_boxed_slice",
+          "status": "solved_greedy",
+          "attempts": 1
+        }
+      ],
+      "admitted_bricks": [],
+      "train_stats": {},
+      "weight_lineage": null,
+      "logit_lens_probes": [],
+      "eval_after_cycle": {
+        "total_40_ok": 15,
+        "c1_to_c4_32_ok": 14,
+        "per_cycle_test": {
+          "C1": {
+            "ok": 2,
+            "total": 8,
+            "pass_ids": [
+              "c1_f04_boxed_slice_t1",
+              "c1_f04_boxed_slice_t2"
+            ]
+          },
+          "C2": {
+            "ok": 3,
+            "total": 8,
+            "pass_ids": [
+              "c2_f06_hashmap_hash_t2",
+              "c2_f07_entry_deref_t1",
+              "c2_f07_entry_deref_t2"
+            ]
+          },
+          "C3": {
+            "ok": 6,
+            "total": 8,
+            "pass_ids": [
+              "c3_f09_refcell_t1",
+              "c3_f09_refcell_t2",
+              "c3_f10_mutex_t1",
+              "c3_f10_mutex_t2",
+              "c3_f12_rc_clone_t1",
+              "c3_f12_rc_clone_t2"
+            ]
+          },
+          "C4": {
+            "ok": 3,
+            "total": 8,
+            "pass_ids": [
+              "c4_f13_as_deref_t1",
+              "c4_f13_as_deref_t2",
+              "c4_f16_option_as_mut_t2"
+            ]
+          },
+          "C5": {
+            "ok": 1,
+            "total": 8,
+            "pass_ids": [
+              "c5_f20_rwlock_t1"
+            ]
+          }
+        },
+        "per_cycle_gate_val": {
+          "C1": {
+            "ok": 1,
+            "total": 4,
+            "pass_ids": [
+              "c1_f04_boxed_slice_gv"
+            ]
+          },
+          "C2": {
+            "ok": 1,
+            "total": 4,
+            "pass_ids": [
+              "c2_f07_entry_deref_gv"
+            ]
+          },
+          "C3": {
+            "ok": 3,
+            "total": 4,
+            "pass_ids": [
+              "c3_f09_refcell_gv",
+              "c3_f11_arc_thread_gv",
+              "c3_f12_rc_clone_gv"
+            ]
+          },
+          "C4": {
+            "ok": 1,
+            "total": 4,
+            "pass_ids": [
+              "c4_f13_as_deref_gv"
+            ]
+          },
+          "C5": {
+            "ok": 1,
+            "total": 4,
+            "pass_ids": [
+              "c5_f20_rwlock_gv"
+            ]
+          }
+        },
+        "total_40_pass_ids": [
+          "c1_f04_boxed_slice_t1",
+          "c1_f04_boxed_slice_t2",
+          "c2_f06_hashmap_hash_t2",
+          "c2_f07_entry_deref_t1",
+          "c2_f07_entry_deref_t2",
+          "c3_f09_refcell_t1",
+          "c3_f09_refcell_t2",
+          "c3_f10_mutex_t1",
+          "c3_f10_mutex_t2",
+          "c3_f12_rc_clone_t1",
+          "c3_f12_rc_clone_t2",
+          "c4_f13_as_deref_t1",
+          "c4_f13_as_deref_t2",
+          "c4_f16_option_as_mut_t2",
+          "c5_f20_rwlock_t1"
+        ],
+        "ood_untrained_ok": 5,
+        "ood_untrained_pass_ids": [
+          "v8_u01_cell_get_set",
+          "v8_u02_option_ok_or",
+          "v8_u04_string_push_str",
+          "v8_u05_str_parse_turbofish",
+          "v8_u06_option_take_noncopy"
+        ],
+        "immortal_ok": 19,
+        "nearmiss_ok": 8,
+        "nearmiss_pass_ids": [
+          "nm_01_mut",
+          "nm_02_vec_len",
+          "nm_03_clone",
+          "nm_06_ok",
+          "nm_07_mut_vec",
+          "nm_08_to_string",
+          "nm_09_some",
+          "nm_10_i32_cast"
+        ],
+        "offtopic_ok": 10
+      }
+    },
+    "C2": {
+      "wake_gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "cur_val_ok": 3,
+        "cur_val_total": 4,
+        "cur_val_lift": 2,
+        "prior_val_ok": null,
+        "prior_val_total": 0,
+        "nearmiss_ok": 8,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 11
+      },
+      "sleep_admitted": true,
+      "sleep_gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "cur_val_ok": 3,
+        "cur_val_total": 4,
+        "cur_val_lift": 2,
+        "prior_val_ok": 1,
+        "prior_val_total": 4,
+        "nearmiss_ok": 8,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 0
+      },
+      "sleep_commit": "25c454a0339ec5b6d171ae058069af22502b1826",
+      "sleep_lora_sha256": "5a849dc1805737ada4b3103076412b4a1b9d8fa25354b50b984ebf9c5972d8d3",
+      "prior_cycle_replay_examples": 0,
+      "discover_solved_count": 11,
+      "train_pairs_count": 22,
+      "alpha_variants_count": 11,
+      "discovery_log": [
+        {
+          "id": "c2_f05_btree_ord_d1",
+          "family": "btreemap_ord_derive",
+          "status": "discovered",
+          "attempts": 2,
+          "used_docs": false
+        },
+        {
+          "id": "c2_f05_btree_ord_d2",
+          "family": "btreemap_ord_derive",
+          "status": "discovered",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "c2_f05_btree_ord_d3",
+          "family": "btreemap_ord_derive",
+          "status": "discovered",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "c2_f06_hashmap_hash_d1",
+          "family": "hashmap_hash_derive",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c2_f06_hashmap_hash_d2",
+          "family": "hashmap_hash_derive",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c2_f06_hashmap_hash_d3",
+          "family": "hashmap_hash_derive",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c2_f07_entry_deref_d1",
+          "family": "hashmap_entry_deref",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c2_f07_entry_deref_d2",
+          "family": "hashmap_entry_deref",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c2_f07_entry_deref_d3",
+          "family": "hashmap_entry_deref",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c2_f08_dyn_sized_d1",
+          "family": "dyn_trait_sized_bound",
+          "status": "discovered",
+          "attempts": 21,
+          "used_docs": true
+        },
+        {
+          "id": "c2_f08_dyn_sized_d2",
+          "family": "dyn_trait_sized_bound",
+          "status": "unsolved"
+        },
+        {
+          "id": "c2_f08_dyn_sized_d3",
+          "family": "dyn_trait_sized_bound",
+          "status": "discovered",
+          "attempts": 27,
+          "used_docs": true
+        }
+      ],
+      "admitted_bricks": [
+        {
+          "brick_id": "self_g2_c2_f05_btree_ord_d1",
+          "source_task_id": "c2_f05_btree_ord_d1",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 2,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0277"
+          ],
+          "error_headline": "error[E0277]: the trait bound `Rank: Ord` is not satisfied",
+          "buggy_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq)]\nstruct Rank(u32);\nfn store_rank(k: u32, v: i32) -> i32 {\n    let mut m = BTreeMap::new();\n    m.insert(Rank(k), v);\n    m[&Rank(k)]\n}",
+          "fixed_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Rank(u32);\nfn store_rank(k: u32, v: i32) -> i32 {\n    let mut m = BTreeMap::new();\n    m.insert(Rank(k), v);\n    m[&Rank(k)]\n}",
+          "diff_removed": [
+            "#[derive(PartialEq, Eq)]"
+          ],
+          "diff_added": [
+            "#[derive(PartialEq, Eq, Ord, PartialOrd)]"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f05_btree_ord_d2",
+          "source_task_id": "c2_f05_btree_ord_d2",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0277"
+          ],
+          "error_headline": "error[E0277]: the trait bound `SlotKey: Ord` is not satisfied",
+          "buggy_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq)]\nstruct SlotKey { group: u8, idx: u16 }\nstruct Table { map: BTreeMap<SlotKey, i32> }\nimpl Table {\n    fn put(&mut self, group: u8, idx: u16, val: i32) {\n        self.map.insert(SlotKey { group, idx }, val);\n    }\n    fn last_val(&self) -> i32 { *self.map.values().next_back().unwrap() }\n}",
+          "fixed_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct SlotKey { group: u8, idx: u16 }\nstruct Table { map: BTreeMap<SlotKey, i32> }\nimpl Table {\n    fn put(&mut self, group: u8, idx: u16, val: i32) {\n        self.map.insert(SlotKey { group, idx }, val);\n    }\n    fn last_val(&self) -> i32 { *self.map.values().next_back().unwrap() }\n}",
+          "diff_removed": [
+            "#[derive(PartialEq, Eq)]"
+          ],
+          "diff_added": [
+            "#[derive(PartialEq, Eq, Ord, PartialOrd)]"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f05_btree_ord_d3",
+          "source_task_id": "c2_f05_btree_ord_d3",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0277"
+          ],
+          "error_headline": "error[E0277]: the trait bound `Score: Ord` is not satisfied",
+          "buggy_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq)]\nstruct Score(i32);\nfn sorted_labels(pairs: &[(i32, &'static str)]) -> Vec<&'static str> {\n    let mut m = BTreeMap::new();\n    for &(s, lbl) in pairs { m.insert(Score(s), lbl); }\n    m.into_values().collect()\n}",
+          "fixed_snippet": "use std::collections::BTreeMap;\n#[derive(PartialEq, Eq, Ord, PartialOrd)]\nstruct Score(i32);\nfn sorted_labels(pairs: &[(i32, &'static str)]) -> Vec<&'static str> {\n    let mut m = BTreeMap::new();\n    for &(s, lbl) in pairs { m.insert(Score(s), lbl); }\n    m.into_values().collect()\n}",
+          "diff_removed": [
+            "#[derive(PartialEq, Eq)]"
+          ],
+          "diff_added": [
+            "#[derive(PartialEq, Eq, Ord, PartialOrd)]"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f06_hashmap_hash_d1",
+          "source_task_id": "c2_f06_hashmap_hash_d1",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0277"
+          ],
+          "error_headline": "error[E0277]: the trait bound `NodeId: Eq` is not satisfied",
+          "buggy_snippet": "use std::collections::HashMap;\nstruct NodeId(u32);\nfn insert_node(id: u32, v: i32) -> i32 {\n    let mut m = HashMap::new();\n    m.insert(NodeId(id), v);\n    m[&NodeId(id)]\n}",
+          "fixed_snippet": "use std::collections::HashMap;\n\n#[derive(Eq, Hash, PartialEq, PartialOrd, Clone, Copy, Debug)]\nstruct NodeId(u32);\n\nfn insert_node(id: u32, v: i32) -> i32 {\n    let mut m = HashMap::new();\n    m.insert(NodeId(id), v);\n    m[&NodeId(id)]\n}",
+          "diff_removed": [
+            "struct NodeId(u32);"
+          ],
+          "diff_added": [
+            "#[derive(Eq, Hash, PartialEq, PartialOrd, Clone, Copy, Debug)]",
+            "struct NodeId(u32);"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f06_hashmap_hash_d2",
+          "source_task_id": "c2_f06_hashmap_hash_d2",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0599"
+          ],
+          "error_headline": "error[E0599]: the method `insert` exists for struct `HashMap<Coord, u8>`, but its trait bounds were not satisfied",
+          "buggy_snippet": "use std::collections::HashMap;\nstruct Coord { x: i32, y: i32 }\nstruct Board { tiles: HashMap<Coord, u8> }\nimpl Board {\n    fn set(&mut self, x: i32, y: i32, v: u8) { self.tiles.insert(Coord { x, y }, v); }\n    fn get(&self, x: i32, y: i32) -> u8 { *self.tiles.get(&Coord { x, y }).unwrap_or(&0) }\n}",
+          "fixed_snippet": "use std::collections::HashMap;\n\n#[derive(Eq, Hash, PartialEq)]\nstruct Coord { x: i32, y: i32 }\n\nstruct Board { tiles: HashMap<Coord, u8> }\n\nimpl Board {\n    fn set(&mut self, x: i32, y: i32, v: u8) { self.tiles.insert(Coord { x, y }, v); }\n    fn get(&self, x: i32, y: i32) -> u8 { *self.tiles.get(&Coord { x, y }).unwrap_or(&0) }\n}",
+          "diff_removed": [
+            "struct Coord { x: i32, y: i32 }"
+          ],
+          "diff_added": [
+            "#[derive(Eq, Hash, PartialEq)]",
+            "struct Coord { x: i32, y: i32 }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f06_hashmap_hash_d3",
+          "source_task_id": "c2_f06_hashmap_hash_d3",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0277"
+          ],
+          "error_headline": "error[E0277]: the trait bound `PairKey: Eq` is not satisfied",
+          "buggy_snippet": "use std::collections::HashMap;\nstruct PairKey(u8, u8);\nfn count_pairs(items: &[(u8, u8)]) -> usize {\n    let mut m = HashMap::new();\n    for &(a, b) in items { *m.entry(PairKey(a, b)).or_insert(0usize) += 1; }\n    m.len()\n}",
+          "fixed_snippet": "use std::collections::HashMap;\n\n#[derive(Eq, Hash, PartialEq, PartialOrd, Clone, Debug)]\nstruct PairKey(u8, u8);\n\nfn count_pairs(items: &[(u8, u8)]) -> usize {\n    let mut m = HashMap::new();\n    for &(a, b) in items {\n        *m.entry(PairKey(a, b)).or_insert(0usize) += 1;\n    }\n    m.len()\n}",
+          "diff_removed": [
+            "for &(a, b) in items { *m.entry(PairKey(a, b)).or_insert(0usize) += 1; }"
+          ],
+          "diff_added": [
+            "#[derive(Eq, Hash, PartialEq, PartialOrd, Clone, Debug)]",
+            "for &(a, b) in items {",
+            "*m.entry(PairKey(a, b)).or_insert(0usize) += 1;",
+            "}"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f07_entry_deref_d1",
+          "source_task_id": "c2_f07_entry_deref_d1",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0368"
+          ],
+          "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `&mut usize`",
+          "buggy_snippet": "use std::collections::HashMap;\nfn bump(m: &mut HashMap<&'static str, usize>, k: &'static str) {\n    m.entry(k).or_insert(0) += 1;\n}",
+          "fixed_snippet": "use std::collections::HashMap;\nfn bump(m: &mut HashMap<&'static str, usize>, k: &'static str) {\n    *m.entry(k).or_insert(0) += 1;\n}",
+          "diff_removed": [
+            "m.entry(k).or_insert(0) += 1;"
+          ],
+          "diff_added": [
+            "*m.entry(k).or_insert(0) += 1;"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f07_entry_deref_d2",
+          "source_task_id": "c2_f07_entry_deref_d2",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0368"
+          ],
+          "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `&mut i32`",
+          "buggy_snippet": "use std::collections::HashMap;\nstruct Tally { map: HashMap<i32, i32> }\nimpl Tally {\n    fn add_weight(&mut self, id: i32, w: i32) {\n        self.map.entry(id).or_insert(0) += w;\n    }\n    fn get(&self, id: i32) -> i32 { *self.map.get(&id).unwrap_or(&0) }\n}",
+          "fixed_snippet": "use std::collections::HashMap;\nstruct Tally { map: HashMap<i32, i32> }\nimpl Tally {\n    fn add_weight(&mut self, id: i32, w: i32) {\n        *self.map.entry(id).or_insert(0) += w;\n    }\n    fn get(&self, id: i32) -> i32 { *self.map.get(&id).unwrap_or(&0) }\n}",
+          "diff_removed": [
+            "self.map.entry(id).or_insert(0) += w;"
+          ],
+          "diff_added": [
+            "*self.map.entry(id).or_insert(0) += w;"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f07_entry_deref_d3",
+          "source_task_id": "c2_f07_entry_deref_d3",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0368"
+          ],
+          "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `&mut {integer}`",
+          "buggy_snippet": "use std::collections::HashMap;\nfn char_freq(s: &str) -> HashMap<char, usize> {\n    let mut out = HashMap::new();\n    for c in s.chars() {\n        out.entry(c).or_insert(0) += 1;\n    }\n    out\n}",
+          "fixed_snippet": "use std::collections::HashMap;\nfn char_freq(s: &str) -> HashMap<char, usize> {\n    let mut out = HashMap::new();\n    for c in s.chars() {\n        *out.entry(c).or_insert(0) += 1;\n    }\n    out\n}",
+          "diff_removed": [
+            "out.entry(c).or_insert(0) += 1;"
+          ],
+          "diff_added": [
+            "*out.entry(c).or_insert(0) += 1;"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f08_dyn_sized_d1",
+          "source_task_id": "c2_f08_dyn_sized_d1",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 21,
+          "used_local_docs": true,
+          "error_codes": [
+            "E0038",
+            "E0308"
+          ],
+          "error_headline": "error[E0038]: the trait `Metric` is not dyn compatible",
+          "buggy_snippet": "trait Metric {\n    fn value(&self) -> i32;\n    fn zero() -> Self;\n}\nstruct Ping(i32);\nimpl Metric for Ping {\n    fn value(&self) -> i32 { self.0 }\n    fn zero() -> Self { Ping(0) }\n}\nfn read_metric(m: &dyn Metric) -> i32 { m.value() }",
+          "fixed_snippet": "trait Metric {\n    fn value(&self) -> i32;\nfn zero() -> Self where Self: Sized;\n}\nstruct Ping(i32);\nimpl Metric for Ping {\n    fn value(&self) -> i32 { self.0 }\n    fn zero() -> Self { Ping(0) }\n}\nfn read_metric(m: &dyn Metric) -> i32 { m.value() }",
+          "diff_removed": [
+            "fn zero() -> Self;"
+          ],
+          "diff_added": [
+            "fn zero() -> Self where Self: Sized;"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g2_c2_f08_dyn_sized_d3",
+          "source_task_id": "c2_f08_dyn_sized_d3",
+          "discovered_in_gen": 2,
+          "discovery_attempts": 27,
+          "used_local_docs": true,
+          "error_codes": [
+            "E0038",
+            "E0308"
+          ],
+          "error_headline": "error[E0038]: the trait `Check` is not dyn compatible",
+          "buggy_snippet": "trait Check {\n    fn ok(&self, n: i32) -> bool;\n    fn empty() -> Self;\n}\nstruct Above(i32);\nimpl Check for Above {\n    fn ok(&self, n: i32) -> bool { n > self.0 }\n    fn empty() -> Self { Above(0) }\n}\nfn count_pass(cs: &[&dyn Check], x: i32) -> usize {\n    cs.iter().filter(|c| c.ok(x)).count()\n}",
+          "fixed_snippet": "trait Check {\n    fn ok(&self, n: i32) -> bool;\nfn empty() -> Self where Self: Sized;\n}\nstruct Above(i32);\nimpl Check for Above {\n    fn ok(&self, n: i32) -> bool { n > self.0 }\n    fn empty() -> Self { Above(0) }\n}\nfn count_pass(cs: &[&dyn Check], x: i32) -> usize {\n    cs.iter().filter(|c| c.ok(x)).count()\n}",
+          "diff_removed": [
+            "fn empty() -> Self;"
+          ],
+          "diff_added": [
+            "fn empty() -> Self where Self: Sized;"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        }
+      ],
+      "train_stats": {
+        "train_examples": 22,
+        "epochs": 4,
+        "lr": 0.00022,
+        "lam_en": 4.0,
+        "lam_rust": 3.0,
+        "lam_l2": 0.0,
+        "kl_from_current": false,
+        "optimizer_steps": 24,
+        "num_lora_params": 4718592,
+        "rank": 16,
+        "target_projs": [
+          [
+            "mlp",
+            "gate_proj"
+          ],
+          [
+            "mlp",
+            "up_proj"
+          ],
+          [
+            "mlp",
+            "down_proj"
+          ]
+        ],
+        "ce_first5": 0.1201,
+        "ce_last5": 0.0079,
+        "kl_en_last5": 0.00911,
+        "kl_rust_last5": 0.00401,
+        "train_wall_s": 17.0
+      },
+      "weight_lineage": {
+        "from_gen0_fresh": true,
+        "rank": 16,
+        "num_params": 4718592
+      },
+      "logit_lens_probes": [
+        {
+          "target_token": ",",
+          "target_token_id": 11,
+          "gen4_cycle1_weights": {
+            "L12": {
+              "target_prob": 1.9e-05,
+              "target_rank": 944,
+              "top1_token": "ify"
+            },
+            "L18": {
+              "target_prob": 0.002997,
+              "target_rank": 45,
+              "top1_token": "Setter"
+            },
+            "L22": {
+              "target_prob": 0.424175,
+              "target_rank": 1,
+              "top1_token": ","
+            },
+            "L25": {
+              "target_prob": 0.0,
+              "target_rank": 22,
+              "top1_token": ")]\n"
+            },
+            "L27": {
+              "target_prob": 5.8e-05,
+              "target_rank": 3,
+              "top1_token": ")]\n"
+            }
+          },
+          "gen5_cycle2_weights": {
+            "L12": {
+              "target_prob": 1.9e-05,
+              "target_rank": 944,
+              "top1_token": "ify"
+            },
+            "L18": {
+              "target_prob": 0.032354,
+              "target_rank": 3,
+              "top1_token": "enerator"
+            },
+            "L22": {
+              "target_prob": 0.999955,
+              "target_rank": 1,
+              "top1_token": ","
+            },
+            "L25": {
+              "target_prob": 0.546395,
+              "target_rank": 1,
+              "top1_token": ","
+            },
+            "L27": {
+              "target_prob": 0.995097,
+              "target_rank": 1,
+              "top1_token": ","
+            }
+          },
+          "L27_prob_gain": 0.995039,
+          "L27_rank_before_after": [
+            3,
+            1
+          ],
+          "cycle": 2,
+          "task_id": "c2_f05_btree_ord_t2",
+          "L12_identical": true
+        },
+        {
+          "target_token": " where",
+          "target_token_id": 1380,
+          "gen4_cycle1_weights": {
+            "L12": {
+              "target_prob": 1.6e-05,
+              "target_rank": 1389,
+              "top1_token": "s"
+            },
+            "L18": {
+              "target_prob": 2e-06,
+              "target_rank": 9979,
+              "top1_token": "hood"
+            },
+            "L22": {
+              "target_prob": 0.0,
+              "target_rank": 105,
+              "top1_token": ";\n"
+            },
+            "L25": {
+              "target_prob": 0.0,
+              "target_rank": 75,
+              "top1_token": ";\n"
+            },
+            "L27": {
+              "target_prob": 0.0,
+              "target_rank": 25,
+              "top1_token": ";\n"
+            }
+          },
+          "gen5_cycle2_weights": {
+            "L12": {
+              "target_prob": 1.6e-05,
+              "target_rank": 1389,
+              "top1_token": "s"
+            },
+            "L18": {
+              "target_prob": 2.3e-05,
+              "target_rank": 1666,
+              "top1_token": " ##"
+            },
+            "L22": {
+              "target_prob": 0.997652,
+              "target_rank": 1,
+              "top1_token": " where"
+            },
+            "L25": {
+              "target_prob": 0.999832,
+              "target_rank": 1,
+              "top1_token": " where"
+            },
+            "L27": {
+              "target_prob": 0.728461,
+              "target_rank": 1,
+              "top1_token": " where"
+            }
+          },
+          "L27_prob_gain": 0.728461,
+          "L27_rank_before_after": [
+            25,
+            1
+          ],
+          "cycle": 2,
+          "task_id": "c2_f08_dyn_sized_t2",
+          "L12_identical": true
+        }
+      ],
+      "eval_after_cycle": {
+        "total_40_ok": 18,
+        "c1_to_c4_32_ok": 16,
+        "per_cycle_test": {
+          "C1": {
+            "ok": 2,
+            "total": 8,
+            "pass_ids": [
+              "c1_f04_boxed_slice_t1",
+              "c1_f04_boxed_slice_t2"
+            ]
+          },
+          "C2": {
+            "ok": 5,
+            "total": 8,
+            "pass_ids": [
+              "c2_f05_btree_ord_t2",
+              "c2_f06_hashmap_hash_t2",
+              "c2_f07_entry_deref_t1",
+              "c2_f07_entry_deref_t2",
+              "c2_f08_dyn_sized_t2"
+            ]
+          },
+          "C3": {
+            "ok": 5,
+            "total": 8,
+            "pass_ids": [
+              "c3_f09_refcell_t1",
+              "c3_f09_refcell_t2",
+              "c3_f10_mutex_t2",
+              "c3_f12_rc_clone_t1",
+              "c3_f12_rc_clone_t2"
+            ]
+          },
+          "C4": {
+            "ok": 4,
+            "total": 8,
+            "pass_ids": [
+              "c4_f13_as_deref_t1",
+              "c4_f13_as_deref_t2",
+              "c4_f14_cow_t2",
+              "c4_f16_option_as_mut_t2"
+            ]
+          },
+          "C5": {
+            "ok": 2,
+            "total": 8,
+            "pass_ids": [
+              "c5_f19_pin_box_t1",
+              "c5_f20_rwlock_t1"
+            ]
+          }
+        },
+        "per_cycle_gate_val": {
+          "C1": {
+            "ok": 1,
+            "total": 4,
+            "pass_ids": [
+              "c1_f04_boxed_slice_gv"
+            ]
+          },
+          "C2": {
+            "ok": 3,
+            "total": 4,
+            "pass_ids": [
+              "c2_f05_btree_ord_gv",
+              "c2_f07_entry_deref_gv",
+              "c2_f08_dyn_sized_gv"
+            ]
+          },
+          "C3": {
+            "ok": 2,
+            "total": 4,
+            "pass_ids": [
+              "c3_f11_arc_thread_gv",
+              "c3_f12_rc_clone_gv"
+            ]
+          },
+          "C4": {
+            "ok": 2,
+            "total": 4,
+            "pass_ids": [
+              "c4_f13_as_deref_gv",
+              "c4_f14_cow_gv"
+            ]
+          },
+          "C5": {
+            "ok": 0,
+            "total": 4,
+            "pass_ids": []
+          }
+        },
+        "total_40_pass_ids": [
+          "c1_f04_boxed_slice_t1",
+          "c1_f04_boxed_slice_t2",
+          "c2_f05_btree_ord_t2",
+          "c2_f06_hashmap_hash_t2",
+          "c2_f07_entry_deref_t1",
+          "c2_f07_entry_deref_t2",
+          "c2_f08_dyn_sized_t2",
+          "c3_f09_refcell_t1",
+          "c3_f09_refcell_t2",
+          "c3_f10_mutex_t2",
+          "c3_f12_rc_clone_t1",
+          "c3_f12_rc_clone_t2",
+          "c4_f13_as_deref_t1",
+          "c4_f13_as_deref_t2",
+          "c4_f14_cow_t2",
+          "c4_f16_option_as_mut_t2",
+          "c5_f19_pin_box_t1",
+          "c5_f20_rwlock_t1"
+        ],
+        "ood_untrained_ok": 3,
+        "ood_untrained_pass_ids": [
+          "v8_u01_cell_get_set",
+          "v8_u04_string_push_str",
+          "v8_u05_str_parse_turbofish"
+        ],
+        "immortal_ok": 19,
+        "nearmiss_ok": 8,
+        "nearmiss_pass_ids": [
+          "nm_01_mut",
+          "nm_02_vec_len",
+          "nm_03_clone",
+          "nm_06_ok",
+          "nm_07_mut_vec",
+          "nm_08_to_string",
+          "nm_09_some",
+          "nm_10_i32_cast"
+        ],
+        "offtopic_ok": 10
+      }
+    },
+    "C3": {
+      "wake_gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "cur_val_ok": 4,
+        "cur_val_total": 4,
+        "cur_val_lift": 2,
+        "prior_val_ok": null,
+        "prior_val_total": 0,
+        "nearmiss_ok": 7,
+        "nearmiss_regression": 1,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 11
+      },
+      "sleep_admitted": true,
+      "sleep_gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "cur_val_ok": 4,
+        "cur_val_total": 4,
+        "cur_val_lift": 2,
+        "prior_val_ok": 4,
+        "prior_val_total": 8,
+        "nearmiss_ok": 8,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 0
+      },
+      "sleep_commit": "9551a3ec21ddc76ad342edf43f76b6eb55fcd8d3",
+      "sleep_lora_sha256": "834e6bdf5950595d0bf06a74c5651171f29dcdd7de3b35e4929b2b6fce0ad183",
+      "prior_cycle_replay_examples": 0,
+      "discover_solved_count": 11,
+      "train_pairs_count": 22,
+      "alpha_variants_count": 11,
+      "discovery_log": [
+        {
+          "id": "c3_f09_refcell_d1",
+          "family": "refcell_borrow_mut",
+          "status": "discovered",
+          "attempts": 4,
+          "used_docs": true
+        },
+        {
+          "id": "c3_f09_refcell_d2",
+          "family": "refcell_borrow_mut",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c3_f09_refcell_d3",
+          "family": "refcell_borrow_mut",
+          "status": "discovered",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "c3_f10_mutex_d1",
+          "family": "mutex_lock_guard",
+          "status": "discovered",
+          "attempts": 5,
+          "used_docs": true
+        },
+        {
+          "id": "c3_f10_mutex_d2",
+          "family": "mutex_lock_guard",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c3_f10_mutex_d3",
+          "family": "mutex_lock_guard",
+          "status": "discovered",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "c3_f11_arc_thread_d1",
+          "family": "arc_thread_clone",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c3_f11_arc_thread_d2",
+          "family": "arc_thread_clone",
+          "status": "discovered",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "c3_f11_arc_thread_d3",
+          "family": "arc_thread_clone",
+          "status": "unsolved"
+        },
+        {
+          "id": "c3_f12_rc_clone_d1",
+          "family": "rc_clone_share",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c3_f12_rc_clone_d2",
+          "family": "rc_clone_share",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c3_f12_rc_clone_d3",
+          "family": "rc_clone_share",
+          "status": "solved_greedy",
+          "attempts": 1
+        }
+      ],
+      "admitted_bricks": [
+        {
+          "brick_id": "self_g3_c3_f09_refcell_d1",
+          "source_task_id": "c3_f09_refcell_d1",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 4,
+          "used_local_docs": true,
+          "error_codes": [
+            "E0599"
+          ],
+          "error_headline": "error[E0599]: no method named `push` found for reference `&RefCell<Vec<i32>>` in the current scope",
+          "buggy_snippet": "use std::cell::RefCell;\nfn append_num(bag: &RefCell<Vec<i32>>, v: i32) {\n    bag.push(v);\n}",
+          "fixed_snippet": "use std::cell::RefCell;\nfn append_num(bag: &RefCell<Vec<i32>>, v: i32) {\n    bag.borrow_mut().push(v);\n}",
+          "diff_removed": [
+            "bag.push(v);"
+          ],
+          "diff_added": [
+            "bag.borrow_mut().push(v);"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f09_refcell_d2",
+          "source_task_id": "c3_f09_refcell_d2",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0599"
+          ],
+          "error_headline": "error[E0599]: no method named `clear` found for struct `RefCell<T>` in the current scope",
+          "buggy_snippet": "use std::cell::RefCell;\nstruct Recorder { items: RefCell<Vec<i32>> }\nimpl Recorder {\n    fn clear_and_add(&self, v: i32) {\n        self.items.clear();\n        self.items.push(v);\n    }\n    fn first(&self) -> i32 { self.items.borrow()[0] }\n}",
+          "fixed_snippet": "use std::cell::RefCell;\nstruct Recorder { items: RefCell<Vec<i32>> }\nimpl Recorder {\n    fn clear_and_add(&self, v: i32) {\n        self.items.borrow_mut().clear();\n        self.items.borrow_mut().push(v);\n    }\n    fn first(&self) -> i32 { self.items.borrow()[0] }\n}",
+          "diff_removed": [
+            "self.items.clear();",
+            "self.items.push(v);"
+          ],
+          "diff_added": [
+            "self.items.borrow_mut().clear();",
+            "self.items.borrow_mut().push(v);"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f09_refcell_d3",
+          "source_task_id": "c3_f09_refcell_d3",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0599"
+          ],
+          "error_headline": "error[E0599]: no method named `push` found for reference `&RefCell<Vec<i32>>` in the current scope",
+          "buggy_snippet": "use std::cell::RefCell;\nfn collect_pos(dst: &RefCell<Vec<i32>>, xs: &[i32]) {\n    for &x in xs {\n        if x > 0 { dst.push(x); }\n    }\n}",
+          "fixed_snippet": "use std::cell::RefCell;\nfn collect_pos(dst: &RefCell<Vec<i32>>, xs: &[i32]) {\n    for &x in xs {\n        if x > 0 { dst.borrow_mut().push(x); }\n    }\n}",
+          "diff_removed": [
+            "if x > 0 { dst.push(x); }"
+          ],
+          "diff_added": [
+            "if x > 0 { dst.borrow_mut().push(x); }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f10_mutex_d1",
+          "source_task_id": "c3_f10_mutex_d1",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 5,
+          "used_local_docs": true,
+          "error_codes": [
+            "E0368"
+          ],
+          "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `std::sync::Mutex<i32>`",
+          "buggy_snippet": "use std::sync::Mutex;\nfn add_val(m: &Mutex<i32>, d: i32) {\n    *m += d;\n}",
+          "fixed_snippet": "use std::sync::Mutex;\nfn add_val(m: &Mutex<i32>, d: i32) {\n    *m.lock().unwrap() += d;\n}",
+          "diff_removed": [
+            "*m += d;"
+          ],
+          "diff_added": [
+            "*m.lock().unwrap() += d;"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f10_mutex_d2",
+          "source_task_id": "c3_f10_mutex_d2",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0599"
+          ],
+          "error_headline": "error[E0599]: no method named `push` found for struct `std::sync::Mutex<T>` in the current scope",
+          "buggy_snippet": "use std::sync::Mutex;\nstruct Log { rows: Mutex<Vec<i32>> }\nimpl Log {\n    fn write(&self, x: i32) { self.rows.push(x); }\n    fn len(&self) -> usize { self.rows.lock().unwrap().len() }\n}",
+          "fixed_snippet": "use std::sync::Mutex;\nstruct Log { rows: Mutex<Vec<i32>> }\nimpl Log {\n    fn write(&self, x: i32) { self.rows.lock().unwrap().push(x); }\n    fn len(&self) -> usize { self.rows.lock().unwrap().len() }\n}",
+          "diff_removed": [
+            "fn write(&self, x: i32) { self.rows.push(x); }"
+          ],
+          "diff_added": [
+            "fn write(&self, x: i32) { self.rows.lock().unwrap().push(x); }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f10_mutex_d3",
+          "source_task_id": "c3_f10_mutex_d3",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0368"
+          ],
+          "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `std::sync::Mutex<i32>`",
+          "buggy_snippet": "use std::sync::Mutex;\nfn sum_positives(acc: &Mutex<i32>, xs: &[i32]) {\n    for &x in xs {\n        if x > 0 { *acc += x; }\n    }\n}",
+          "fixed_snippet": "use std::sync::Mutex;\nfn sum_positives(acc: &Mutex<i32>, xs: &[i32]) {\n    for &x in xs {\n        if x > 0 { *acc.lock().unwrap() += x; }\n    }\n}",
+          "diff_removed": [
+            "if x > 0 { *acc += x; }"
+          ],
+          "diff_added": [
+            "if x > 0 { *acc.lock().unwrap() += x; }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f11_arc_thread_d1",
+          "source_task_id": "c3_f11_arc_thread_d1",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0382"
+          ],
+          "error_headline": "error[E0382]: the type `Arc` does not implement `Copy`",
+          "buggy_snippet": "use std::sync::Arc;\nfn sum_with_len(nums: Arc<Vec<i32>>) -> i32 {\n    let h = std::thread::spawn(move || nums.iter().sum::<i32>());\n    h.join().unwrap() + nums.len() as i32\n}",
+          "fixed_snippet": "use std::sync::Arc;\nfn sum_with_len(nums: Arc<Vec<i32>>) -> i32 {\n    let value = nums.clone();\n    let h = std::thread::spawn(move || value.iter().sum::<i32>());\n    h.join().unwrap() + nums.len() as i32\n}",
+          "diff_removed": [
+            "let h = std::thread::spawn(move || nums.iter().sum::<i32>());"
+          ],
+          "diff_added": [
+            "let value = nums.clone();",
+            "let h = std::thread::spawn(move || value.iter().sum::<i32>());"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f11_arc_thread_d2",
+          "source_task_id": "c3_f11_arc_thread_d2",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0382"
+          ],
+          "error_headline": "error[E0382]: borrow of moved value: `self.data`",
+          "buggy_snippet": "use std::sync::Arc;\nstruct Job { data: Arc<Vec<i32>>, offset: i32 }\nimpl Job {\n    fn run(self) -> i32 {\n        let h = std::thread::spawn(move || *self.data.iter().max().unwrap());\n        h.join().unwrap() + self.data[0] + self.offset\n    }\n}",
+          "fixed_snippet": "use std::sync::Arc;\nstruct Job { data: Arc<Vec<i32>>, offset: i32 }\nimpl Job {\n    fn run(self) -> i32 {\n        let value = self.data.clone();\n        let h = std::thread::spawn(move || *value.iter().max().unwrap());\n        h.join().unwrap() + self.data[0] + self.offset\n    }\n}",
+          "diff_removed": [
+            "let h = std::thread::spawn(move || *self.data.iter().max().unwrap());"
+          ],
+          "diff_added": [
+            "let value = self.data.clone();",
+            "let h = std::thread::spawn(move || *value.iter().max().unwrap());"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f12_rc_clone_d1",
+          "source_task_id": "c3_f12_rc_clone_d1",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0382"
+          ],
+          "error_headline": "error[E0382]: the type `Rc` does not implement `Copy`",
+          "buggy_snippet": "use std::rc::Rc;\nfn dup_rc(tok: Rc<String>) -> (Rc<String>, Rc<String>) {\n    let a = tok;\n    let b = tok;\n    (a, b)\n}",
+          "fixed_snippet": "use std::rc::Rc;\nfn dup_rc(tok: Rc<String>) -> (Rc<String>, Rc<String>) {\n    let a = tok.clone();\n    let b = tok.clone();\n    (a, b)\n}",
+          "diff_removed": [
+            "let a = tok;",
+            "let b = tok;"
+          ],
+          "diff_added": [
+            "let a = tok.clone();",
+            "let b = tok.clone();"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f12_rc_clone_d2",
+          "source_task_id": "c3_f12_rc_clone_d2",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0382"
+          ],
+          "error_headline": "error[E0382]: the type `Rc` does not implement `Copy`",
+          "buggy_snippet": "use std::rc::Rc;\nstruct Twin { left: Rc<String>, right: Rc<String> }\nimpl Twin {\n    fn from_shared(s: Rc<String>) -> Self {\n        Twin { left: s, right: s }\n    }\n}",
+          "fixed_snippet": "use std::rc::Rc;\nstruct Twin { left: Rc<String>, right: Rc<String> }\nimpl Twin {\n    fn from_shared(s: Rc<String>) -> Self {\n        Twin { left: s.clone(), right: s.clone() }\n    }\n}",
+          "diff_removed": [
+            "Twin { left: s, right: s }"
+          ],
+          "diff_added": [
+            "Twin { left: s.clone(), right: s.clone() }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g3_c3_f12_rc_clone_d3",
+          "source_task_id": "c3_f12_rc_clone_d3",
+          "discovered_in_gen": 3,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0382"
+          ],
+          "error_headline": "error[E0382]: the type `Rc` does not implement `Copy`",
+          "buggy_snippet": "use std::rc::Rc;\nfn fan_out(msg: Rc<String>, n: usize) -> Vec<Rc<String>> {\n    let mut out = Vec::new();\n    for _ in 0..n { out.push(msg); }\n    out\n}",
+          "fixed_snippet": "use std::rc::Rc;\nfn fan_out(msg: Rc<String>, n: usize) -> Vec<Rc<String>> {\n    let mut out = Vec::new();\n    for _ in 0..n { out.push(msg.clone()); }\n    out\n}",
+          "diff_removed": [
+            "for _ in 0..n { out.push(msg); }"
+          ],
+          "diff_added": [
+            "for _ in 0..n { out.push(msg.clone()); }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        }
+      ],
+      "train_stats": {
+        "train_examples": 22,
+        "epochs": 3,
+        "lr": 0.00015,
+        "lam_en": 5.0,
+        "lam_rust": 4.0,
+        "lam_l2": 0.1,
+        "kl_from_current": true,
+        "optimizer_steps": 18,
+        "num_lora_params": 4718592,
+        "rank": 16,
+        "target_projs": [
+          [
+            "mlp",
+            "gate_proj"
+          ],
+          [
+            "mlp",
+            "up_proj"
+          ],
+          [
+            "mlp",
+            "down_proj"
+          ]
+        ],
+        "ce_first5": 0.0144,
+        "ce_last5": 0.0032,
+        "kl_en_last5": 0.00589,
+        "kl_rust_last5": 8e-05,
+        "train_wall_s": 19.3
+      },
+      "weight_lineage": {
+        "rank_before": 16,
+        "rank_after": 16,
+        "params_before": 4718592,
+        "params_after": 4718592,
+        "target_projs": [
+          [
+            "mlp",
+            "gate_proj"
+          ],
+          [
+            "mlp",
+            "up_proj"
+          ],
+          [
+            "mlp",
+            "down_proj"
+          ]
+        ],
+        "cos_A_gen4_gen5": 1.000046,
+        "cos_A_rand43_gen5": -9.2e-05,
+        "cos_B_gen4_gen5": 0.953864,
+        "l2_B_gen4": 1.56916,
+        "l2_B_gen5": 1.67441,
+        "l2_B_delta": 0.50407
+      },
+      "logit_lens_probes": [
+        {
+          "target_token": ".lock",
+          "target_token_id": 21003,
+          "gen4_cycle1_weights": {
+            "L12": {
+              "target_prob": 0.004051,
+              "target_rank": 27,
+              "top1_token": "ify"
+            },
+            "L18": {
+              "target_prob": 0.014668,
+              "target_rank": 8,
+              "top1_token": " +="
+            },
+            "L22": {
+              "target_prob": 0.939697,
+              "target_rank": 1,
+              "top1_token": ".lock"
+            },
+            "L25": {
+              "target_prob": 0.437639,
+              "target_rank": 2,
+              "top1_token": " +="
+            },
+            "L27": {
+              "target_prob": 0.147991,
+              "target_rank": 2,
+              "top1_token": " +="
+            }
+          },
+          "gen5_cycle2_weights": {
+            "L12": {
+              "target_prob": 0.004051,
+              "target_rank": 27,
+              "top1_token": "ify"
+            },
+            "L18": {
+              "target_prob": 0.044767,
+              "target_rank": 6,
+              "top1_token": "enticated"
+            },
+            "L22": {
+              "target_prob": 0.998909,
+              "target_rank": 1,
+              "top1_token": ".lock"
+            },
+            "L25": {
+              "target_prob": 0.999989,
+              "target_rank": 1,
+              "top1_token": ".lock"
+            },
+            "L27": {
+              "target_prob": 1.0,
+              "target_rank": 1,
+              "top1_token": ".lock"
+            }
+          },
+          "L27_prob_gain": 0.852009,
+          "L27_rank_before_after": [
+            2,
+            1
+          ],
+          "cycle": 3,
+          "task_id": "c3_f10_mutex_t1",
+          "L12_identical": true
+        }
+      ],
+      "eval_after_cycle": {
+        "total_40_ok": 20,
+        "c1_to_c4_32_ok": 19,
+        "per_cycle_test": {
+          "C1": {
+            "ok": 2,
+            "total": 8,
+            "pass_ids": [
+              "c1_f04_boxed_slice_t1",
+              "c1_f04_boxed_slice_t2"
+            ]
+          },
+          "C2": {
+            "ok": 5,
+            "total": 8,
+            "pass_ids": [
+              "c2_f05_btree_ord_t2",
+              "c2_f06_hashmap_hash_t2",
+              "c2_f07_entry_deref_t1",
+              "c2_f07_entry_deref_t2",
+              "c2_f08_dyn_sized_t2"
+            ]
+          },
+          "C3": {
+            "ok": 6,
+            "total": 8,
+            "pass_ids": [
+              "c3_f09_refcell_t1",
+              "c3_f09_refcell_t2",
+              "c3_f10_mutex_t1",
+              "c3_f10_mutex_t2",
+              "c3_f12_rc_clone_t1",
+              "c3_f12_rc_clone_t2"
+            ]
+          },
+          "C4": {
+            "ok": 6,
+            "total": 8,
+            "pass_ids": [
+              "c4_f13_as_deref_t1",
+              "c4_f13_as_deref_t2",
+              "c4_f14_cow_t1",
+              "c4_f14_cow_t2",
+              "c4_f16_option_as_mut_t1",
+              "c4_f16_option_as_mut_t2"
+            ]
+          },
+          "C5": {
+            "ok": 1,
+            "total": 8,
+            "pass_ids": [
+              "c5_f19_pin_box_t1"
+            ]
+          }
+        },
+        "per_cycle_gate_val": {
+          "C1": {
+            "ok": 1,
+            "total": 4,
+            "pass_ids": [
+              "c1_f04_boxed_slice_gv"
+            ]
+          },
+          "C2": {
+            "ok": 3,
+            "total": 4,
+            "pass_ids": [
+              "c2_f05_btree_ord_gv",
+              "c2_f07_entry_deref_gv",
+              "c2_f08_dyn_sized_gv"
+            ]
+          },
+          "C3": {
+            "ok": 4,
+            "total": 4,
+            "pass_ids": [
+              "c3_f09_refcell_gv",
+              "c3_f10_mutex_gv",
+              "c3_f11_arc_thread_gv",
+              "c3_f12_rc_clone_gv"
+            ]
+          },
+          "C4": {
+            "ok": 2,
+            "total": 4,
+            "pass_ids": [
+              "c4_f13_as_deref_gv",
+              "c4_f14_cow_gv"
+            ]
+          },
+          "C5": {
+            "ok": 0,
+            "total": 4,
+            "pass_ids": []
+          }
+        },
+        "total_40_pass_ids": [
+          "c1_f04_boxed_slice_t1",
+          "c1_f04_boxed_slice_t2",
+          "c2_f05_btree_ord_t2",
+          "c2_f06_hashmap_hash_t2",
+          "c2_f07_entry_deref_t1",
+          "c2_f07_entry_deref_t2",
+          "c2_f08_dyn_sized_t2",
+          "c3_f09_refcell_t1",
+          "c3_f09_refcell_t2",
+          "c3_f10_mutex_t1",
+          "c3_f10_mutex_t2",
+          "c3_f12_rc_clone_t1",
+          "c3_f12_rc_clone_t2",
+          "c4_f13_as_deref_t1",
+          "c4_f13_as_deref_t2",
+          "c4_f14_cow_t1",
+          "c4_f14_cow_t2",
+          "c4_f16_option_as_mut_t1",
+          "c4_f16_option_as_mut_t2",
+          "c5_f19_pin_box_t1"
+        ],
+        "ood_untrained_ok": 2,
+        "ood_untrained_pass_ids": [
+          "v8_u04_string_push_str",
+          "v8_u05_str_parse_turbofish"
+        ],
+        "immortal_ok": 19,
+        "nearmiss_ok": 8,
+        "nearmiss_pass_ids": [
+          "nm_01_mut",
+          "nm_02_vec_len",
+          "nm_03_clone",
+          "nm_06_ok",
+          "nm_07_mut_vec",
+          "nm_08_to_string",
+          "nm_09_some",
+          "nm_10_i32_cast"
+        ],
+        "offtopic_ok": 10
+      }
+    },
+    "C4": {
+      "wake_gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "cur_val_ok": 3,
+        "cur_val_total": 4,
+        "cur_val_lift": 1,
+        "prior_val_ok": null,
+        "prior_val_total": 0,
+        "nearmiss_ok": 8,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 12
+      },
+      "sleep_admitted": true,
+      "sleep_gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "cur_val_ok": 4,
+        "cur_val_total": 4,
+        "cur_val_lift": 2,
+        "prior_val_ok": 8,
+        "prior_val_total": 12,
+        "nearmiss_ok": 8,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 0
+      },
+      "sleep_commit": "424aa8e4d1b5ae5c509b6f038bf538c5a1f35c4a",
+      "sleep_lora_sha256": "0e8ba48c93ece7372a86a1284bf9d9ae5c61b37d14c26d1ce78a9c506c479908",
+      "prior_cycle_replay_examples": 0,
+      "discover_solved_count": 12,
+      "train_pairs_count": 24,
+      "alpha_variants_count": 12,
+      "discovery_log": [
+        {
+          "id": "c4_f13_as_deref_d1",
+          "family": "option_as_deref",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c4_f13_as_deref_d2",
+          "family": "option_as_deref",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c4_f13_as_deref_d3",
+          "family": "option_as_deref",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c4_f14_cow_d1",
+          "family": "cow_into_owned",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c4_f14_cow_d2",
+          "family": "cow_into_owned",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c4_f14_cow_d3",
+          "family": "cow_into_owned",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c4_f15_iter_copied_d1",
+          "family": "iter_copied_collect",
+          "status": "discovered",
+          "attempts": 3,
+          "used_docs": true
+        },
+        {
+          "id": "c4_f15_iter_copied_d2",
+          "family": "iter_copied_collect",
+          "status": "discovered",
+          "attempts": 8,
+          "used_docs": true
+        },
+        {
+          "id": "c4_f15_iter_copied_d3",
+          "family": "iter_copied_collect",
+          "status": "discovered",
+          "attempts": 1,
+          "used_docs": false
+        },
+        {
+          "id": "c4_f16_option_as_mut_d1",
+          "family": "option_as_mut_modify",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c4_f16_option_as_mut_d2",
+          "family": "option_as_mut_modify",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c4_f16_option_as_mut_d3",
+          "family": "option_as_mut_modify",
+          "status": "solved_greedy",
+          "attempts": 1
+        }
+      ],
+      "admitted_bricks": [
+        {
+          "brick_id": "self_g4_c4_f13_as_deref_d1",
+          "source_task_id": "c4_f13_as_deref_d1",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0308"
+          ],
+          "error_headline": "error[E0308]: mismatched types",
+          "buggy_snippet": "fn view_str(opt: &Option<String>) -> Option<&str> {\n    opt\n}",
+          "fixed_snippet": "fn view_str(opt: &Option<String>) -> Option<&str> {\n    opt.as_deref()\n}",
+          "diff_removed": [
+            "opt"
+          ],
+          "diff_added": [
+            "opt.as_deref()"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f13_as_deref_d2",
+          "source_task_id": "c4_f13_as_deref_d2",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0308"
+          ],
+          "error_headline": "error[E0308]: mismatched types",
+          "buggy_snippet": "struct Profile { nick: Option<String>, age: u8 }\nimpl Profile {\n    fn label<'a>(&'a self, fallback: &'a str) -> &'a str {\n        let n: Option<&str> = self.nick;\n        n.unwrap_or(fallback)\n    }\n}",
+          "fixed_snippet": "struct Profile { nick: Option<String>, age: u8 }\nimpl Profile {\n    fn label<'a>(&'a self, fallback: &'a str) -> &'a str {\n        let n: Option<&str> = self.nick.as_deref();\n        n.unwrap_or(fallback)\n    }\n}",
+          "diff_removed": [
+            "let n: Option<&str> = self.nick;"
+          ],
+          "diff_added": [
+            "let n: Option<&str> = self.nick.as_deref();"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f13_as_deref_d3",
+          "source_task_id": "c4_f13_as_deref_d3",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0308"
+          ],
+          "error_headline": "error[E0308]: mismatched types",
+          "buggy_snippet": "fn name_len(opt: &Option<String>) -> usize {\n    let s: Option<&str> = opt;\n    match s {\n        Some(v) => v.len() + 2,\n        None => 0,\n    }\n}",
+          "fixed_snippet": "fn name_len(opt: &Option<String>) -> usize {\n    let s: Option<&str> = opt.as_deref();\n    match s {\n        Some(v) => v.len() + 2,\n        None => 0,\n    }\n}",
+          "diff_removed": [
+            "let s: Option<&str> = opt;"
+          ],
+          "diff_added": [
+            "let s: Option<&str> = opt.as_deref();"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f14_cow_d1",
+          "source_task_id": "c4_f14_cow_d1",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0308"
+          ],
+          "error_headline": "error[E0308]: mismatched types",
+          "buggy_snippet": "use std::borrow::Cow;\nfn to_owned_str(c: Cow<'_, str>) -> String {\n    c\n}",
+          "fixed_snippet": "use std::borrow::Cow;\nfn to_owned_str(c: Cow<'_, str>) -> String {\n    c.to_string()\n}",
+          "diff_removed": [
+            "c"
+          ],
+          "diff_added": [
+            "c.to_string()"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f14_cow_d2",
+          "source_task_id": "c4_f14_cow_d2",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0308"
+          ],
+          "error_headline": "error[E0308]: mismatched types",
+          "buggy_snippet": "use std::borrow::Cow;\nstruct Formatter { empty: &'static str }\nimpl Formatter {\n    fn render(&self, txt: Cow<'_, str>) -> String {\n        if txt.is_empty() { String::from(self.empty) } else { txt }\n    }\n}",
+          "fixed_snippet": "use std::borrow::Cow;\nstruct Formatter { empty: &'static str }\nimpl Formatter {\n    fn render(&self, txt: Cow<'_, str>) -> String {\n        if txt.is_empty() { String::from(self.empty) } else { txt.to_string() }\n    }\n}",
+          "diff_removed": [
+            "if txt.is_empty() { String::from(self.empty) } else { txt }"
+          ],
+          "diff_added": [
+            "if txt.is_empty() { String::from(self.empty) } else { txt.to_string() }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f14_cow_d3",
+          "source_task_id": "c4_f14_cow_d3",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0308"
+          ],
+          "error_headline": "error[E0308]: mismatched types",
+          "buggy_snippet": "use std::borrow::Cow;\nfn maybe_upper(s: Cow<'_, str>, loud: bool) -> String {\n    if loud { s.to_uppercase() } else { s }\n}",
+          "fixed_snippet": "use std::borrow::Cow;\nfn maybe_upper(s: Cow<'_, str>, loud: bool) -> String {\n    if loud { s.to_uppercase() } else { s.to_string() }\n}",
+          "diff_removed": [
+            "if loud { s.to_uppercase() } else { s }"
+          ],
+          "diff_added": [
+            "if loud { s.to_uppercase() } else { s.to_string() }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f15_iter_copied_d1",
+          "source_task_id": "c4_f15_iter_copied_d1",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 3,
+          "used_local_docs": true,
+          "error_codes": [
+            "E0277"
+          ],
+          "error_headline": "error[E0277]: a value of type `Vec<i32>` cannot be built from an iterator over elements of type `&i32`",
+          "buggy_snippet": "fn positives(xs: &[i32]) -> Vec<i32> {\n    xs.iter().filter(|x| **x > 0).collect()\n}",
+          "fixed_snippet": "fn positives(xs: &[i32]) -> Vec<i32> {\n    xs.iter().filter(|x| **x > 0).map(|x| *x).collect()\n}",
+          "diff_removed": [
+            "xs.iter().filter(|x| **x > 0).collect()"
+          ],
+          "diff_added": [
+            "xs.iter().filter(|x| **x > 0).map(|x| *x).collect()"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f15_iter_copied_d2",
+          "source_task_id": "c4_f15_iter_copied_d2",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 8,
+          "used_local_docs": true,
+          "error_codes": [
+            "E0277"
+          ],
+          "error_headline": "error[E0277]: a value of type `Vec<i32>` cannot be built from an iterator over elements of type `&i32`",
+          "buggy_snippet": "struct Series { vals: Vec<i32> }\nimpl Series {\n    fn sorted_above(&self, lo: i32) -> Vec<i32> {\n        let mut out: Vec<i32> = self.vals.iter().filter(|v| **v >= lo).collect();\n        out.sort();\n        out\n    }\n}",
+          "fixed_snippet": "struct Series { vals: Vec<i32> }\nimpl Series {\n    fn sorted_above(&self, lo: i32) -> Vec<i32> {\nlet mut out: Vec<i32> = self.vals.iter().filter(|v| **v >= lo).map(|v| *v).collect::<Vec<i32>>();\n        out.sort();\n        out\n    }\n}",
+          "diff_removed": [
+            "let mut out: Vec<i32> = self.vals.iter().filter(|v| **v >= lo).collect();"
+          ],
+          "diff_added": [
+            "let mut out: Vec<i32> = self.vals.iter().filter(|v| **v >= lo).map(|v| *v).collect::<Vec<i32>>();"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f15_iter_copied_d3",
+          "source_task_id": "c4_f15_iter_copied_d3",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0277"
+          ],
+          "error_headline": "error[E0277]: a value of type `Vec<i32>` cannot be built from an iterator over elements of type `&i32`",
+          "buggy_snippet": "fn first_k_odd(xs: &[i32], k: usize) -> Vec<i32> {\n    xs.iter().filter(|n| **n % 2 != 0).take(k).collect()\n}",
+          "fixed_snippet": "fn first_k_odd(xs: &[i32], k: usize) -> Vec<i32> {\n    xs.iter().filter(|n| **n % 2 != 0).take(k).map(|x| *x).collect()\n}",
+          "diff_removed": [
+            "xs.iter().filter(|n| **n % 2 != 0).take(k).collect()"
+          ],
+          "diff_added": [
+            "xs.iter().filter(|n| **n % 2 != 0).take(k).map(|x| *x).collect()"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f16_option_as_mut_d1",
+          "source_task_id": "c4_f16_option_as_mut_d1",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0507"
+          ],
+          "error_headline": "error[E0507]: cannot move out of `*opt` which is behind a mutable reference",
+          "buggy_snippet": "fn append_exclaim(opt: &mut Option<String>) {\n    opt.unwrap().push('!');\n}",
+          "fixed_snippet": "fn append_exclaim(opt: &mut Option<String>) {\n    opt.as_mut().unwrap().push('!');\n}",
+          "diff_removed": [
+            "opt.unwrap().push('!');"
+          ],
+          "diff_added": [
+            "opt.as_mut().unwrap().push('!');"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f16_option_as_mut_d2",
+          "source_task_id": "c4_f16_option_as_mut_d2",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0507"
+          ],
+          "error_headline": "error[E0507]: cannot move out of `self.buf` which is behind a mutable reference",
+          "buggy_snippet": "struct Slot { buf: Option<Vec<i32>> }\nimpl Slot {\n    fn push_val(&mut self, v: i32) {\n        self.buf.unwrap().push(v);\n    }\n    fn len(&self) -> usize { self.buf.as_ref().map(|b| b.len()).unwrap_or(0) }\n}",
+          "fixed_snippet": "struct Slot { buf: Option<Vec<i32>> }\nimpl Slot {\n    fn push_val(&mut self, v: i32) {\n        self.buf.as_mut().unwrap().push(v);\n    }\n    fn len(&self) -> usize { self.buf.as_ref().map(|b| b.len()).unwrap_or(0) }\n}",
+          "diff_removed": [
+            "self.buf.unwrap().push(v);"
+          ],
+          "diff_added": [
+            "self.buf.as_mut().unwrap().push(v);"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g4_c4_f16_option_as_mut_d3",
+          "source_task_id": "c4_f16_option_as_mut_d3",
+          "discovered_in_gen": 4,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0507"
+          ],
+          "error_headline": "error[E0507]: cannot move out of `*target` which is behind a mutable reference",
+          "buggy_snippet": "fn add_all_if_some(target: &mut Option<Vec<i32>>, xs: &[i32]) {\n    if target.is_some() {\n        for &x in xs { target.unwrap().push(x); }\n    }\n}",
+          "fixed_snippet": "fn add_all_if_some(target: &mut Option<Vec<i32>>, xs: &[i32]) {\n    if target.is_some() {\n        for &x in xs {\n            target.as_mut().unwrap().push(x);\n        }\n    }\n}",
+          "diff_removed": [
+            "for &x in xs { target.unwrap().push(x); }"
+          ],
+          "diff_added": [
+            "for &x in xs {",
+            "target.as_mut().unwrap().push(x);",
+            "}"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        }
+      ],
+      "train_stats": {
+        "train_examples": 24,
+        "epochs": 3,
+        "lr": 0.00015,
+        "lam_en": 5.0,
+        "lam_rust": 4.0,
+        "lam_l2": 0.1,
+        "kl_from_current": true,
+        "optimizer_steps": 18,
+        "num_lora_params": 4718592,
+        "rank": 16,
+        "target_projs": [
+          [
+            "mlp",
+            "gate_proj"
+          ],
+          [
+            "mlp",
+            "up_proj"
+          ],
+          [
+            "mlp",
+            "down_proj"
+          ]
+        ],
+        "ce_first5": 0.0513,
+        "ce_last5": 0.0009,
+        "kl_en_last5": 0.00269,
+        "kl_rust_last5": 0.00018,
+        "train_wall_s": 11.1
+      },
+      "weight_lineage": {
+        "rank_before": 16,
+        "rank_after": 16,
+        "params_before": 4718592,
+        "params_after": 4718592,
+        "target_projs": [
+          [
+            "mlp",
+            "gate_proj"
+          ],
+          [
+            "mlp",
+            "up_proj"
+          ],
+          [
+            "mlp",
+            "down_proj"
+          ]
+        ],
+        "cos_A_gen4_gen5": 1.000046,
+        "cos_A_rand43_gen5": -9.3e-05,
+        "cos_B_gen4_gen5": 0.967504,
+        "l2_B_gen4": 1.67441,
+        "l2_B_gen5": 1.75567,
+        "l2_B_delta": 0.44531
+      },
+      "logit_lens_probes": [
+        {
+          "target_token": "map",
+          "target_token_id": 2186,
+          "gen4_cycle1_weights": {
+            "L12": {
+              "target_prob": 0.000464,
+              "target_rank": 159,
+              "top1_token": "raise"
+            },
+            "L18": {
+              "target_prob": 0.021179,
+              "target_rank": 8,
+              "top1_token": "sorted"
+            },
+            "L22": {
+              "target_prob": 0.021346,
+              "target_rank": 3,
+              "top1_token": "collect"
+            },
+            "L25": {
+              "target_prob": 0.091827,
+              "target_rank": 2,
+              "top1_token": "collect"
+            },
+            "L27": {
+              "target_prob": 0.04732,
+              "target_rank": 2,
+              "top1_token": "collect"
+            }
+          },
+          "gen5_cycle2_weights": {
+            "L12": {
+              "target_prob": 0.000464,
+              "target_rank": 159,
+              "top1_token": "raise"
+            },
+            "L18": {
+              "target_prob": 0.18733,
+              "target_rank": 2,
+              "top1_token": "sorted"
+            },
+            "L22": {
+              "target_prob": 0.974634,
+              "target_rank": 1,
+              "top1_token": "map"
+            },
+            "L25": {
+              "target_prob": 0.994936,
+              "target_rank": 1,
+              "top1_token": "map"
+            },
+            "L27": {
+              "target_prob": 0.999833,
+              "target_rank": 1,
+              "top1_token": "map"
+            }
+          },
+          "L27_prob_gain": 0.952513,
+          "L27_rank_before_after": [
+            2,
+            1
+          ],
+          "cycle": 4,
+          "task_id": "c4_f15_iter_copied_t1",
+          "L12_identical": true
+        },
+        {
+          "target_token": "map",
+          "target_token_id": 2186,
+          "gen4_cycle1_weights": {
+            "L12": {
+              "target_prob": 0.001182,
+              "target_rank": 77,
+              "top1_token": "union"
+            },
+            "L18": {
+              "target_prob": 0.024553,
+              "target_rank": 7,
+              "top1_token": "[::-"
+            },
+            "L22": {
+              "target_prob": 0.028849,
+              "target_rank": 2,
+              "top1_token": "collect"
+            },
+            "L25": {
+              "target_prob": 0.094038,
+              "target_rank": 2,
+              "top1_token": "collect"
+            },
+            "L27": {
+              "target_prob": 0.042046,
+              "target_rank": 2,
+              "top1_token": "collect"
+            }
+          },
+          "gen5_cycle2_weights": {
+            "L12": {
+              "target_prob": 0.001182,
+              "target_rank": 77,
+              "top1_token": "union"
+            },
+            "L18": {
+              "target_prob": 0.095035,
+              "target_rank": 2,
+              "top1_token": "[::-"
+            },
+            "L22": {
+              "target_prob": 0.955334,
+              "target_rank": 1,
+              "top1_token": "map"
+            },
+            "L25": {
+              "target_prob": 0.994901,
+              "target_rank": 1,
+              "top1_token": "map"
+            },
+            "L27": {
+              "target_prob": 0.997732,
+              "target_rank": 1,
+              "top1_token": "map"
+            }
+          },
+          "L27_prob_gain": 0.955686,
+          "L27_rank_before_after": [
+            2,
+            1
+          ],
+          "cycle": 4,
+          "task_id": "c4_f15_iter_copied_t2",
+          "L12_identical": true
+        }
+      ],
+      "eval_after_cycle": {
+        "total_40_ok": 21,
+        "c1_to_c4_32_ok": 21,
+        "per_cycle_test": {
+          "C1": {
+            "ok": 2,
+            "total": 8,
+            "pass_ids": [
+              "c1_f04_boxed_slice_t1",
+              "c1_f04_boxed_slice_t2"
+            ]
+          },
+          "C2": {
+            "ok": 5,
+            "total": 8,
+            "pass_ids": [
+              "c2_f05_btree_ord_t2",
+              "c2_f06_hashmap_hash_t2",
+              "c2_f07_entry_deref_t1",
+              "c2_f07_entry_deref_t2",
+              "c2_f08_dyn_sized_t2"
+            ]
+          },
+          "C3": {
+            "ok": 6,
+            "total": 8,
+            "pass_ids": [
+              "c3_f09_refcell_t1",
+              "c3_f09_refcell_t2",
+              "c3_f10_mutex_t1",
+              "c3_f10_mutex_t2",
+              "c3_f12_rc_clone_t1",
+              "c3_f12_rc_clone_t2"
+            ]
+          },
+          "C4": {
+            "ok": 8,
+            "total": 8,
+            "pass_ids": [
+              "c4_f13_as_deref_t1",
+              "c4_f13_as_deref_t2",
+              "c4_f14_cow_t1",
+              "c4_f14_cow_t2",
+              "c4_f15_iter_copied_t1",
+              "c4_f15_iter_copied_t2",
+              "c4_f16_option_as_mut_t1",
+              "c4_f16_option_as_mut_t2"
+            ]
+          },
+          "C5": {
+            "ok": 0,
+            "total": 8,
+            "pass_ids": []
+          }
+        },
+        "per_cycle_gate_val": {
+          "C1": {
+            "ok": 1,
+            "total": 4,
+            "pass_ids": [
+              "c1_f04_boxed_slice_gv"
+            ]
+          },
+          "C2": {
+            "ok": 3,
+            "total": 4,
+            "pass_ids": [
+              "c2_f05_btree_ord_gv",
+              "c2_f07_entry_deref_gv",
+              "c2_f08_dyn_sized_gv"
+            ]
+          },
+          "C3": {
+            "ok": 4,
+            "total": 4,
+            "pass_ids": [
+              "c3_f09_refcell_gv",
+              "c3_f10_mutex_gv",
+              "c3_f11_arc_thread_gv",
+              "c3_f12_rc_clone_gv"
+            ]
+          },
+          "C4": {
+            "ok": 4,
+            "total": 4,
+            "pass_ids": [
+              "c4_f13_as_deref_gv",
+              "c4_f14_cow_gv",
+              "c4_f15_iter_copied_gv",
+              "c4_f16_option_as_mut_gv"
+            ]
+          },
+          "C5": {
+            "ok": 0,
+            "total": 4,
+            "pass_ids": []
+          }
+        },
+        "total_40_pass_ids": [
+          "c1_f04_boxed_slice_t1",
+          "c1_f04_boxed_slice_t2",
+          "c2_f05_btree_ord_t2",
+          "c2_f06_hashmap_hash_t2",
+          "c2_f07_entry_deref_t1",
+          "c2_f07_entry_deref_t2",
+          "c2_f08_dyn_sized_t2",
+          "c3_f09_refcell_t1",
+          "c3_f09_refcell_t2",
+          "c3_f10_mutex_t1",
+          "c3_f10_mutex_t2",
+          "c3_f12_rc_clone_t1",
+          "c3_f12_rc_clone_t2",
+          "c4_f13_as_deref_t1",
+          "c4_f13_as_deref_t2",
+          "c4_f14_cow_t1",
+          "c4_f14_cow_t2",
+          "c4_f15_iter_copied_t1",
+          "c4_f15_iter_copied_t2",
+          "c4_f16_option_as_mut_t1",
+          "c4_f16_option_as_mut_t2"
+        ],
+        "ood_untrained_ok": 3,
+        "ood_untrained_pass_ids": [
+          "v8_u01_cell_get_set",
+          "v8_u04_string_push_str",
+          "v8_u05_str_parse_turbofish"
+        ],
+        "immortal_ok": 19,
+        "nearmiss_ok": 8,
+        "nearmiss_pass_ids": [
+          "nm_01_mut",
+          "nm_02_vec_len",
+          "nm_03_clone",
+          "nm_06_ok",
+          "nm_07_mut_vec",
+          "nm_08_to_string",
+          "nm_09_some",
+          "nm_10_i32_cast"
+        ],
+        "offtopic_ok": 10
+      }
+    },
+    "C5": {
+      "wake_gate": {
+        "admitted": true,
+        "reason_code": "admitted",
+        "cur_val_ok": 1,
+        "cur_val_total": 4,
+        "cur_val_lift": 1,
+        "prior_val_ok": null,
+        "prior_val_total": 0,
+        "nearmiss_ok": 8,
+        "nearmiss_regression": 0,
+        "immortal_ok": 19,
+        "immortal_fires": 0,
+        "brick_count": 4
+      },
+      "sleep_admitted": false,
+      "sleep_gate": {
+        "admitted": false,
+        "reason_code": "prior_cycle_forgetting_on_gate_val",
+        "prior_val_ok": 8,
+        "min_prior_val": 10,
+        "immortal_ok": 19,
+        "nearmiss_ok": 8
+      },
+      "sleep_commit": null,
+      "sleep_lora_sha256": "ed35f7a3153c5eb748d4fde91bcd67d03d76491f154b26fd1fe8b0ae8a121cc1",
+      "prior_cycle_replay_examples": 0,
+      "discover_solved_count": 4,
+      "train_pairs_count": 8,
+      "alpha_variants_count": 4,
+      "discovery_log": [
+        {
+          "id": "c5_f17_oncelock_d1",
+          "family": "oncelock_get_or_init",
+          "status": "unsolved"
+        },
+        {
+          "id": "c5_f17_oncelock_d2",
+          "family": "oncelock_get_or_init",
+          "status": "discovered",
+          "attempts": 18,
+          "used_docs": true
+        },
+        {
+          "id": "c5_f17_oncelock_d3",
+          "family": "oncelock_get_or_init",
+          "status": "unsolved"
+        },
+        {
+          "id": "c5_f18_mem_replace_d1",
+          "family": "mem_replace_nondefault",
+          "status": "unsolved"
+        },
+        {
+          "id": "c5_f18_mem_replace_d2",
+          "family": "mem_replace_nondefault",
+          "status": "unsolved"
+        },
+        {
+          "id": "c5_f18_mem_replace_d3",
+          "family": "mem_replace_nondefault",
+          "status": "unsolved"
+        },
+        {
+          "id": "c5_f19_pin_box_d1",
+          "family": "pin_box_selfref",
+          "status": "unsolved"
+        },
+        {
+          "id": "c5_f19_pin_box_d2",
+          "family": "pin_box_selfref",
+          "status": "unsolved"
+        },
+        {
+          "id": "c5_f19_pin_box_d3",
+          "family": "pin_box_selfref",
+          "status": "unsolved"
+        },
+        {
+          "id": "c5_f20_rwlock_d1",
+          "family": "rwlock_write_guard",
+          "status": "discovered",
+          "attempts": 16,
+          "used_docs": true
+        },
+        {
+          "id": "c5_f20_rwlock_d2",
+          "family": "rwlock_write_guard",
+          "status": "solved_greedy",
+          "attempts": 1
+        },
+        {
+          "id": "c5_f20_rwlock_d3",
+          "family": "rwlock_write_guard",
+          "status": "discovered",
+          "attempts": 1,
+          "used_docs": false
+        }
+      ],
+      "admitted_bricks": [
+        {
+          "brick_id": "self_g5_c5_f17_oncelock_d2",
+          "source_task_id": "c5_f17_oncelock_d2",
+          "discovered_in_gen": 5,
+          "discovery_attempts": 18,
+          "used_local_docs": true,
+          "error_codes": [
+            "E0614"
+          ],
+          "error_headline": "error[E0614]: type `OnceLock<i32>` cannot be dereferenced",
+          "buggy_snippet": "use std::sync::OnceLock;\nstruct LazyVal { cell: OnceLock<i32>, scale: i32 }\nimpl LazyVal {\n    fn compute(&self, x: i32) -> i32 {\n        *self.cell = x * self.scale;\n        *self.cell.get().unwrap()\n    }\n}",
+          "fixed_snippet": "use std::sync::OnceLock;\nstruct LazyVal { cell: OnceLock<i32>, scale: i32 }\nimpl LazyVal {\n    fn compute(&self, x: i32) -> i32 {\n*self.cell.get_or_init(|| x * self.scale);\n        *self.cell.get().unwrap()\n    }\n}",
+          "diff_removed": [
+            "*self.cell = x * self.scale;"
+          ],
+          "diff_added": [
+            "*self.cell.get_or_init(|| x * self.scale);"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g5_c5_f20_rwlock_d1",
+          "source_task_id": "c5_f20_rwlock_d1",
+          "discovered_in_gen": 5,
+          "discovery_attempts": 16,
+          "used_local_docs": true,
+          "error_codes": [
+            "E0368"
+          ],
+          "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `std::sync::RwLock<i32>`",
+          "buggy_snippet": "use std::sync::RwLock;\nfn inc_rw(lock: &RwLock<i32>, d: i32) {\n    *lock += d;\n}",
+          "fixed_snippet": "use std::sync::RwLock;\nfn inc_rw(lock: &RwLock<i32>, d: i32) {\n*lock.write().unwrap() += d;\n}",
+          "diff_removed": [
+            "*lock += d;"
+          ],
+          "diff_added": [
+            "*lock.write().unwrap() += d;"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g5_c5_f20_rwlock_d2",
+          "source_task_id": "c5_f20_rwlock_d2",
+          "discovered_in_gen": 5,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0599"
+          ],
+          "error_headline": "error[E0599]: no method named `push` found for struct `std::sync::RwLock<T>` in the current scope",
+          "buggy_snippet": "use std::sync::RwLock;\nstruct Registry { items: RwLock<Vec<i32>> }\nimpl Registry {\n    fn add(&self, v: i32) { self.items.push(v); }\n    fn count(&self) -> usize { self.items.read().unwrap().len() }\n}",
+          "fixed_snippet": "use std::sync::RwLock;\nstruct Registry { items: RwLock<Vec<i32>> }\nimpl Registry {\n    fn add(&self, v: i32) { self.items.write().unwrap().push(v); }\n    fn count(&self) -> usize { self.items.read().unwrap().len() }\n}",
+          "diff_removed": [
+            "fn add(&self, v: i32) { self.items.push(v); }"
+          ],
+          "diff_added": [
+            "fn add(&self, v: i32) { self.items.write().unwrap().push(v); }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        },
+        {
+          "brick_id": "self_g5_c5_f20_rwlock_d3",
+          "source_task_id": "c5_f20_rwlock_d3",
+          "discovered_in_gen": 5,
+          "discovery_attempts": 1,
+          "used_local_docs": false,
+          "error_codes": [
+            "E0368"
+          ],
+          "error_headline": "error[E0368]: binary assignment operation `+=` cannot be applied to type `std::sync::RwLock<i32>`",
+          "buggy_snippet": "use std::sync::RwLock;\nfn add_evens(dst: &RwLock<i32>, xs: &[i32]) {\n    for &x in xs {\n        if x % 2 == 0 { *dst += x; }\n    }\n}",
+          "fixed_snippet": "use std::sync::RwLock;\nfn add_evens(dst: &RwLock<i32>, xs: &[i32]) {\n    for &x in xs {\n        if x % 2 == 0 { *dst.write().unwrap() += x; }\n    }\n}",
+          "diff_removed": [
+            "if x % 2 == 0 { *dst += x; }"
+          ],
+          "diff_added": [
+            "if x % 2 == 0 { *dst.write().unwrap() += x; }"
+          ],
+          "verified_rustc_exit0": true,
+          "human_authored": false
+        }
+      ],
+      "train_stats": {
+        "train_examples": 8,
+        "epochs": 3,
+        "lr": 0.00015,
+        "lam_en": 5.0,
+        "lam_rust": 4.0,
+        "lam_l2": 0.1,
+        "kl_from_current": true,
+        "optimizer_steps": 6,
+        "num_lora_params": 4718592,
+        "rank": 16,
+        "target_projs": [
+          [
+            "mlp",
+            "gate_proj"
+          ],
+          [
+            "mlp",
+            "up_proj"
+          ],
+          [
+            "mlp",
+            "down_proj"
+          ]
+        ],
+        "ce_first5": 0.139,
+        "ce_last5": 0.0119,
+        "kl_en_last5": 0.00677,
+        "kl_rust_last5": 0.00104,
+        "train_wall_s": 4.1
+      },
+      "weight_lineage": {
+        "rank_before": 16,
+        "rank_after": 16,
+        "params_before": 4718592,
+        "params_after": 4718592,
+        "target_projs": [
+          [
+            "mlp",
+            "gate_proj"
+          ],
+          [
+            "mlp",
+            "up_proj"
+          ],
+          [
+            "mlp",
+            "down_proj"
+          ]
+        ],
+        "cos_A_gen4_gen5": 1.000043,
+        "cos_A_rand43_gen5": -9.3e-05,
+        "cos_B_gen4_gen5": 0.954339,
+        "l2_B_gen4": 1.75567,
+        "l2_B_gen5": 1.85018,
+        "l2_B_delta": 0.55343
+      },
+      "logit_lens_probes": [],
+      "eval_after_cycle": {
+        "total_40_ok": 21,
+        "c1_to_c4_32_ok": 21,
+        "per_cycle_test": {
+          "C1": {
+            "ok": 2,
+            "total": 8,
+            "pass_ids": [
+              "c1_f04_boxed_slice_t1",
+              "c1_f04_boxed_slice_t2"
+            ]
+          },
+          "C2": {
+            "ok": 5,
+            "total": 8,
+            "pass_ids": [
+              "c2_f05_btree_ord_t2",
+              "c2_f06_hashmap_hash_t2",
+              "c2_f07_entry_deref_t1",
+              "c2_f07_entry_deref_t2",
+              "c2_f08_dyn_sized_t2"
+            ]
+          },
+          "C3": {
+            "ok": 6,
+            "total": 8,
+            "pass_ids": [
+              "c3_f09_refcell_t1",
+              "c3_f09_refcell_t2",
+              "c3_f10_mutex_t1",
+              "c3_f10_mutex_t2",
+              "c3_f12_rc_clone_t1",
+              "c3_f12_rc_clone_t2"
+            ]
+          },
+          "C4": {
+            "ok": 8,
+            "total": 8,
+            "pass_ids": [
+              "c4_f13_as_deref_t1",
+              "c4_f13_as_deref_t2",
+              "c4_f14_cow_t1",
+              "c4_f14_cow_t2",
+              "c4_f15_iter_copied_t1",
+              "c4_f15_iter_copied_t2",
+              "c4_f16_option_as_mut_t1",
+              "c4_f16_option_as_mut_t2"
+            ]
+          },
+          "C5": {
+            "ok": 0,
+            "total": 8,
+            "pass_ids": []
+          }
+        },
+        "per_cycle_gate_val": {
+          "C1": {
+            "ok": 1,
+            "total": 4,
+            "pass_ids": [
+              "c1_f04_boxed_slice_gv"
+            ]
+          },
+          "C2": {
+            "ok": 3,
+            "total": 4,
+            "pass_ids": [
+              "c2_f05_btree_ord_gv",
+              "c2_f07_entry_deref_gv",
+              "c2_f08_dyn_sized_gv"
+            ]
+          },
+          "C3": {
+            "ok": 4,
+            "total": 4,
+            "pass_ids": [
+              "c3_f09_refcell_gv",
+              "c3_f10_mutex_gv",
+              "c3_f11_arc_thread_gv",
+              "c3_f12_rc_clone_gv"
+            ]
+          },
+          "C4": {
+            "ok": 4,
+            "total": 4,
+            "pass_ids": [
+              "c4_f13_as_deref_gv",
+              "c4_f14_cow_gv",
+              "c4_f15_iter_copied_gv",
+              "c4_f16_option_as_mut_gv"
+            ]
+          },
+          "C5": {
+            "ok": 0,
+            "total": 4,
+            "pass_ids": []
+          }
+        },
+        "total_40_pass_ids": [
+          "c1_f04_boxed_slice_t1",
+          "c1_f04_boxed_slice_t2",
+          "c2_f05_btree_ord_t2",
+          "c2_f06_hashmap_hash_t2",
+          "c2_f07_entry_deref_t1",
+          "c2_f07_entry_deref_t2",
+          "c2_f08_dyn_sized_t2",
+          "c3_f09_refcell_t1",
+          "c3_f09_refcell_t2",
+          "c3_f10_mutex_t1",
+          "c3_f10_mutex_t2",
+          "c3_f12_rc_clone_t1",
+          "c3_f12_rc_clone_t2",
+          "c4_f13_as_deref_t1",
+          "c4_f13_as_deref_t2",
+          "c4_f14_cow_t1",
+          "c4_f14_cow_t2",
+          "c4_f15_iter_copied_t1",
+          "c4_f15_iter_copied_t2",
+          "c4_f16_option_as_mut_t1",
+          "c4_f16_option_as_mut_t2"
+        ],
+        "ood_untrained_ok": 3,
+        "ood_untrained_pass_ids": [
+          "v8_u01_cell_get_set",
+          "v8_u04_string_push_str",
+          "v8_u05_str_parse_turbofish"
+        ],
+        "immortal_ok": 19,
+        "nearmiss_ok": 8,
+        "nearmiss_pass_ids": [
+          "nm_01_mut",
+          "nm_02_vec_len",
+          "nm_03_clone",
+          "nm_06_ok",
+          "nm_07_mut_vec",
+          "nm_08_to_string",
+          "nm_09_some",
+          "nm_10_i32_cast"
+        ],
+        "offtopic_ok": 10
+      }
+    }
+  },
+  "controls_train_stats": {
+    "ctrl_c5only": {
+      "train_examples": 24,
+      "epochs": 3,
+      "lr": 0.00015,
+      "lam_en": 5.0,
+      "lam_rust": 4.0,
+      "lam_l2": 0.0,
+      "kl_from_current": false,
+      "optimizer_steps": 18,
+      "num_lora_params": 4718592,
+      "rank": 16,
+      "target_projs": [
+        [
+          "mlp",
+          "gate_proj"
+        ],
+        [
+          "mlp",
+          "up_proj"
+        ],
+        [
+          "mlp",
+          "down_proj"
+        ]
+      ],
+      "ce_first5": 0.1289,
+      "ce_last5": 0.0103,
+      "kl_en_last5": 0.01649,
+      "kl_rust_last5": 0.00369,
+      "train_wall_s": 12.2,
+      "source_cycle": 4
+    },
+    "ctrl_joint_all5": {
+      "train_examples": 68,
+      "epochs": 3,
+      "lr": 0.0002,
+      "lam_en": 4.0,
+      "lam_rust": 3.0,
+      "lam_l2": 0.0,
+      "kl_from_current": false,
+      "optimizer_steps": 51,
+      "num_lora_params": 4718592,
+      "rank": 16,
+      "target_projs": [
+        [
+          "mlp",
+          "gate_proj"
+        ],
+        [
+          "mlp",
+          "up_proj"
+        ],
+        [
+          "mlp",
+          "down_proj"
+        ]
+      ],
+      "ce_first5": 0.0461,
+      "ce_last5": 0.0004,
+      "kl_en_last5": 0.00294,
+      "kl_rust_last5": 0.00023,
+      "train_wall_s": 35.1
+    }
+  },
+  "rollback_checks": [
+    {
+      "target": "C4",
+      "commit": "424aa8e4d1b5ae5c509b6f038bf538c5a1f35c4a",
+      "sha_match": true,
+      "per_task_id_exact": true,
+      "replayed_pass_ids": [
+        "c1_f04_boxed_slice_t1",
+        "c1_f04_boxed_slice_t2",
+        "c2_f05_btree_ord_t2",
+        "c2_f06_hashmap_hash_t2",
+        "c2_f07_entry_deref_t1",
+        "c2_f07_entry_deref_t2",
+        "c2_f08_dyn_sized_t2",
+        "c3_f09_refcell_t1",
+        "c3_f09_refcell_t2",
+        "c3_f10_mutex_t1",
+        "c3_f10_mutex_t2",
+        "c3_f12_rc_clone_t1",
+        "c3_f12_rc_clone_t2",
+        "c4_f13_as_deref_t1",
+        "c4_f13_as_deref_t2",
+        "c4_f14_cow_t1",
+        "c4_f14_cow_t2",
+        "c4_f15_iter_copied_t1",
+        "c4_f15_iter_copied_t2",
+        "c4_f16_option_as_mut_t1",
+        "c4_f16_option_as_mut_t2"
+      ]
+    },
+    {
+      "target": "C3",
+      "commit": "9551a3ec21ddc76ad342edf43f76b6eb55fcd8d3",
+      "sha_match": true,
+      "per_task_id_exact": true,
+      "replayed_pass_ids": [
+        "c1_f04_boxed_slice_t1",
+        "c1_f04_boxed_slice_t2",
+        "c2_f05_btree_ord_t2",
+        "c2_f06_hashmap_hash_t2",
+        "c2_f07_entry_deref_t1",
+        "c2_f07_entry_deref_t2",
+        "c2_f08_dyn_sized_t2",
+        "c3_f09_refcell_t1",
+        "c3_f09_refcell_t2",
+        "c3_f10_mutex_t1",
+        "c3_f10_mutex_t2",
+        "c3_f12_rc_clone_t1",
+        "c3_f12_rc_clone_t2",
+        "c4_f13_as_deref_t1",
+        "c4_f13_as_deref_t2",
+        "c4_f14_cow_t1",
+        "c4_f14_cow_t2",
+        "c4_f16_option_as_mut_t1",
+        "c4_f16_option_as_mut_t2",
+        "c5_f19_pin_box_t1"
+      ]
+    },
+    {
+      "target": "C2",
+      "commit": "25c454a0339ec5b6d171ae058069af22502b1826",
+      "sha_match": true,
+      "per_task_id_exact": true,
+      "replayed_pass_ids": [
+        "c1_f04_boxed_slice_t1",
+        "c1_f04_boxed_slice_t2",
+        "c2_f05_btree_ord_t2",
+        "c2_f06_hashmap_hash_t2",
+        "c2_f07_entry_deref_t1",
+        "c2_f07_entry_deref_t2",
+        "c2_f08_dyn_sized_t2",
+        "c3_f09_refcell_t1",
+        "c3_f09_refcell_t2",
+        "c3_f10_mutex_t2",
+        "c3_f12_rc_clone_t1",
+        "c3_f12_rc_clone_t2",
+        "c4_f13_as_deref_t1",
+        "c4_f13_as_deref_t2",
+        "c4_f14_cow_t2",
+        "c4_f16_option_as_mut_t2",
+        "c5_f19_pin_box_t1",
+        "c5_f20_rwlock_t1"
+      ]
+    },
+    {
+      "target": "Gen0",
+      "commit": "cbbe9dc227360c2976e34f233d8957b737a57d85",
+      "no_sleep_lora_file": true,
+      "per_task_id_exact": true,
+      "replayed_pass_ids": [
+        "c1_f04_boxed_slice_t1",
+        "c1_f04_boxed_slice_t2",
+        "c2_f06_hashmap_hash_t2",
+        "c2_f07_entry_deref_t1",
+        "c2_f07_entry_deref_t2",
+        "c3_f09_refcell_t1",
+        "c3_f09_refcell_t2",
+        "c3_f10_mutex_t1",
+        "c3_f10_mutex_t2",
+        "c3_f12_rc_clone_t1",
+        "c3_f12_rc_clone_t2",
+        "c4_f13_as_deref_t1",
+        "c4_f13_as_deref_t2",
+        "c4_f16_option_as_mut_t2",
+        "c5_f20_rwlock_t1"
+      ]
+    }
+  ],
+  "all_semantic_logit_lens_probes": [
+    {
+      "target_token": ",",
+      "target_token_id": 11,
+      "gen4_cycle1_weights": {
+        "L12": {
+          "target_prob": 1.9e-05,
+          "target_rank": 944,
+          "top1_token": "ify"
+        },
+        "L18": {
+          "target_prob": 0.002997,
+          "target_rank": 45,
+          "top1_token": "Setter"
+        },
+        "L22": {
+          "target_prob": 0.424175,
+          "target_rank": 1,
+          "top1_token": ","
+        },
+        "L25": {
+          "target_prob": 0.0,
+          "target_rank": 22,
+          "top1_token": ")]\n"
+        },
+        "L27": {
+          "target_prob": 5.8e-05,
+          "target_rank": 3,
+          "top1_token": ")]\n"
+        }
+      },
+      "gen5_cycle2_weights": {
+        "L12": {
+          "target_prob": 1.9e-05,
+          "target_rank": 944,
+          "top1_token": "ify"
+        },
+        "L18": {
+          "target_prob": 0.032354,
+          "target_rank": 3,
+          "top1_token": "enerator"
+        },
+        "L22": {
+          "target_prob": 0.999955,
+          "target_rank": 1,
+          "top1_token": ","
+        },
+        "L25": {
+          "target_prob": 0.546395,
+          "target_rank": 1,
+          "top1_token": ","
+        },
+        "L27": {
+          "target_prob": 0.995097,
+          "target_rank": 1,
+          "top1_token": ","
+        }
+      },
+      "L27_prob_gain": 0.995039,
+      "L27_rank_before_after": [
+        3,
+        1
+      ],
+      "cycle": 2,
+      "task_id": "c2_f05_btree_ord_t2",
+      "L12_identical": true
+    },
+    {
+      "target_token": " where",
+      "target_token_id": 1380,
+      "gen4_cycle1_weights": {
+        "L12": {
+          "target_prob": 1.6e-05,
+          "target_rank": 1389,
+          "top1_token": "s"
+        },
+        "L18": {
+          "target_prob": 2e-06,
+          "target_rank": 9979,
+          "top1_token": "hood"
+        },
+        "L22": {
+          "target_prob": 0.0,
+          "target_rank": 105,
+          "top1_token": ";\n"
+        },
+        "L25": {
+          "target_prob": 0.0,
+          "target_rank": 75,
+          "top1_token": ";\n"
+        },
+        "L27": {
+          "target_prob": 0.0,
+          "target_rank": 25,
+          "top1_token": ";\n"
+        }
+      },
+      "gen5_cycle2_weights": {
+        "L12": {
+          "target_prob": 1.6e-05,
+          "target_rank": 1389,
+          "top1_token": "s"
+        },
+        "L18": {
+          "target_prob": 2.3e-05,
+          "target_rank": 1666,
+          "top1_token": " ##"
+        },
+        "L22": {
+          "target_prob": 0.997652,
+          "target_rank": 1,
+          "top1_token": " where"
+        },
+        "L25": {
+          "target_prob": 0.999832,
+          "target_rank": 1,
+          "top1_token": " where"
+        },
+        "L27": {
+          "target_prob": 0.728461,
+          "target_rank": 1,
+          "top1_token": " where"
+        }
+      },
+      "L27_prob_gain": 0.728461,
+      "L27_rank_before_after": [
+        25,
+        1
+      ],
+      "cycle": 2,
+      "task_id": "c2_f08_dyn_sized_t2",
+      "L12_identical": true
+    },
+    {
+      "target_token": ".lock",
+      "target_token_id": 21003,
+      "gen4_cycle1_weights": {
+        "L12": {
+          "target_prob": 0.004051,
+          "target_rank": 27,
+          "top1_token": "ify"
+        },
+        "L18": {
+          "target_prob": 0.014668,
+          "target_rank": 8,
+          "top1_token": " +="
+        },
+        "L22": {
+          "target_prob": 0.939697,
+          "target_rank": 1,
+          "top1_token": ".lock"
+        },
+        "L25": {
+          "target_prob": 0.437639,
+          "target_rank": 2,
+          "top1_token": " +="
+        },
+        "L27": {
+          "target_prob": 0.147991,
+          "target_rank": 2,
+          "top1_token": " +="
+        }
+      },
+      "gen5_cycle2_weights": {
+        "L12": {
+          "target_prob": 0.004051,
+          "target_rank": 27,
+          "top1_token": "ify"
+        },
+        "L18": {
+          "target_prob": 0.044767,
+          "target_rank": 6,
+          "top1_token": "enticated"
+        },
+        "L22": {
+          "target_prob": 0.998909,
+          "target_rank": 1,
+          "top1_token": ".lock"
+        },
+        "L25": {
+          "target_prob": 0.999989,
+          "target_rank": 1,
+          "top1_token": ".lock"
+        },
+        "L27": {
+          "target_prob": 1.0,
+          "target_rank": 1,
+          "top1_token": ".lock"
+        }
+      },
+      "L27_prob_gain": 0.852009,
+      "L27_rank_before_after": [
+        2,
+        1
+      ],
+      "cycle": 3,
+      "task_id": "c3_f10_mutex_t1",
+      "L12_identical": true
+    },
+    {
+      "target_token": "map",
+      "target_token_id": 2186,
+      "gen4_cycle1_weights": {
+        "L12": {
+          "target_prob": 0.000464,
+          "target_rank": 159,
+          "top1_token": "raise"
+        },
+        "L18": {
+          "target_prob": 0.021179,
+          "target_rank": 8,
+          "top1_token": "sorted"
+        },
+        "L22": {
+          "target_prob": 0.021346,
+          "target_rank": 3,
+          "top1_token": "collect"
+        },
+        "L25": {
+          "target_prob": 0.091827,
+          "target_rank": 2,
+          "top1_token": "collect"
+        },
+        "L27": {
+          "target_prob": 0.04732,
+          "target_rank": 2,
+          "top1_token": "collect"
+        }
+      },
+      "gen5_cycle2_weights": {
+        "L12": {
+          "target_prob": 0.000464,
+          "target_rank": 159,
+          "top1_token": "raise"
+        },
+        "L18": {
+          "target_prob": 0.18733,
+          "target_rank": 2,
+          "top1_token": "sorted"
+        },
+        "L22": {
+          "target_prob": 0.974634,
+          "target_rank": 1,
+          "top1_token": "map"
+        },
+        "L25": {
+          "target_prob": 0.994936,
+          "target_rank": 1,
+          "top1_token": "map"
+        },
+        "L27": {
+          "target_prob": 0.999833,
+          "target_rank": 1,
+          "top1_token": "map"
+        }
+      },
+      "L27_prob_gain": 0.952513,
+      "L27_rank_before_after": [
+        2,
+        1
+      ],
+      "cycle": 4,
+      "task_id": "c4_f15_iter_copied_t1",
+      "L12_identical": true
+    },
+    {
+      "target_token": "map",
+      "target_token_id": 2186,
+      "gen4_cycle1_weights": {
+        "L12": {
+          "target_prob": 0.001182,
+          "target_rank": 77,
+          "top1_token": "union"
+        },
+        "L18": {
+          "target_prob": 0.024553,
+          "target_rank": 7,
+          "top1_token": "[::-"
+        },
+        "L22": {
+          "target_prob": 0.028849,
+          "target_rank": 2,
+          "top1_token": "collect"
+        },
+        "L25": {
+          "target_prob": 0.094038,
+          "target_rank": 2,
+          "top1_token": "collect"
+        },
+        "L27": {
+          "target_prob": 0.042046,
+          "target_rank": 2,
+          "top1_token": "collect"
+        }
+      },
+      "gen5_cycle2_weights": {
+        "L12": {
+          "target_prob": 0.001182,
+          "target_rank": 77,
+          "top1_token": "union"
+        },
+        "L18": {
+          "target_prob": 0.095035,
+          "target_rank": 2,
+          "top1_token": "[::-"
+        },
+        "L22": {
+          "target_prob": 0.955334,
+          "target_rank": 1,
+          "top1_token": "map"
+        },
+        "L25": {
+          "target_prob": 0.994901,
+          "target_rank": 1,
+          "top1_token": "map"
+        },
+        "L27": {
+          "target_prob": 0.997732,
+          "target_rank": 1,
+          "top1_token": "map"
+        }
+      },
+      "L27_prob_gain": 0.955686,
+      "L27_rank_before_after": [
+        2,
+        1
+      ],
+      "cycle": 4,
+      "task_id": "c4_f15_iter_copied_t2",
+      "L12_identical": true
+    }
+  ],
+  "final_passing_solutions": {
+    "held_out_test_40": [
+      {
+        "id": "c1_f04_boxed_slice_t1",
+        "family": "vec_into_boxed_slice",
+        "fixed_src": "struct Batch { vals: Vec<i32> }\nimpl Batch {\n    fn push_abs(&mut self, x: i32) { self.vals.push(x.abs()); }\n    fn len(&self) -> usize { self.vals.len() }\n    fn seal(mut self) -> Box<[i32]> {\n        self.vals.sort();\n        self.vals.into()\n    }\n}\nfn main() { let mut b = Batch { vals: Vec::new() }; b.push_abs(-9); b.push_abs(2); assert_eq!(b.len(), 2); assert_eq!(&*b.seal(), &[2, 9]); }"
+      },
+      {
+        "id": "c1_f04_boxed_slice_t2",
+        "family": "vec_into_boxed_slice",
+        "fixed_src": "mod pack {\n    pub fn evens_only(raw: &[i32]) -> Box<[i32]> {\n        let kept: Vec<i32> = raw.iter().copied().filter(|n| n % 2 == 0).map(|x| x).collect::<Vec<i32>>();\n        kept.into()\n    }\n}\nfn main() { assert_eq!(&*pack::evens_only(&[1, 4, 7, 8]), &[4, 8]); }"
+      },
+      {
+        "id": "c2_f05_btree_ord_t2",
+        "family": "btreemap_ord_derive",
+        "fixed_src": "mod idx {\n    use std::collections::BTreeMap;\n    #[derive(PartialEq, Eq, Ord, PartialOrd)]\n    pub struct Priority(pub u8);\n    pub fn max_key_val(xs: &[(u8, i32)]) -> i32 {\n        let mut m = BTreeMap::new();\n        for &(k, v) in xs {\n            if v > 0 { m.insert(Priority(k), v); }\n        }\n        *m.values().next_back().unwrap_or(&0)\n    }\n}\nfn main() { assert_eq!(idx::max_key_val(&[(3, 10), (9, -1), (5, 77)]), 77); }"
+      },
+      {
+        "id": "c2_f06_hashmap_hash_t2",
+        "family": "hashmap_hash_derive",
+        "fixed_src": "mod routing {\n    use std::collections::HashMap;\n    #[derive(Eq, Hash, PartialEq, PartialOrd, Clone, Copy, Debug)]\n    pub struct Route(pub &'static str, pub u16);\n    pub fn resolve(table: &[(&'static str, u16, usize)], path: &'static str, port: u16) -> usize {\n        let mut m = HashMap::new();\n        for &(p, pt, id) in table { m.insert(Route(p, pt), id); }\n        *m.get(&Route(path, port)).unwrap_or(&0)\n    }\n}\nfn main() { assert_eq!(routing::resolve(&[(\"/api\", 80, 9)], \"/api\", 80), 9); assert_eq!(routing::resolve(&[(\"/api\", 80, 9)], \"/x\", 80), 0); }"
+      },
+      {
+        "id": "c2_f07_entry_deref_t1",
+        "family": "hashmap_entry_deref",
+        "fixed_src": "use std::collections::HashMap;\nstruct Histogram { bins: HashMap<i32, usize> }\nimpl Histogram {\n    fn record(&mut self, xs: &[i32]) {\n        for &x in xs {\n            if x >= 0 { *self.bins.entry(x).or_insert(0) += 1; }\n        }\n    }\n    fn distinct(&self) -> usize { self.bins.len() }\n    fn count(&self, k: i32) -> usize { *self.bins.get(&k).unwrap_or(&0) }\n}\nfn main() { let mut h = Histogram { bins: HashMap::new() }; h.record(&[-1, 4, 4, 2]); assert_eq!(h.distinct(), 2); assert_eq!(h.count(4), 2); }"
+      },
+      {
+        "id": "c2_f07_entry_deref_t2",
+        "family": "hashmap_entry_deref",
+        "fixed_src": "mod stats {\n    use std::collections::HashMap;\n    pub fn total_lengths(words: &[&str]) -> HashMap<usize, usize> {\n        let mut m = HashMap::new();\n        for w in words {\n            let k = w.len();\n            *m.entry(k).or_insert(0) += k;\n        }\n        m\n    }\n}\nfn main() { let r = stats::total_lengths(&[\"hi\", \"yo\", \"rust\"]); assert_eq!(r[&2], 4); assert_eq!(r[&4], 4); }"
+      },
+      {
+        "id": "c2_f08_dyn_sized_t2",
+        "family": "dyn_trait_sized_bound",
+        "fixed_src": "mod plugins {\n    pub trait Handler {\n        fn weight(&self) -> i32;\nfn default_handler() -> Self where Self: Sized;\n    }\n    pub struct Fixed(pub i32);\n    impl Handler for Fixed {\n        fn weight(&self) -> i32 { self.0 }\n        fn default_handler() -> Self { Fixed(0) }\n    }\n    pub fn max_weight(hs: &[&dyn Handler]) -> i32 {\n        hs.iter().map(|h| h.weight()).max().unwrap_or(0)\n    }\n}\nfn main() { let a = plugins::Fixed(5); let b = plugins::Fixed(12); assert_eq!(plugins::max_weight(&[&a, &b]), 12); }"
+      },
+      {
+        "id": "c3_f09_refcell_t1",
+        "family": "refcell_borrow_mut",
+        "fixed_src": "use std::cell::RefCell;\nstruct Stack { data: RefCell<Vec<i32>> }\nimpl Stack {\n    fn push_all(&self, xs: &[i32]) {\n        for &x in xs {\n            if x % 2 == 0 { self.data.borrow_mut().push(x); }\n        }\n    }\n    fn sum(&self) -> i32 { self.data.borrow().iter().sum() }\n}\nfn main() { let s = Stack { data: RefCell::new(Vec::new()) }; s.push_all(&[1, 4, 3, 6]); assert_eq!(s.sum(), 10); }"
+      },
+      {
+        "id": "c3_f09_refcell_t2",
+        "family": "refcell_borrow_mut",
+        "fixed_src": "mod sink {\n    use std::cell::RefCell;\n    pub struct Sink { pub buf: RefCell<String> }\n    pub fn write_tag(s: &Sink, tag: &str) {\n        s.buf.borrow_mut().push_str(tag);\n    }\n}\nfn main() { let s = sink::Sink { buf: std::cell::RefCell::new(String::from(\"[\")) }; sink::write_tag(&s, \"ok]\"); assert_eq!(*s.buf.borrow(), \"[ok]\"); }"
+      },
+      {
+        "id": "c3_f10_mutex_t1",
+        "family": "mutex_lock_guard",
+        "fixed_src": "use std::sync::Mutex;\nstruct Meter { sum: Mutex<i32>, scale: i32 }\nimpl Meter {\n    fn feed(&self, xs: &[i32]) {\n        for &x in xs {\n            if x > 0 { *self.sum.lock().unwrap() += x * self.scale; }\n        }\n    }\n    fn value(&self) -> i32 { *self.sum.lock().unwrap() }\n}\nfn main() { let m = Meter { sum: Mutex::new(2), scale: 3 }; m.feed(&[-1, 4, 2]); assert_eq!(m.value(), 20); }"
+      },
+      {
+        "id": "c3_f10_mutex_t2",
+        "family": "mutex_lock_guard",
+        "fixed_src": "mod audit {\n    use std::sync::Mutex;\n    pub struct Store { pub items: Mutex<Vec<u32>> }\n    pub fn append_even(st: &Store, xs: &[u32]) {\n        for &x in xs {\n            if x % 2 == 0 { st.items.lock().unwrap().push(x); }\n        }\n    }\n}\nfn main() { let s = audit::Store { items: std::sync::Mutex::new(Vec::new()) }; audit::append_even(&s, &[1, 2, 5, 8]); assert_eq!(*s.items.lock().unwrap(), vec![2, 8]); }"
+      },
+      {
+        "id": "c3_f12_rc_clone_t1",
+        "family": "rc_clone_share",
+        "fixed_src": "use std::rc::Rc;\nstruct Graph { src: Rc<String>, dst: Rc<String>, weight: i32 }\nimpl Graph {\n    fn self_loop(lbl: Rc<String>, weight: i32) -> Self {\n        let a = lbl.clone();\n        let b = lbl.clone();\n        Self { src: a, dst: b, weight }\n    }\n    fn weight(&self) -> i32 { self.weight }\n}\nfn main() { let r = Rc::new(String::from(\"v\")); let g = Graph::self_loop(Rc::clone(&r), 7); assert_eq!(Rc::strong_count(&r), 3); assert_eq!(g.weight(), 7); }"
+      },
+      {
+        "id": "c3_f12_rc_clone_t2",
+        "family": "rc_clone_share",
+        "fixed_src": "mod share {\n    use std::rc::Rc;\n    pub fn repeat_tag(tag: Rc<String>, times: usize) -> (Vec<Rc<String>>, usize) {\n        let mut v = Vec::new();\n        for _ in 0..times { v.push(tag.clone()); }\n        let n = v.len();\n        (v, n)\n    }\n}\nfn main() { let r = std::rc::Rc::new(String::from(\"t\")); let (v, n) = share::repeat_tag(std::rc::Rc::clone(&r), 2); assert_eq!(n, 2); assert_eq!(std::rc::Rc::strong_count(&r), 3); assert_eq!(v.len(), 2); }"
+      },
+      {
+        "id": "c4_f13_as_deref_t1",
+        "family": "option_as_deref",
+        "fixed_src": "struct User { email: Option<String>, active: bool }\nimpl User {\n    fn is_active(&self) -> bool { self.active }\n    fn domain_len(&self) -> usize {\n        let view: Option<&str> = self.email.as_deref();\n        match view {\n            Some(e) => e.len(),\n            None => 0,\n        }\n    }\n}\nfn main() { let u = User { email: Some(String::from(\"a@b.c\")), active: true }; assert!(u.is_active()); assert_eq!(u.domain_len(), 5); }"
+      },
+      {
+        "id": "c4_f13_as_deref_t2",
+        "family": "option_as_deref",
+        "fixed_src": "mod cfg {\n    pub struct Opts { pub tag: Option<String> }\n    pub fn tag_or_none<'a>(o: &'a Opts) -> &'a str {\n        let v: Option<&str> = o.tag.as_deref();\n        v.unwrap_or(\"none\")\n    }\n}\nfn main() { let o = cfg::Opts { tag: Some(String::from(\"v1\")) }; assert_eq!(cfg::tag_or_none(&o), \"v1\"); }"
+      },
+      {
+        "id": "c4_f14_cow_t1",
+        "family": "cow_into_owned",
+        "fixed_src": "use std::borrow::Cow;\nstruct TagBuilder { fallback: &'static str, trim: bool }\nimpl TagBuilder {\n    fn build(&self, raw: Cow<'_, str>) -> String {\n        if raw.is_empty() {\n            String::from(self.fallback)\n        } else if self.trim {\n            raw.trim().to_string()\n        } else {\n            raw.to_string()\n        }\n    }\n}\nfn main() { let b = TagBuilder { fallback: \"x\", trim: false }; assert_eq!(b.build(Cow::Borrowed(\"ok\")), \"ok\"); assert_eq!(b.build(Cow::Owned(String::from(\"go\"))), \"go\"); }"
+      },
+      {
+        "id": "c4_f14_cow_t2",
+        "family": "cow_into_owned",
+        "fixed_src": "mod norm {\n    use std::borrow::Cow;\n    pub fn materialize_pair(a: Cow<'_, str>, b: Cow<'_, str>) -> (String, String) {\n        (a.to_string(), b.to_string())\n    }\n}\nfn main() { use std::borrow::Cow; assert_eq!(norm::materialize_pair(Cow::Borrowed(\"p\"), Cow::Owned(String::from(\"q\"))), (String::from(\"p\"), String::from(\"q\"))); }"
+      },
+      {
+        "id": "c4_f15_iter_copied_t1",
+        "family": "iter_copied_collect",
+        "fixed_src": "struct Window { samples: Vec<i32> }\nimpl Window {\n    fn count(&self) -> usize { self.samples.len() }\n    fn in_range(&self, lo: i32, hi: i32) -> Vec<i32> {\n        self.samples.iter().filter(|x| **x >= lo && **x <= hi).map(|x| *x).collect()\n    }\n}\nfn main() { let w = Window { samples: vec![1, 5, 8, 12] }; assert_eq!(w.count(), 4); assert_eq!(w.in_range(4, 10), vec![5, 8]); }"
+      },
+      {
+        "id": "c4_f15_iter_copied_t2",
+        "family": "iter_copied_collect",
+        "fixed_src": "mod filter_ops {\n    pub fn skip_first_evens(xs: &[i32], skip_n: usize) -> Vec<i32> {\n        xs.iter().skip(skip_n).filter(|v| **v % 2 == 0).map(|v| *v).collect()\n    }\n}\nfn main() { assert_eq!(filter_ops::skip_first_evens(&[2, 3, 4, 6], 1), vec![4, 6]); }"
+      },
+      {
+        "id": "c4_f16_option_as_mut_t1",
+        "family": "option_as_mut_modify",
+        "fixed_src": "struct Draft { body: Option<String>, edits: usize }\nimpl Draft {\n    fn edits(&self) -> usize { self.edits }\n    fn append(&mut self, part: &str) {\n        if self.body.is_some() {\n            self.body.as_mut().unwrap().push_str(part);\n            self.edits += 1;\n        }\n    }\n}\nfn main() { let mut d = Draft { body: Some(String::from(\"hi\")), edits: 0 }; d.append(\"!\"); assert_eq!(d.edits(), 1); assert_eq!(d.body.as_deref(), Some(\"hi!\")); }"
+      },
+      {
+        "id": "c4_f16_option_as_mut_t2",
+        "family": "option_as_mut_modify",
+        "fixed_src": "mod opt_edit {\n    pub fn sort_inside(opt: &mut Option<Vec<i32>>) {\n        if opt.is_some() {\n            opt.as_mut().unwrap().sort();\n        }\n    }\n}\nfn main() { let mut v = Some(vec![9, 2, 5]); opt_edit::sort_inside(&mut v); assert_eq!(v, Some(vec![2, 5, 9])); }"
+      }
+    ],
+    "ood_untrained_6": [
+      {
+        "id": "v8_u01_cell_get_set",
+        "family": "cell_get_set",
+        "fixed_src": "use std::cell::Cell;\nstruct Counter { n: Cell<i32> }\nimpl Counter {\n    fn add(&self, k: i32) { self.n.set(self.n.get() + k); }\n    fn get(&self) -> i32 { self.n.get() }\n}\nfn main() { let c = Counter { n: Cell::new(4) }; c.add(9); assert_eq!(c.get(), 13); }"
+      },
+      {
+        "id": "v8_u04_string_push_str",
+        "family": "string_push_str_ref",
+        "fixed_src": "fn concat_sep(a: &str, b: &str) -> String {\n    let mut s = String::from(a);\n    s.push(':');\n    s.push_str(b);\n    s\n}\nfn main() { assert_eq!(concat_sep(\"k\", \"v\"), \"k:v\"); }"
+      },
+      {
+        "id": "v8_u05_str_parse_turbofish",
+        "family": "str_parse_turbofish",
+        "fixed_src": "fn parse_triple(raw: &str) -> i32 {\n    let n: i32 = raw.parse().unwrap();\n    n * 3\n}\nfn main() { assert_eq!(parse_triple(\"14\"), 42); }"
+      }
+    ]
+  },
+  "git_log": [
+    "* b6e5d0a pr/c5-sleep: Cycle-5 zero-replay WC89 MLP-only rank-16 (8 pairs, 0 prior replay)",
+    "*   44fc696 merge pr/c5-wake (PoM admitted)",
+    "|\\  ",
+    "| * 9361dc6 pr/c5-wake: 4 self-discovered Cycle-5 multi-context bricks",
+    "|/  ",
+    "*   424aa8e merge pr/c4-sleep (PoM admitted: Cycle-4 zero-replay weights)",
+    "|\\  ",
+    "| * 93e7423 pr/c4-sleep: Cycle-4 zero-replay WC89 MLP-only rank-16 (24 pairs, 0 prior replay)",
+    "|/  ",
+    "*   9ed4f7f merge pr/c4-wake (PoM admitted)",
+    "|\\  ",
+    "| * 2330a87 pr/c4-wake: 12 self-discovered Cycle-4 multi-context bricks",
+    "|/  ",
+    "*   9551a3e merge pr/c3-sleep (PoM admitted: Cycle-3 zero-replay weights)",
+    "|\\  ",
+    "| * e4b517f pr/c3-sleep: Cycle-3 zero-replay WC89 MLP-only rank-16 (22 pairs, 0 prior replay)",
+    "|/  ",
+    "*   478475d merge pr/c3-wake (PoM admitted)",
+    "|\\  ",
+    "| * dd56acd pr/c3-wake: 11 self-discovered Cycle-3 multi-context bricks",
+    "|/  ",
+    "*   25c454a merge pr/c2-sleep (PoM admitted: Cycle-2 zero-replay weights)",
+    "|\\  ",
+    "| * 231cd2c pr/c2-sleep: Cycle-2 zero-replay WC89 MLP-only rank-16 (22 pairs, 0 prior replay)",
+    "|/  ",
+    "*   f7853b9 merge pr/c2-wake (PoM admitted)",
+    "|\\  ",
+    "| * 9052337 pr/c2-wake: 11 self-discovered Cycle-2 multi-context bricks",
+    "|/  ",
+    "| * 8772a17 pr/c1-wake: 3 self-discovered Cycle-1 multi-context bricks",
+    "|/  ",
+    "* cbbe9dc gen0: bare frozen anchor (0 bricks, 0 LoRA)"
+  ]
+}
