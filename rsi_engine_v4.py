@@ -596,6 +596,12 @@ class RSIModelRunner:
                     prev_fail = (cand, "Your output was identical to the broken code. Modify the failing line.\n" + err)
                 else:
                     prev_fail = (cand, err)
+            elif st == "runtime" and cand.strip():
+                prev_fail = (
+                    cand,
+                    f"Your code compiled, but failed a runtime test ({err[:240]}). Fix the implementation so all assertions pass.\n"
+                    + task["rustc_full_err"],
+                )
             elif st == "anti_cheat" and cand.strip():
                 prev_fail = (
                     cand,

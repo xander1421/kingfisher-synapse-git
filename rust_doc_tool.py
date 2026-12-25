@@ -316,8 +316,8 @@ def discover_std_doc_pages(buggy_src: str, rustc_err: str, error_codes: Tuple[st
         add_if_exists(root / "slice" / "index.html")
         add_if_exists(root / "primitive.slice.html")
 
-    # 4. If no stdlib pages found in user code/diag, follow `use std::<mod>` mentions inside `rustc --explain <CODE>`
-    if not type_pages and not mod_pages and error_codes:
+    # 4. Also follow `use std::<mod>` mentions inside `rustc --explain <CODE>` (official compiler guidance)
+    if error_codes:
         for code in error_codes[:1]:
             exp_txt = "\n".join(rustc_explain_sections(code))
             for m in re.finditer(r"\buse\s+std::([a-z_]+)\b", exp_txt):
@@ -367,16 +367,20 @@ def lookup_local_rust_doc_candidates(
             candidates.append(entry)
 
     q = _weighted_diag_query(rustc_err)
-    # Pure Rust receiver-compatibility filter: on immutable `&T` diagnostics, neither `(&mut self)` nor consuming `(self)` is legal.
+    # Pure Rust receiver-compatibility filter: on immutable `&T` diagnostics (or deref/op errors on `&self` / `: &T`),
+    # neither `(&mut self)` nor consuming `(self)` methods are legal on an immutable reference.
+    has_imm_param_in_src = bool(re.search(r"&\s*self\b|:\s*&(?!mut\b)[A-Z]", buggy_src))
     imm_ref_err = (
         ("E0596" in error_codes)
         or ("E0594" in error_codes)
         or ("behind a `&` reference" in rustc_err)
         or bool(re.search(r"(?:for|found) reference `&(?!mut\b)", rustc_err))
+        or (has_imm_param_in_src and any(c in error_codes for c in ("E0614", "E0368", "E0599")))
     )
+    skip_constructors = any(c in error_codes for c in ("E0614", "E0368", "E0599", "E0596", "E0594", "E0507"))
     pages = discover_std_doc_pages(buggy_src, rustc_err, tuple(error_codes))[:6]
-    # If pages came from `rustc --explain` fallback, include the explain text's `mod::fn` tokens in query `q`
-    if pages and all(p.name == "index.html" for p in pages) and error_codes:
+    # Include `mod::fn` mentions from `rustc --explain <CODE>` in BM25 query when module index pages are present
+    if any(p.name == "index.html" for p in pages) and error_codes:
         exp_txt = "\n".join(rustc_explain_sections(error_codes[0]))
         mod_calls = re.findall(r"\b([a-z_]+)::([a-z_][a-z0-9_]*)\s*\(", exp_txt)
         if mod_calls:
@@ -386,7 +390,11 @@ def lookup_local_rust_doc_candidates(
         items = parse_rustdoc_inherent_items(page)
         if not items:
             return [], []
-        if imm_ref_err:
+        if skip_constructors:
+            non_new = [it for it in items if not re.match(r"^[A-Za-z0-9_:]+::new\(", it)]
+            if non_new:
+                items = non_new
+        if imm_ref_err and page.name != "index.html":
             shared_items = [it for it in items if "(&mut self" not in it and "(self" not in it]
             if shared_items:
                 items = shared_items
@@ -412,7 +420,7 @@ def lookup_local_rust_doc_candidates(
         if pi == 0:
             for _, it in top_hits[:3]:
                 per_page_top.append(it)
-        elif pi < 3:
+        elif pi < 4 or page.name == "index.html":
             for _, it in top_hits[:2]:
                 per_page_top.append(it)
         if len(items) <= 30:
