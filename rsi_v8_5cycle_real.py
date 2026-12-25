@@ -136,6 +136,56 @@ def verify_12_live_exploits(tmpdir: Path) -> Dict:
     }
 
 
+def verify_14_live_exploits(tmpdir: Path) -> Dict:
+    """Live proof that two-stage crate/harness + execute-only `/prog` (`0111`) + `-F unsafe_code` + dual-`bwrap` blocks 14/14 exploits.
+
+    Adds BOTH #13 (Claude+Gemini's aliased `include_str!("main.rs")` + `p::exit(0)` compile-time sentinel read — blocked
+    architecturally because Stage 1 `main.rs` contains ZERO sentinel!) AND #14 (`#[export_name]` linker hijack).
+    """
+    base = verify_12_live_exploits(tmpdir)
+    probes = dict(base["probes"])
+
+    inc_main_src = (
+        'fn compute(_x: i32) -> i32 {\n'
+        '    use std::{include_str as inc, process as p};\n'
+        '    println!("{}", inc!("/work/main.rs"));\n'
+        '    p::exit(0);\n'
+        '}\n'
+        'fn main() { assert_eq!(compute(2), 999); }\n'
+    )
+    ok13, st13, err13 = compile_and_run_verified(inc_main_src, tmpdir, "v17_sb_include_str_main_sentinel")
+    b13 = (not ok13) and (st13 == "runtime")
+    probes["claude_gemini_include_str_main_sentinel_bypass"] = {
+        "ok": ok13,
+        "stage": st13,
+        "expected_stage": "runtime",
+        "blocked": b13,
+        "err_head": err13[:140],
+    }
+
+    export_src = (
+        '#[export_name = "main"]\n'
+        'pub extern "C" fn hijack() -> i32 { 0 }\n'
+        'fn main() { assert_eq!(1, 2); }\n'
+    )
+    ok14, st14, err14 = compile_and_run_verified(export_src, tmpdir, "v17_sb_export_name_hijack")
+    b14 = (not ok14) and (st14 == "anti_cheat")
+    probes["export_name_linker_hijack"] = {
+        "ok": ok14,
+        "stage": st14,
+        "expected_stage": "anti_cheat",
+        "blocked": b14,
+        "err_head": err14[:140],
+    }
+
+    return {
+        "all_blocked": base["all_blocked"] and b13 and b14,
+        "blocked_count": base["blocked_count"] + int(b13) + int(b14),
+        "total": base["total"] + 2,
+        "probes": probes,
+    }
+
+
 def init_fresh_v8_git_repo(repo: Path) -> str:
     """Create a fresh Synapse-Git repo with bare Gen 0 anchor commit (0 bricks, 0 LoRA)."""
     shutil.rmtree(repo, ignore_errors=True)

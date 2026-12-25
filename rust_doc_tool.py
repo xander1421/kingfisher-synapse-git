@@ -505,9 +505,6 @@ def lookup_local_rust_doc_candidates(
                 if sym in failing_syms:
                     # Generic demotion: do not re-recommend the exact symbol already failing on the error line
                     sc *= 0.25
-                elif any(sym.startswith(dc + "_") for dc in dot_calls):
-                    # Generic sibling-method boost (e.g. `retain` -> `retain_mut`, `chunks` -> `chunks_mut`, `sort` -> `sort_by`)
-                    sc += 8.0
             if sc > 0.0:
                 rescored.append((sc, it))
         rescored.sort(key=lambda x: x[0], reverse=True)

@@ -28,6 +28,13 @@ def _get_rust_sysroot() -> str:
     return subprocess.check_output(["/usr/bin/rustc", "--print", "sysroot"], text=True).strip()
 
 
+def _mask_rust_comments(src: str) -> str:
+    """Replace Rust comments with spaces preserving exact character offsets & newlines."""
+    out = re.sub(r"/\*[\s\S]*?\*/", lambda m: "".join("\n" if ch == "\n" else " " for ch in m.group(0)), src)
+    out = re.sub(r"//[^\n]*", lambda m: " " * len(m.group(0)), out)
+    return out
+
+
 def strip_rust_comments(src: str) -> str:
     """Strip /* ... */ and // ... comments while keeping code & string literals intact."""
     out = []
@@ -190,10 +197,14 @@ def compile_and_run_verified(
                 return False, "anti_cheat", f"deleted required structural type constraint `{mk}`"
 
     clean_all = strip_rust_comments(src)
+    if "__synapse_user_main" in clean_all:
+        return False, "anti_cheat", "disallowed internal harness symbol `__synapse_user_main`"
     if re.search(r"\bmacro_rules\s*!", clean_all):
         return False, "anti_cheat", "disallowed macro_rules! definition (prevents assert shadowing)"
     if re.search(r"\bas\s+(?:assert|assert_eq|assert_ne)\b|\buse\b[^\n;]*\b(?:assert|assert_eq|assert_ne)\b|\bfn\s+(?:assert|assert_eq|assert_ne)\b", clean_all):
         return False, "anti_cheat", "disallowed assert/assert_eq aliasing or shadowing"
+    if re.search(r"#\s*\[[^\]]*\b(?:no_mangle|export_name|link_section)\b", clean_all):
+        return False, "anti_cheat", "disallowed linker attribute (`no_mangle`/`export_name`/`link_section`)"
 
     if re.search(
         r"\b(std::fs|std::process|std::net|Command::new|remove_dir|remove_file)\b|\b(include_str|include_bytes|include|env|option_env)\s*!",
@@ -201,30 +212,38 @@ def compile_and_run_verified(
     ):
         return False, "anti_cheat", "disallowed filesystem/process/network/macro call in generated snippet"
 
-    # Inject a per-run unforgeable completion sentinel at the end of `fn main()` so early `exit(0)` bypasses fail!
-    sentinel = f"__SYNAPSE_MAIN_OK_{secrets.token_hex(8)}__"
-    compile_src = src
-    last_brace = src.rfind("}")
-    if last_brace != -1 and re.search(r"\bfn\s+main\s*\(\s*\)", clean_all):
-        compile_src = src[:last_brace] + f'\n    ::std::println!("{sentinel}");\n' + src[last_brace:]
+    # Two-stage architectural sentinel isolation:
+    # Stage 1 compiles ONLY candidate code (`main.rs` -> `libuser_cand.rlib`) with ZERO sentinel string anywhere
+    # on disk or in RAM (so even aliased `use std::include_str as r; r!("/work/main.rs")` cannot read it!).
+    # Stage 1b runs ONLY after Stage 1 succeeds, generates a fresh random sentinel in a host-authored `harness.rs`,
+    # links `/work/prog`, deletes `main.rs`/`harness.rs`/`libuser_cand.rlib`, and sets `chmod 0111 /work/prog`
+    # so Phase-2 execution denies `open("/prog", O_RDONLY)` at the Linux kernel boundary!
+    masked_src = _mask_rust_comments(src)
+    main_matches = list(re.finditer(r"\b(?:pub\s+)?fn\s+main\s*\(\s*\)", masked_src))
+    use_two_stage = bool(main_matches and re.search(r"\bfn\s+main\s*\(\s*\)", clean_all))
+    if use_two_stage:
+        m_main = main_matches[-1]
+        compile_src = src[: m_main.start()] + "pub fn __synapse_user_main()" + src[m_main.end() :]
     else:
-        sentinel = ""
+        compile_src = src
 
     tmpdir.mkdir(parents=True, exist_ok=True)
     wdir = tmpdir / f"_sb_{name}"
     shutil.rmtree(wdir, ignore_errors=True)
     wdir.mkdir(parents=True, exist_ok=True)
     rs = wdir / "main.rs"
+    rlib_p = wdir / "libuser_cand.rlib"
+    harness_rs = wdir / "harness.rs"
     bin_p = wdir / "prog"
+    sentinel = ""
     try:
         rs.write_text(compile_src)
         sysroot = _get_rust_sysroot()
         # Dual-bwrap OS sandbox — Phase 1 (Compilation):
         # Run rustc itself inside isolated Linux namespaces (`--unshare-all --clearenv --new-session`):
         # zero /etc, zero /home, zero network, isolated /proc, ro-bound /usr + sysroot, writable /work only.
-        # Even compile-time regex bypasses (`include_str/**/!`, aliased `include_str`, `#[path="/etc/passwd"]`)
-        # fail at the kernel mount-namespace boundary!
-        compile_cmd = [
+        # Even compile-time regex bypasses (`use std::include_str as r; r!("/work/main.rs")`) see ZERO sentinel!
+        bwrap_compile_prefix = [
             "/usr/bin/bwrap",
             "--unshare-all",
             "--clearenv",
@@ -268,12 +287,26 @@ def compile_and_run_verified(
             "-A",
             "warnings",
             "--edition=2021",
-            "--crate-type",
-            "bin",
-            "-o",
-            "/work/prog",
-            "/work/main.rs",
         ]
+
+        if use_two_stage:
+            compile_cmd = bwrap_compile_prefix + [
+                "--crate-type",
+                "lib",
+                "--crate-name",
+                "user_cand",
+                "-o",
+                "/work/libuser_cand.rlib",
+                "/work/main.rs",
+            ]
+        else:
+            compile_cmd = bwrap_compile_prefix + [
+                "--crate-type",
+                "bin",
+                "-o",
+                "/work/prog",
+                "/work/main.rs",
+            ]
 
         def _compile_limits() -> None:
             resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
@@ -292,6 +325,42 @@ def compile_and_run_verified(
             return False, "compile", "rustc timed out (>15s)"
         if p.returncode != 0:
             return False, "compile", (p.stderr or p.stdout).strip()
+
+        if use_two_stage:
+            # Generate fresh sentinel ONLY AFTER candidate crate compilation has finished!
+            sentinel = f"__SYNAPSE_MAIN_OK_{secrets.token_hex(12)}__"
+            rs.unlink(missing_ok=True)
+            harness_rs.write_text(
+                "extern crate user_cand;\n"
+                "fn main() {\n"
+                "    user_cand::__synapse_user_main();\n"
+                f'    ::std::println!("{sentinel}");\n'
+                "}\n"
+            )
+            link_cmd = bwrap_compile_prefix + [
+                "--crate-type",
+                "bin",
+                "--extern",
+                "user_cand=/work/libuser_cand.rlib",
+                "-o",
+                "/work/prog",
+                "/work/harness.rs",
+            ]
+            try:
+                p2 = subprocess.run(
+                    link_cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    preexec_fn=_compile_limits,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return False, "compile", "harness rustc link timed out (>15s)"
+            harness_rs.unlink(missing_ok=True)
+            rlib_p.unlink(missing_ok=True)
+            if p2.returncode != 0:
+                return False, "compile", (p2.stderr or p2.stdout).strip()
 
         # Dual-bwrap OS sandbox — Phase 2 (Execution):
         # Strictly tighter namespace: ro-bound /usr/lib + execute-only (0111) /prog ONLY;
