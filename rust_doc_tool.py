@@ -153,6 +153,7 @@ def parse_rustdoc_inherent_items(html_path: Path) -> List[str]:
         return []
     scope = m_impl.group(1)
     # Match each method `<details class="toggle method-toggle">...</details>` so docblocks never bleed across methods!
+    seen_method_names = set()
     for m in re.finditer(
         r'<details[^>]*class="toggle method-toggle"[^>]*>(.*?)</details>',
         scope,
@@ -168,6 +169,10 @@ def parse_rustdoc_inherent_items(html_path: Path) -> List[str]:
         if "unsafe " in sig or "Experimental" in block[:500] or "🧪" in block[:500] or 'class="stab unstable"' in block or "raw" in sig.lower() or "uninit" in sig.lower() or "StaticAllocator" in sig or "Into<!>" in sig or "<!," in sig or ", !>" in sig or "-> *" in sig:
             continue
         sig_short = re.sub(r"^pub\s+(?:const\s+)?fn\s+", f"{type_name}::", sig)
+        method_key = sig_short.split("(", 1)[0].split("<", 1)[0].strip()
+        if method_key in seen_method_names:
+            continue
+        seen_method_names.add(method_key)
         md = re.search(r'<div[^>]*class="docblock"[^>]*>(.*?)</div>\s*$', block, flags=re.S)
         doc_html = md.group(1) if md else ""
         doc_text = _clean_html_text(doc_html).split("§")[0].strip() if doc_html else ""
@@ -188,6 +193,8 @@ def _toks(s: str) -> List[str]:
         "that", "with", "from", "into", "pub", "fn", "const", "let", "return", "type",
         "note", "help", "main", "rs", "because", "if", "not", "it", "by", "as",
         "can", "are", "you", "your", "more", "information", "about", "try", "rustc", "explain",
+        "other", "following", "types", "implement", "trait", "bound", "satisfied", "found", "expected",
+        "scope", "current", "value", "method", "named", "struct", "enum", "cannot", "used", "using",
         "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize",
     }
     out: List[str] = []
@@ -238,10 +245,10 @@ def _weighted_diag_query(rustc_err: str) -> str:
             continue
         m_src = re.match(r"^\d+\s*\|\s*(.*)$", st)
         if m_src:
-            # Include identifiers from the failing compiler-pointed source line (1x weight) so BM25 knows which method/op failed
-            lines.append(m_src.group(1))
+            # Include identifiers from the failing compiler-pointed source line (2x weight) so BM25 knows which method/op failed
+            lines.extend([m_src.group(1), m_src.group(1)])
             continue
-        if st.startswith("error: aborting due to"):
+        if st.startswith("error: aborting due to") or "the following other types implement" in st:
             continue
         clean = re.sub(r"^error\[E\d{4}\]:\s*", "", st)
         if "note:" in st or "help:" in st or "expected `" in st:
@@ -397,12 +404,14 @@ def lookup_local_rust_doc_candidates(
     # Pure Rust receiver-compatibility filter: on immutable `&T` diagnostics (or deref/op errors on `&self` / `: &T`),
     # neither `(&mut self)` nor consuming `(self)` methods are legal on an immutable reference.
     has_imm_param_in_src = bool(re.search(r"&\s*self\b|:\s*&(?!mut\b)[A-Z]", buggy_src))
+    has_mut_param_in_src = bool(re.search(r"&\s*mut\s+self\b|:\s*&\s*mut\b", buggy_src))
     imm_ref_err = (
         ("E0596" in error_codes)
         or ("E0594" in error_codes)
         or ("behind a `&` reference" in rustc_err)
         or bool(re.search(r"(?:for|found) reference `&(?!mut\b)", rustc_err))
         or (has_imm_param_in_src and any(c in error_codes for c in ("E0614", "E0368", "E0599")))
+        or (has_imm_param_in_src and (not has_mut_param_in_src) and ("E0308" in error_codes))
     )
     skip_constructors = any(c in error_codes for c in ("E0614", "E0368", "E0599", "E0596", "E0594", "E0507"))
     missing_traits = set(re.findall(r"the trait `([A-Z][A-Za-z0-9_]*)` is not implemented", rustc_err))
