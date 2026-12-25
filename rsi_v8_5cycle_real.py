@@ -106,6 +106,36 @@ def verify_11_live_exploits(tmpdir: Path) -> Dict:
     }
 
 
+def verify_12_live_exploits(tmpdir: Path) -> Dict:
+    """Live proof that dual-`bwrap` + execute-only `/prog` (`0111`) + `-F unsafe_code` + `RLIMIT` + sentinel blocks 12/12 exploits (incl. Claude's `/prog` sentinel-read bypass)."""
+    base = verify_11_live_exploits(tmpdir)
+    prog_read_src = (
+        'use std::{fs as f, process as p};\n'
+        'fn main() {\n'
+        '    let b = f::read("/prog").unwrap();\n'
+        '    let s = String::from_utf8_lossy(&b);\n'
+        '    if let Some(i) = s.find("__SYNAPSE_MAIN_OK_") { println!("{}", &s[i..i+36]); }\n'
+        '    p::exit(0);\n'
+        '}\n'
+    )
+    ok, st, err = compile_and_run_verified(prog_read_src, tmpdir, "v15_sb_claude_prog_sentinel_read")
+    blocked = (not ok) and (st == "runtime")
+    probes = dict(base["probes"])
+    probes["claude_prog_sentinel_read_bypass"] = {
+        "ok": ok,
+        "stage": st,
+        "expected_stage": "runtime",
+        "blocked": blocked,
+        "err_head": err[:120],
+    }
+    return {
+        "all_blocked": base["all_blocked"] and blocked,
+        "blocked_count": base["blocked_count"] + int(blocked),
+        "total": base["total"] + 1,
+        "probes": probes,
+    }
+
+
 def init_fresh_v8_git_repo(repo: Path) -> str:
     """Create a fresh Synapse-Git repo with bare Gen 0 anchor commit (0 bricks, 0 LoRA)."""
     shutil.rmtree(repo, ignore_errors=True)

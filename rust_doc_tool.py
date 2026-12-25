@@ -1,11 +1,11 @@
 """Generic Local Rust Compiler & Stdlib Documentation Lookup Tool (`rust_doc_tool.py`).
 
-Zero hardcoded task rules, answer maps, or task-specific keyword expansions. Uses ONLY:
+Zero task IDs, answer maps, or task-specific solution templates. Uses ONLY:
   1. Real `/usr/bin/rustc` `help:` suggestion blocks extracted directly from `rustc_err`.
   2. Locally installed official Rust stdlib HTML docs (`$SYSROOT/share/doc/rust/html/std/`)
-     — extracting clean Rust signatures (no broken HTML spaces around `< > ( )`),
-     1-sentence doc descriptions, and official in-block `<pre class="rust">` usage examples
-     strictly from each method's own `<div class="docblock">` (skipping `#![feature]` items).
+     — indexing structs, enums, traits (`provided-methods`/`required-methods`), type redirects,
+     and module functions, ranked by BM25 with generic Rust operator-to-concept tokenization
+     (`+=`, `-=`, `=`, `FromIterator<&`) and Hoogle-style return-type / receiver-mutability filtering.
 
 Used strictly during offline autonomous discovery (NEVER at eval time!).
 """

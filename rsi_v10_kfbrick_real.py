@@ -371,9 +371,9 @@ def run_kfbrick_logit_lens(
             while div < min(len(tp), len(tn)) and tp[div] == tn[div]:
                 div += 1
             p_bare = runner.build_repair_prompt(t["buggy_src"], t["rustc_full_err"], [])
-            for pos in range(div, min(len(tn), div + 40)):
+            for pos in range(div, min(len(tn), div + 48)):
                 tok_str = runner.tok.decode([tn[pos]])
-                if tok_str.strip() == "":
+                if not any(ch.isalnum() for ch in tok_str):
                     continue
                 pref_txt = runner.tok.decode(tn[:pos])
                 lens = probe_kfbrick_logit_lens_one(runner.model, runner.tok, prev_brick, next_brick, p_bare, pref_txt, tn[pos])

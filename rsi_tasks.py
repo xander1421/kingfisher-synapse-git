@@ -294,8 +294,10 @@ def compile_and_run_verified(
             return False, "compile", (p.stderr or p.stdout).strip()
 
         # Dual-bwrap OS sandbox — Phase 2 (Execution):
-        # Strictly tighter namespace: ro-bound /usr/lib + /prog ONLY; zero writable FS, zero /proc,
-        # zero /etc, zero /home, zero /usr/bin, zero net, RLIMIT_AS=512MB, RLIMIT_FSIZE=0, 2s CPU/wall.
+        # Strictly tighter namespace: ro-bound /usr/lib + execute-only (0111) /prog ONLY;
+        # kernel denies `open("/prog", O_RDONLY)` (blocks sentinel self-read even via aliased `std::fs`);
+        # zero writable FS, zero /proc, zero /etc, zero /home, zero /usr/bin, zero net, RLIMIT_AS=512MB, RLIMIT_FSIZE=0, 2s CPU/wall.
+        bin_p.chmod(0o111)
         bwrap_cmd = [
             "/usr/bin/bwrap",
             "--unshare-all",

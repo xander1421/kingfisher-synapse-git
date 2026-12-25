@@ -156,7 +156,7 @@ def train_wc89_dual_kl(
     with torch.no_grad():
         for txt in bg_en_prompts:
             ids = tok(txt, return_tensors="pt").input_ids.to(device)
-            tw = min(16, ids.shape[1])
+            tw = min(32, ids.shape[1])
             h_e = model.model(input_ids=ids, use_cache=False).last_hidden_state[:, -tw:, :]
             lg = model.lm_head(h_e).float()
             en_refs.append((ids.cpu(), F.softmax(lg.reshape(-1, lg.shape[-1]), dim=-1).detach().cpu(), tw))
