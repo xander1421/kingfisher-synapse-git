@@ -504,6 +504,9 @@ def main() -> None:
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--lr", type=float, default=1.2e-4)
+    ap.add_argument("--cont-lr", type=float, default=8.0e-5)
+    ap.add_argument("--cont-rust-kl", type=float, default=5.5)
+    ap.add_argument("--cont-ewc", type=float, default=0.25)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--alpha", type=float, default=32.0)
     ap.add_argument("--abstain-w", type=float, default=0.78)
@@ -646,10 +649,10 @@ def main() -> None:
             anchor_sd=anchor_sd,
             fisher_prev=fisher_prev,
             epochs=3 if is_continual else args.epochs,
-            lr=1.0e-4 if is_continual else args.lr,
+            lr=args.cont_lr if is_continual else args.lr,
             lambda_kl=5.0 if is_continual else 4.0,
-            lambda_rust_kl=4.0 if is_continual else 3.0,
-            lambda_ewc=0.10 if is_continual else 0.0,
+            lambda_rust_kl=args.cont_rust_kl if is_continual else 3.5,
+            lambda_ewc=args.cont_ewc if is_continual else 0.0,
             seed=args.seed + cyc,
         )
         ctrl.disable()
