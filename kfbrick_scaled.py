@@ -237,8 +237,8 @@ class ScaledLoRAController:
                 def _mk(m_ref, scale_val):
                     def _hk(_m, inp, out):
                         x = inp[0]
-                        delta = (x.float() @ m_ref.A) @ (m_ref.B * scale_val)
-                        return out + delta.to(out.dtype)
+                        delta = (x @ m_ref.A.to(x.dtype)) @ (m_ref.B.to(x.dtype) * scale_val)
+                        return out + delta
 
                     return _hk
 
@@ -803,6 +803,8 @@ def train_online_ewc_scaled(
                 h_f = backbone(input_ids=full_ids, use_cache=False)[0][:, max(0, p_len - 1) : -1, :]
                 ce_val = _chunked_ce_backward(h_f, full_ids[0, max(0, p_len - 1) + 1 :], scale=1.0 / float(grad_accum))
                 del full_ids, h_f
+                if device.type == "cuda":
+                    torch.cuda.empty_cache()
 
                 bg_ids_c, bg_p0_c, t_win = bg_refs[micro_step % len(bg_refs)]
                 h_e = backbone(input_ids=bg_ids_c.to(device), use_cache=False)[0][:, -t_win:, :]
