@@ -496,6 +496,8 @@ class ScaledMultiBrickRouter:
         mu_bg: torch.Tensor,
         target_projs: Tuple[Tuple[str, str], ...] = WC89_MLP_PROJS,
         tail_strip: int = DEFAULT_PROMPT_TAIL_STRIP,
+        top_k: int = 2,
+        second_margin_ratio: float = 0.65,
     ) -> None:
         self.model = model
         self.layers = get_decoder_layers(model)
@@ -505,6 +507,8 @@ class ScaledMultiBrickRouter:
         self.mu_bg_dev = mu_bg.float().to(self.device)
         self.target_projs = tuple(target_projs)
         self.tail_strip = int(tail_strip)
+        self.top_k = int(top_k)
+        self.second_margin_ratio = float(second_margin_ratio)
         self.bricks: Dict[str, ScaledDomainBrick] = {}
         self.handles: List = []
         self.enabled: bool = False
@@ -513,6 +517,19 @@ class ScaledMultiBrickRouter:
         self.batch_attention_mask: Optional[torch.Tensor] = None
         self.last_margins: Dict[str, float] = {}
         self.route_history: List[Tuple[List[str], Dict[str, float]]] = []
+
+    def _select_active(self, scored: List[Tuple[float, str]]) -> List[str]:
+        """Relative-margin Top-K MoE brick selection: prevents 3-5x collision on 1-bug prompts while allowing 2-bug co-activation."""
+        if not scored:
+            return []
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        chosen = [scored[0][1]]
+        if self.top_k >= 2 and len(scored) >= 2:
+            m1 = scored[0][0]
+            for mg, nm in scored[1 : self.top_k]:
+                if mg >= self.second_margin_ratio * m1:
+                    chosen.append(nm)
+        return sorted(chosen)
 
     def set_batch_mask(self, attention_mask: Optional[torch.Tensor]) -> None:
         self.batch_attention_mask = attention_mask
@@ -547,20 +564,21 @@ class ScaledMultiBrickRouter:
                     u_end = max(1, seq_len - self.tail_strip)
                     u = F.normalize(h[0, :u_end].float().mean(dim=0), dim=-1)
                     z = F.normalize(u - self.mu_bg_dev, dim=-1)
-                    act: List[str] = []
+                    scored: List[Tuple[float, str]] = []
                     mgs: Dict[str, float] = {}
                     for nm, br in sorted(self.bricks.items()):
                         if br.sign == 0.0:
                             mgs[nm] = -999.0
                             continue
                         if not br.gate_enabled:
-                            act.append(nm)
+                            scored.append((999.0, nm))
                             mgs[nm] = 999.0
                             continue
                         mg = float(((z @ br.keys_dev.T) - br.taus_dev).max().item())
                         mgs[nm] = round(mg, 4)
                         if mg > 0.0:
-                            act.append(nm)
+                            scored.append((mg, nm))
+                    act = self._select_active(scored)
                     self.active_names = act
                     self.active_masks_by_name = {}
                     self.last_margins = mgs
@@ -579,27 +597,25 @@ class ScaledMultiBrickRouter:
                         u_end_b = max(st_b + 1, en_b - self.tail_strip)
                         u_b = F.normalize(h[bi, st_b:u_end_b].float().mean(dim=0), dim=-1)
                         z_b = F.normalize(u_b - self.mu_bg_dev, dim=-1)
-                        act_b: List[str] = []
+                        scored_b: List[Tuple[float, str]] = []
                         mgs_b: Dict[str, float] = {}
                         for nm, br in sorted(self.bricks.items()):
                             if br.sign == 0.0:
                                 mgs_b[nm] = -999.0
-                                per_name_flags[nm].append(0.0)
                                 continue
                             if not br.gate_enabled:
-                                act_b.append(nm)
-                                any_act.add(nm)
+                                scored_b.append((999.0, nm))
                                 mgs_b[nm] = 999.0
-                                per_name_flags[nm].append(1.0)
                                 continue
                             mg = float(((z_b @ br.keys_dev.T) - br.taus_dev).max().item())
                             mgs_b[nm] = round(mg, 4)
                             if mg > 0.0:
-                                act_b.append(nm)
-                                any_act.add(nm)
-                                per_name_flags[nm].append(1.0)
-                            else:
-                                per_name_flags[nm].append(0.0)
+                                scored_b.append((mg, nm))
+                        act_b = self._select_active(scored_b)
+                        act_set = set(act_b)
+                        any_act.update(act_set)
+                        for nm in per_name_flags:
+                            per_name_flags[nm].append(1.0 if nm in act_set else 0.0)
                         self.last_margins = mgs_b
                         self.route_history.append((act_b, mgs_b))
                     self.active_names = sorted(any_act)

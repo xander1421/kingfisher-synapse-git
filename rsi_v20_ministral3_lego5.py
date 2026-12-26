@@ -64,6 +64,8 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=1.4e-4)
     ap.add_argument("--abstain-w", type=float, default=0.86)
     ap.add_argument("--min-gap", type=float, default=0.08)
+    ap.add_argument("--second-ratio", type=float, default=0.65)
+    ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
@@ -119,9 +121,16 @@ def main() -> None:
     g0_f = eval_qa_set(model, tok, device, OFFTOPIC_QA)
     print(f"3. Gen 0: TEST40={g0_t['ok']}/40 | COMP16={g0_c['ok']}/16 | OOD6={g0_o['ok']}/6 | IMM={g0_i['ok']}/20 OFF={g0_f['ok']}/10", flush=True)
 
-    # 4. Train 5 independent zero-replay cycle Lego bricks (`c1..c5`)
+    # 4. Train 5 independent zero-replay cycle Lego bricks (`c1..c5`) or load pre-trained bricks in `--eval-only`
     brick_meta: List[Dict] = []
-    for cyc in (1, 2, 3, 4, 5):
+    if args.eval_only:
+        import hashlib
+        for cyc in (1, 2, 3, 4, 5):
+            bp = out_dir / f"m3_lego_c{cyc}.kfbrick"
+            if bp.exists():
+                brick_meta.append({"cycle": cyc, "admitted": True, "path": str(bp), "sha256": hashlib.sha256(bp.read_bytes()).hexdigest()})
+    else:
+      for cyc in (1, 2, 3, 4, 5):
         print(f"\n=== [Ministral-3-3B LEGO] CYCLE {cyc} -> Independent rank={args.rank} Brick ===", flush=True)
         disc_tasks = bm["cycles"][cyc]["discover"]
         gv_tasks = bm["cycles"][cyc]["gate_val"]
@@ -175,7 +184,7 @@ def main() -> None:
     # 5. Cold-evict ALL admitted bricks from OS page cache, cold-load from NVMe, mount simultaneously into ScaledMultiBrickRouter!
     admitted_meta = [m for m in brick_meta if m["admitted"]]
     assert admitted_meta, "No Lego bricks admitted!"
-    router = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=mu_bg)
+    router = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=mu_bg, top_k=2, second_margin_ratio=args.second_ratio)
     cold_swaps = {}
     for m in admitted_meta:
         bp = Path(m["path"])
@@ -213,7 +222,7 @@ def main() -> None:
             ids = tok(p, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
             pre_l.append(model(input_ids=ids, use_cache=False).logits[0, -1, :].float().cpu())
     router.disable()
-    router2 = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=mu_bg)
+    router2 = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=mu_bg, top_k=2, second_margin_ratio=args.second_ratio)
     for m in admitted_meta:
         bp = Path(m["path"])
         evict_page_cache(bp)
