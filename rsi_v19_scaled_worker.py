@@ -145,6 +145,53 @@ GENERIC_RUST_NEG = [
 ]
 
 
+def _extract_error_line_numbers(buggy_src: str, rustc_err: str) -> List[int]:
+    lines = buggy_src.splitlines()
+    main_line = next((i + 1 for i, ln in enumerate(lines) if ln.strip().startswith("fn main()")), len(lines) + 1)
+    found: List[int] = []
+    for m in re.finditer(r"-->\s+[^:\n]+:(\d+):\d+", rustc_err):
+        ln_no = int(m.group(1))
+        if 1 <= ln_no < main_line and ln_no not in found:
+            found.append(ln_no)
+    for m in re.finditer(r"^\s*(\d+)\s*[|+]", rustc_err, flags=re.M):
+        ln_no = int(m.group(1))
+        if 1 <= ln_no < main_line and ln_no not in found:
+            found.append(ln_no)
+    extra = [ln - 1 for ln in found if ln >= 2 and lines[ln - 2].strip().startswith("#[derive") and (ln - 1) not in found]
+    return (extra + found)[:4]
+
+
+def _extract_single_line(raw: str) -> str:
+    s = raw.strip()
+    if "</think>" in s:
+        s = s.split("</think>")[-1].strip()
+    m = re.search(r"```(?:rust|rs)?\s*\n(.*?)```", s, flags=re.S)
+    if m:
+        s = m.group(1).strip()
+    for ln in s.splitlines():
+        st = ln.strip()
+        if st and not st.startswith("```") and not st.startswith("//"):
+            return ln.rstrip()
+    return s.splitlines()[0].rstrip() if s else ""
+
+
+def _strip_help_lines(rustc_err: str) -> str:
+    out: List[str] = []
+    skip = False
+    for ln in rustc_err.splitlines():
+        st = ln.strip()
+        if st.startswith("help:") or st.startswith("= help:"):
+            skip = True
+            continue
+        if skip:
+            if not st or st.startswith("error[") or st.startswith("note:") or st.startswith("= note:"):
+                skip = False
+            else:
+                continue
+        out.append(ln)
+    return "\n".join(out)
+
+
 def extract_rust_block(txt: str) -> str:
     m = re.findall(r"```(?:rust|rs)?\s*\n(.*?)```", txt, flags=re.S | re.I)
     if m:
@@ -423,6 +470,71 @@ def discover_cycle_solutions(
             if win is not None:
                 found[t["id"]] = (t, win[3], "doc_hyp_batch")
                 print(f"   [C{cycle_num} DISCOVERED] {t['id']} (doc_hyp_batch, hyps={len(hyps)})", flush=True)
+        if brick is not None:
+            brick.enable()
+
+    # Pass 0.75 (EXACT V17 Phase B span-localized single-line rewrite, batched `max_new_tokens=64`):
+    # Breaks whole-file copy-head inertia on `rustc`'s own `--> file:line:col` spans with ZERO human rules.
+    unsolved = [t for t in tasks if t["id"] not in found]
+    if unsolved and lookup_local_rust_doc_candidates is not None:
+        if brick is not None:
+            brick.disable()
+        for t in list(unsolved):
+            bsrc = t["buggy_src"]
+            blines = bsrc.splitlines()
+            full_err = t.get("rustc_full_err") or t["rustc_err"]
+            err_lns = _extract_error_line_numbers(bsrc, full_err)
+            try:
+                hyps = lookup_local_rust_doc_candidates(bsrc, full_err, t["error_codes"], max_candidates=8)
+            except Exception:
+                hyps = []
+            if not err_lns or not hyps:
+                continue
+            solved_sp = False
+            for ln_no in err_lns:
+                if solved_sp:
+                    break
+                old_line = blines[ln_no - 1]
+                prompts_sp = []
+                for hyp in hyps:
+                    diag_h = _strip_help_lines(full_err) if hyp.startswith("Local Rust stdlib API:") else full_err
+                    msg = (
+                        f"Replace ONLY line {ln_no} (`{old_line.strip()}`) in the Rust file below using the exact API/suggestion shown.\n"
+                        "Keep the same function structure; output ONLY the replacement single line of Rust code (no `fn` signature unless line is a `fn` line).\n\n"
+                        f"File:\n```rust\n{bsrc}\n```\n\n"
+                        f"Line {ln_no} to replace:\n{old_line}\n\n"
+                        f"Compiler error:\n{concise_rustc_diag(diag_h, max_lines=10)}\n\n"
+                        f"{hyp}"
+                    )
+                    prompts_sp.append(build_chat_prompt(tok, "Output ONLY the single replacement line of Rust code.", msg))
+                enc = tok(prompts_sp, return_tensors="pt", padding=True, add_special_tokens=False).to(device)
+                gen = model.generate(**enc, max_new_tokens=64, do_sample=False, pad_token_id=tok.pad_token_id, eos_token_id=tok.eos_token_id)
+                in_len = enc.input_ids.shape[1]
+                raws = [tok.decode(gen[j, in_len:], skip_special_tokens=True) for j in range(len(prompts_sp))]
+
+                def _ver_sp(j_raw):
+                    j, raw = j_raw
+                    new_ln = _extract_single_line(raw)
+                    if not new_ln or new_ln.strip() == old_line.strip():
+                        return (False, "")
+                    patched = blines[:]
+                    patched[ln_no - 1] = new_ln
+                    cand_src = "\n".join(patched) + "\n"
+                    ok, _, _ = compile_and_run_verified_v2(
+                        cand_src, tmpdir, f"sp_c{cycle_num}_{t['id']}_l{ln_no}_{j}",
+                        required_main_norm=t["required_main_norm"],
+                        required_helper_calls=t["required_helper_calls"],
+                        required_type_markers=t["required_type_markers"],
+                    )
+                    return (ok, cand_src)
+
+                with ThreadPoolExecutor(max_workers=min(8, len(raws))) as ex:
+                    sp_res = list(ex.map(_ver_sp, enumerate(raws)))
+                win_sp = next((r for r in sp_res if r[0]), None)
+                if win_sp is not None:
+                    found[t["id"]] = (t, win_sp[1], f"span_line{ln_no}")
+                    print(f"   [C{cycle_num} DISCOVERED] {t['id']} (span_line={ln_no}, hyps={len(hyps)})", flush=True)
+                    solved_sp = True
         if brick is not None:
             brick.enable()
 
