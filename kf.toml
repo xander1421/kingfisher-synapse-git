@@ -22,3 +22,15 @@ name = "domain_b_mac"
 path = "v21_bricks/brick_B_v21_s42_mac_mps.kfbrick"
 sha256 = "f4fd7e94497406ef35a6fb4b93110684942bdbb1adefde5cead8275eadb1b30e"
 sign = 1
+
+[[bricks]]
+name = "domain_c_concurrency"
+path = "bricks/brick_C_concurrency_mac_mps.kfbrick"
+sha256 = "7eaa8bde42692e513850a3c95f04cf5064e3d0f5581484352aaf758f5ab24705"
+sign = 1
+
+[[bricks]]
+name = "domain_d_traits_lifetimes"
+path = "bricks/brick_D_traits_lifetimes_mac_mps.kfbrick"
+sha256 = "4ef0eba942f07de3c064e65ac2cc38c494af583f74183e06fded379c7724a608"
+sign = 1

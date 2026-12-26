@@ -557,6 +557,11 @@ def load_scaled_kfbrick(
     """Cold-load portable `.kfbrick` v3 from NVMe with SHA-256 verification and timing."""
     import io
     t0 = time.perf_counter()
+    if not path.is_file():
+        raise ValueError(f"brick path is not a regular file: {path}")
+    max_brick_bytes = 512 * 1024 * 1024
+    if path.stat().st_size > max_brick_bytes:
+        raise ValueError(f"brick file exceeds 512 MiB safety limit: {path.stat().st_size} bytes")
     if nocache and platform.system() == "Darwin":
         import fcntl
         with open(path, "rb") as f:
@@ -565,8 +570,8 @@ def load_scaled_kfbrick(
     else:
         raw = path.read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
-    if expected_sha256 is not None:
-        assert sha == expected_sha256, f"SHA-256 mismatch on {path}: {sha} != {expected_sha256}"
+    if expected_sha256 is not None and sha != expected_sha256:
+        raise ValueError(f"SHA-256 mismatch on {path}: {sha} != {expected_sha256}")
     payload = torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
     tp = tuple((a, b) for a, b in payload["target_projs"])
     ctrl = ScaledLoRAController(

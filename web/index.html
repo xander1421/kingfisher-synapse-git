@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kingfisher Synapse-Git — Deterministic Hot-Swappable Neural Bricks</title>
+  <meta name="description" content="Hot-swappable .kfbrick neural skill modules with zero-float S283 KFLO v2 cross-ISA determinism (memcmp == 0 across Rust, x86-64 C, CUDA, and Apple Silicon ARM64).">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.75"/>
+            <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.75"/>
+            <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.75"/>
+            <path d="M9 11.75h5.5M11.75 9v5.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+        </span>
+        Kingfisher
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#receipts">Receipts</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#limits">Falsifiers</a>
+        <a href="#quickstart">Quickstart</a>
+      </nav>
+      <div class="nav-actions">
+        <span id="nav-daemon-pill" class="pill pill-zero" aria-live="polite">
+          <span class="dot"></span>
+          <span>Checking daemon</span>
+        </span>
+        <a class="btn btn-primary" href="/studio">Open Brick Studio</a>
+      </div>
+    </div>
+    <nav class="mobile-subnav" aria-label="Mobile section navigation">
+      <a href="#receipts">Receipts</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#limits">Falsifiers</a>
+      <a href="#quickstart">Quickstart</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="opening">
+      <div class="wrap opening-grid">
+        <div class="opening-copy">
+          <h1>Hot-swappable neural skills. Zero floats. Bit-identical across silicon.</h1>
+          <p class="opening-lead">
+            Freeze one BF16 anchor model, forge compact SHA-256-pinned <code>.kfbrick</code> skill modules on Linux CUDA or Apple Silicon Metal, merge them with zero retraining, and toggle any skill into negative memory in under a millisecond.
+          </p>
+          <div class="opening-actions">
+            <a class="btn btn-primary" href="/studio">Launch Live Brick Studio</a>
+            <button id="hero-verify-btn" class="btn" type="button">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M2.5 8.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Run Live Cross-ISA Proof
+            </button>
+          </div>
+
+          <div class="opening-facts">
+            <div>
+              <div class="fact-val num">51 / 51 &lt; 1e-5</div>
+              <div class="fact-label">Max FP64 delta 1.41e-6 with 0 FP arithmetic opcodes</div>
+            </div>
+            <div>
+              <div class="fact-val num">&lt; 0.4 ms</div>
+              <div class="fact-label">Linux hot sign toggle (+1 / 0 / -1; 0.6–1.2 ms on Mac)</div>
+            </div>
+            <div>
+              <div class="fact-val num">4-way memcmp=0</div>
+              <div class="fact-label">Rust std, x86-64 C, CUDA SASS, and Apple M4 Pro ARM64</div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="bench-plate" aria-label="Live Calibration Bench">
+          <div class="bench-head">
+            <div class="bench-title" id="bench-title">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M4.5 8h2l1.2-2.5 1.8 5L10.7 8h1.8" stroke="#3be0a8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span id="bench-title-text">Calibration Bench</span>
+            </div>
+            <span id="bench-source-badge" class="bench-badge">Connecting to :8765</span>
+          </div>
+
+          <div class="bench-body">
+            <div id="bench-bricks" aria-live="polite">
+              <div class="bench-row">
+                <div class="bench-brick-meta">
+                  <span class="bench-brick-name">domain_a_linux</span>
+                  <span class="bench-brick-sub">linux_x86_64_cuda · r16 · 15 keys · 57b89df2...</span>
+                </div>
+                <div class="sign-seg" role="group" aria-label="Sign control for domain_a_linux">
+                  <button type="button" class="is-pos" disabled>+1</button>
+                  <button type="button" disabled>0</button>
+                  <button type="button" disabled>-1</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="bench-isa-strip">
+              <div class="isa-top">
+                <span class="isa-label">S283 KFLO v2 Zero-FP Determinism (<code>L35_down_proj</code>)</span>
+                <span id="bench-toggle-status" class="mono" style="font-size:11.5px;color:var(--pos-on-plate);"></span>
+              </div>
+              <div class="isa-grid" id="bench-isa-grid">
+                <div class="isa-cell"><strong>rust_native</strong><span>memcmp == 0</span></div>
+                <div class="isa-cell"><strong>kflo2_cpu</strong><span>memcmp == 0</span></div>
+                <div class="isa-cell"><strong>cuda_ongpu</strong><span>memcmp == 0</span></div>
+                <div class="isa-cell"><strong>mac_arm64</strong><span>memcmp == 0</span></div>
+              </div>
+              <div class="bench-digest num" id="bench-digest">
+                <span>qx=<strong>22</strong> · outliers <strong>[-148, +316]</strong> · 6/6 modes</span>
+                <span>sha256 <strong>0cec9d50be308ff5...</strong></span>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="receipts" class="section section-quiet">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Audited receipts, not benchmark theater</h2>
+          <p>Every measurement below was captured live on real frozen <code>Qwen/Qwen3-4B</code> BF16 weights and real <code>rustc</code> compiler oracles across Linux RTX 4070 Ti SUPER and Apple M4 Pro. Zero simulation, zero synthetic hashes.</p>
+        </div>
+
+        <div class="ledger-wrap">
+          <table class="ledger">
+            <thead>
+              <tr>
+                <th>Invariant</th>
+                <th>Measured Result</th>
+                <th>Verification Scope</th>
+                <th>Audit Reference</th>
+              </tr>
+            </thead>
+            <tbody class="num">
+              <tr>
+                <td><strong>Cross-ISA bit equality</strong></td>
+                <td class="ledger-metric">4-way memcmp == 0</td>
+                <td>All 6 sign combinations (+A+B, +A, +B, 0, +A-B, -A-B) across Rust std, x86-64 C, ON-GPU CUDA, and Mac ARM64 on non-zero L35_down_proj deltas (L1 = 13.67B).</td>
+                <td class="ledger-cite">demo.sh · 477eefd</td>
+              </tr>
+              <tr>
+                <td><strong>Dynamic integer precision</strong></td>
+                <td class="ledger-metric">51/51 &lt; 1e-5 FP64</td>
+                <td>Global max FP64 error 1.41e-6. Outlier activations [-148, +316] handled via pure-integer max-abs + clz64 bit-scan (qx=22..23) with 0 FP arithmetic opcodes.</td>
+                <td class="ledger-cite">s283_kflo2 · 449cc7f</td>
+              </tr>
+              <tr>
+                <td><strong>Cryptographic tamper refusal</strong></td>
+                <td class="ledger-metric">rc=2 on 1-bit flip</td>
+                <td>1-bit header flip (scale_shift byte 24) and 1-bit payload flip refused on all 4 engines; mismatched .kfbrick SHA-256 rejected before loading into VRAM.</td>
+                <td class="ledger-cite">kflo2_common.h · kflo2.rs</td>
+              </tr>
+              <tr>
+                <td><strong>Zero-retrain cross-OS merge</strong></td>
+                <td class="ledger-metric">30 -&gt; 57 / 96 (p=0.0014)</td>
+                <td>Linux CUDA Brick A + Mac M4 Pro Metal MPS Brick B merged with zero shared training tasks and beat both solo bricks on 3/3 virgin seeds (A=40, B=47, FED=57).</td>
+                <td class="ledger-cite">V21 Dual Blind Audit · 79f9938</td>
+              </tr>
+              <tr>
+                <td><strong>Double-dissociation negative memory</strong></td>
+                <td class="ledger-metric">96% / 97% retention</td>
+                <td>(+A, -B) kept A at 23/48 while crushing B 33-&gt;10/48; (-A, +B) kept B at 32/48 while crushing A 24-&gt;1/48; exact 3/3 dormant revert.</td>
+                <td class="ledger-cite">V21 C4 PASS · 79f9938</td>
+              </tr>
+              <tr>
+                <td><strong>Off-domain abstention &amp; speed</strong></td>
+                <td class="ledger-metric">IMM 60/60 · OFF 30/30</td>
+                <td>100% clean off-domain abstention with identical margins (-0.1816 / -0.0612) across CUDA and Metal MPS; hot sign toggle 0.01-0.33 ms Linux / 0.60-1.17 ms Mac.</td>
+                <td class="ledger-cite">kf_backend.py · 477eefd</td>
+              </tr>
+              <tr>
+                <td><strong>Compiler-verified forged bricks (C &amp; D)</strong></td>
+                <td class="ledger-metric">C: 1-&gt;5/8 · D: 4-&gt;5/8</td>
+                <td>Two new Mac M4 Pro MPS bricks forged via <code>kf_brick_forge.py</code> + <code>sandbox_v2.py</code> (zero teacher): Concurrency (135.7s train) and Lifetimes/Traits (194.4s train), both IMM 20/20 &amp; OFF 10/10.</td>
+                <td class="ledger-cite">bricks/*.report.json</td>
+              </tr>
+              <tr>
+                <td><strong>Zero-dependency Rust workspace</strong></td>
+                <td class="ledger-metric">0 external crates</td>
+                <td>Pure Rust std binaries (<code>kf</code> CLI/daemon + <code>kf-mcp</code> 5-tool stdio server) serving REST, OpenAI-compatible chat, Brick Studio, and Brick Forge supervision.</td>
+                <td class="ledger-cite">kf-rs/Cargo.toml</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>One frozen anchor. Arbitrary verified bricks.</h2>
+          <p>Base weights never mutate, preventing catastrophic forgetting. Each <code>.kfbrick</code> holds upper-half MLP LoRA adapters plus calibrated <code>L18</code> unit-sphere keys and compiles deterministically to <code>S283 KFLO v2</code> integer binaries.</p>
+        </div>
+
+        <div class="arch-frame">
+          <div class="arch-scroll">
+          <svg class="arch-svg" viewBox="0 0 1120 300" fill="none" role="img" aria-label="Kingfisher system architecture diagram showing kf.toml manifest, pure-Rust kf serve and kf-mcp, frozen BF16 anchor with L18 neural router, swappable .kfbrick bank, and 4-way S283 KFLO v2 zero-FP verifier">
+            <rect x="12" y="20" width="210" height="86" rx="10" fill="#f8f9f6" stroke="#b6c0b4" stroke-width="1.5"/>
+            <text x="30" y="50" fill="#111b18" font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="16">kf.toml + MCP Clients</text>
+            <text x="30" y="73" fill="#52635d" font-family="JetBrains Mono, monospace" font-size="12">agy · codex · claude</text>
+            <text x="30" y="91" fill="#52635d" font-family="JetBrains Mono, monospace" font-size="12">SHA-256 pinned bricks</text>
+
+            <path d="M222 63 H280" stroke="#10201c" stroke-width="1.8"/>
+            <path d="M273 57 L281 63 L273 69" stroke="#10201c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="284" y="16" width="250" height="110" rx="10" fill="#10201c" stroke="#27443d" stroke-width="1.5"/>
+            <text x="304" y="46" fill="#eef3f0" font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="16">kf serve + kf-mcp (Rust)</text>
+            <text x="304" y="70" fill="#3be0a8" font-family="JetBrains Mono, monospace" font-size="12">0 crates · 5 MCP tools</text>
+            <text x="304" y="90" fill="#9eb3ab" font-family="JetBrains Mono, monospace" font-size="12">/studio · /v1/chat · /api/*</text>
+            <text x="304" y="109" fill="#9eb3ab" font-family="JetBrains Mono, monospace" font-size="12">Forge supervisor + rustc</text>
+
+            <path d="M534 71 H598" stroke="#10201c" stroke-width="1.8"/>
+            <path d="M591 65 L599 71 L591 77" stroke="#10201c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="602" y="16" width="256" height="110" rx="10" fill="#ffffff" stroke="#0b6e55" stroke-width="1.8"/>
+            <text x="622" y="46" fill="#111b18" font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="16">Frozen BF16 Anchor + L18</text>
+            <text x="622" y="70" fill="#0b6e55" font-family="JetBrains Mono, monospace" font-size="12">Qwen3-4B · CUDA / Metal</text>
+            <text x="622" y="90" fill="#52635d" font-family="JetBrains Mono, monospace" font-size="12">L0..L18 -&gt; cosine abstain gate</text>
+            <text x="622" y="109" fill="#52635d" font-family="JetBrains Mono, monospace" font-size="12">L19..L35 -&gt; +1 / 0 / -1 LoRA</text>
+
+            <path d="M858 71 H916" stroke="#0b6e55" stroke-width="1.8"/>
+            <path d="M909 65 L917 71 L909 77" stroke="#0b6e55" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="920" y="16" width="188" height="110" rx="10" fill="#e2f4ee" stroke="#9ad4c2" stroke-width="1.5"/>
+            <text x="938" y="42" fill="#111b18" font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="15">.kfbrick Bank (4)</text>
+            <text x="938" y="63" fill="#0b6e55" font-family="JetBrains Mono, monospace" font-size="11">A: Slice/Map (CUDA)</text>
+            <text x="938" y="80" fill="#0b6e55" font-family="JetBrains Mono, monospace" font-size="11">B: RefCell/Cow (MPS)</text>
+            <text x="938" y="97" fill="#0b6e55" font-family="JetBrains Mono, monospace" font-size="11">C: Concurrency (MPS)</text>
+            <text x="938" y="114" fill="#0b6e55" font-family="JetBrains Mono, monospace" font-size="11">D: Lifetimes (MPS)</text>
+
+            <path d="M409 126 V180" stroke="#1952c4" stroke-width="1.8"/>
+            <path d="M403 173 L409 181 L415 173" stroke="#1952c4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="12" y="184" width="1096" height="96" rx="10" fill="#e7effd" stroke="#adc6f7" stroke-width="1.6"/>
+            <text x="34" y="216" fill="#111b18" font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="17">S283 KFLO v2 Zero-Float Cross-ISA Verification Engine</text>
+            <text x="34" y="241" fill="#1952c4" font-family="JetBrains Mono, monospace" font-size="12.5">Pure integer Q24 math + clz64 dynamic qx + odd-symmetric i128 shifts + FIPS 180-4 header/payload SHA-256</text>
+            <text x="34" y="263" fill="#3c4b46" font-family="JetBrains Mono, monospace" font-size="12">rust_native == x86_64 kflo2_cpu == NVIDIA kflo2_cuda (ON-GPU) == Apple Silicon kflo2_arm64  [memcmp == 0]</text>
+          </svg>
+          </div>
+
+          <div class="arch-notes">
+            <div>
+              <h3>Zero-Retrain Federation</h3>
+              <p>Every brick calibrates against the same frozen anchor null sphere. Bricks forged independently on NVIDIA CUDA and Apple M4 Pro Metal snap into one router via <code>kf.toml</code>.</p>
+            </div>
+            <div>
+              <h3>Surgical Negative Memory</h3>
+              <p>Flipping a brick's sign to <code>-1</code> subtracts its learned residual delta in sub-millisecond time while preserving adjacent mounted skills and untouched base weights.</p>
+            </div>
+            <div>
+              <h3>Non-Blocking 5-Tool MCP</h3>
+              <p><code>kf-mcp</code> exposes strictly <code>kf_list</code>, <code>kf_mount</code>, <code>kf_set_sign</code>, <code>kf_generate</code>, and <code>kf_verify_kflo2</code>. Heavy training stays isolated in CLI &amp; Studio Forge jobs.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="limits" class="limits-band">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Pre-registered falsifiers and honest boundaries</h2>
+          <p>Kingfisher logs failed hypotheses in git rather than burying them. Here is exactly where V1 stops today.</p>
+        </div>
+
+        <div class="limits-grid">
+          <div class="limit-item">
+            <h3>Multi-domain single-prompt co-activation</h3>
+            <p>Global prompt-mean <code>L18</code> pooling dilutes two orthogonal domains in one prompt by <code>1/sqrt(2)</code> (<code>COMP_48 = 5/48</code>, co-activation <code>6/48</code>). Gating sliding windows (<code>W=48, S=24</code>) against existing full-prompt keys kept <code>IMM 60/60</code> and <code>OFF 30/30</code> clean but dropped <code>OOD_24</code> by 2, so <code>gate_mode = "mean"</code> remains the honest default. Callers needing explicit activation can pass <code>force_bricks</code>.</p>
+          </div>
+          <div class="limit-item">
+            <h3>Brick scope &amp; eager PyTorch decode speed</h3>
+            <p>Mounted bricks specialize in compiler-verified Rust repair (A/B: 15-17 keys; C/D: 4-7 keys forged from 12-task corpora), not open-ended prose. Eager BF16 PyTorch runs ~36 tok/s on RTX 4070 Ti and ~24 tok/s on Mac M4 Pro with the cached BF16 bottleneck hook; full integer-only inference runs in the <code>S283</code> C/CUDA kernels.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="section section-quiet">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Run the whole stack in 60 seconds</h2>
+          <p><code>kf serve</code> ships the REST API, OpenAI-compatible chat endpoint, Live Brick Studio, and this site from one zero-dependency Rust daemon, paired with <code>kf-mcp</code> for stdio MCP clients.</p>
+        </div>
+
+        <div class="qs-grid">
+          <div class="step-list">
+            <div class="step-row">
+              <h3>Build &amp; install Rust CLI, MCP, and zero-FP kernels</h3>
+              <p>Zero external Rust crates; automatically builds CPU/CUDA on Linux or ARM64 on Apple Silicon and verifies 0 FP arithmetic opcodes.</p>
+              <pre><code>./install.sh</code></pre>
+            </div>
+            <div class="step-row">
+              <h3>Boot daemon &amp; open Brick Studio</h3>
+              <p>Auto-verifies every brick's SHA-256 on startup and opens the control plane on <code>:8765</code>.</p>
+              <pre><code>kf serve --config kf.toml --port 8765
+# Open http://127.0.0.1:8765/studio</code></pre>
+            </div>
+            <div class="step-row">
+              <h3>Run the reproducible 4-way verification demo</h3>
+              <p>Verifies SHA-256 mounts, off-domain abstention, sub-ms sign toggle, and 4-way <code>memcmp == 0</code> in ~17s.</p>
+              <pre><code>./demo.sh --mac macbox</code></pre>
+            </div>
+          </div>
+
+          <div class="code-panel">
+            <div class="code-panel-bar">
+              <div class="tab-row" role="tablist" aria-label="Integration configuration examples">
+                <button class="tab-btn active" type="button" role="tab" id="tab-agy" aria-controls="snippet-panel" aria-selected="true" data-tab="agy">Antigravity (agy)</button>
+                <button class="tab-btn" type="button" role="tab" id="tab-codex" aria-controls="snippet-panel" aria-selected="false" data-tab="codex">Codex</button>
+                <button class="tab-btn" type="button" role="tab" id="tab-claude" aria-controls="snippet-panel" aria-selected="false" data-tab="claude">Claude Code</button>
+                <button class="tab-btn" type="button" role="tab" id="tab-toml" aria-controls="snippet-panel" aria-selected="false" data-tab="toml">kf.toml</button>
+              </div>
+              <button id="copy-snippet-btn" class="copy-btn" type="button">Copy</button>
+            </div>
+            <pre id="snippet-panel" role="tabpanel" aria-labelledby="tab-agy"><code id="snippet-code"></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div><strong>Kingfisher Synapse-Git</strong> · Deterministic <code>.kfbrick</code> Runtime &amp; <code>S283 KFLO v2</code> Verifier</div>
+      <div class="footer-links">
+        <a href="/studio">Brick Studio</a>
+        <a href="/api/config/toml">Live kf.toml</a>
+        <a href="/health">Health JSON</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/assets/site.js" defer></script>
+</body>
+</html>

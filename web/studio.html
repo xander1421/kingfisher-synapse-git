@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kingfisher Brick Studio — Live Control Plane</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/assets/studio.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="rail" aria-label="Studio navigation">
+      <div class="rail-brand">
+        <a href="/">
+          <span class="rail-mark" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.75"/>
+              <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.75"/>
+              <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" stroke="currentColor" stroke-width="1.75"/>
+              <path d="M9 11.75h5.5M11.75 9v5.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+          </span>
+          Kingfisher Studio
+        </a>
+        <a class="rail-mobile-site" href="/">Site</a>
+      </div>
+
+      <nav class="rail-nav" role="tablist" aria-label="Studio views">
+        <button class="rail-btn active" type="button" role="tab" id="nav-rack" aria-controls="view-rack" aria-selected="true" data-view="rack">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.5" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="9.5" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.5"/></svg>
+          Rack &amp; Catalog
+        </button>
+        <button class="rail-btn" type="button" role="tab" id="nav-playground" aria-controls="view-playground" aria-selected="false" data-view="playground">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4l4 4-4 4M8.5 12H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Playground &amp; A/B/C
+        </button>
+        <button class="rail-btn" type="button" role="tab" id="nav-verify" aria-controls="view-verify" aria-selected="false" data-view="verify">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8l5 2v4.3c0 3.1-2.1 5.3-5 6.2-2.9-.9-5-3.1-5-6.2V3.8l5-2z" stroke="currentColor" stroke-width="1.5"/><path d="M5.7 8.2l1.6 1.6 3.1-3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          4-Way Verifier
+        </button>
+        <button class="rail-btn" type="button" role="tab" id="nav-forge" aria-controls="view-forge" aria-selected="false" data-view="forge">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 12.5h10M4.5 9.5l3-6.5h1l3 6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Brick Forge
+        </button>
+        <button class="rail-btn" type="button" role="tab" id="nav-export" aria-controls="view-export" aria-selected="false" data-view="export">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 2.5h5.5L13 6v7.5H4V2.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.5 2.5V6H13" stroke="currentColor" stroke-width="1.5"/></svg>
+          MCP &amp; kf.toml
+        </button>
+      </nav>
+
+      <div class="rail-foot">
+        <span class="mono" id="rail-host-info">localhost:8765</span>
+        <a class="rail-back" href="/">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Back to Product Site
+        </a>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-meta" id="topbar-meta">
+          <span id="studio-status-pill" class="pill pill-zero"><span class="dot"></span>Connecting...</span>
+          <span class="topbar-kv" id="kv-model">model: —</span>
+          <span class="topbar-kv" id="kv-device">device: —</span>
+          <span class="topbar-kv" id="kv-gate">gate: —</span>
+          <span class="topbar-kv num" id="kv-mounted">mounted: 0</span>
+        </div>
+        <div class="topbar-actions">
+          <button id="refresh-all-btn" class="btn btn-sm" type="button">Refresh State</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div id="nomodel-notice" class="mode-notice" role="status">
+          Running in <code>--no-model</code> preview mode. Disk catalog, Brick Forge dry-runs, and <code>kf.toml</code> export work locally; restart <code>kf serve</code> without <code>--no-model</code> to enable live GPU/MPS mounts, generation, A/B/C dissociation, and 4-way verification.
+        </div>
+
+        <!-- VIEW 1: RACK & CATALOG -->
+        <section id="view-rack" class="view active" role="tabpanel" aria-labelledby="nav-rack">
+          <div class="view-head">
+            <div>
+              <h1>Brick Rack &amp; Disk Catalog</h1>
+              <p>Inspect mounted <code>.kfbrick</code> modules, toggle signs in sub-millisecond time (+1 active, 0 dormant, -1 negative memory), or hot-mount bricks from disk.</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Active Router Rack (<span id="rack-count" class="num">0</span> mounted)</h2>
+              <span id="last-toggle-readout" style="font-size:12.5px;color:var(--pos);font-weight:600;"></span>
+            </div>
+            <div id="rack-empty" class="empty-state" style="display:none;">No bricks mounted. Select a brick from the On-Disk Library below to mount it with SHA-256 verification.</div>
+            <div class="table-scroll" id="rack-table-wrap">
+              <table class="rack">
+                <thead>
+                  <tr>
+                    <th>Brick</th>
+                    <th>Origin Host</th>
+                    <th>Shape</th>
+                    <th>SHA-256</th>
+                    <th>L18 Margin Gauge</th>
+                    <th>Sign State</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="rack-tbody" class="num"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>On-Disk Brick Library (<span id="catalog-count" class="num">0</span> .kfbrick files · SHA-256 fingerprinted)</h2>
+              <span style="font-size:12.5px;color:var(--ink-muted);">SHA-256 checked before VRAM load</span>
+            </div>
+            <div id="catalog-empty" class="empty-state" style="display:none;">No .kfbrick files found in bricks/ or v21_bricks/. Use Brick Forge to create one.</div>
+            <div class="table-scroll" id="catalog-table-wrap">
+              <table class="rack">
+                <thead>
+                  <tr>
+                    <th>File &amp; Domain</th>
+                    <th>Size</th>
+                    <th>SHA-256</th>
+                    <th>Provenance / Held-Out</th>
+                    <th>Mount Controls</th>
+                  </tr>
+                </thead>
+                <tbody id="catalog-tbody" class="num"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: PLAYGROUND & LIVE A/B/C -->
+        <section id="view-playground" class="view" role="tabpanel" aria-labelledby="nav-playground">
+          <div class="view-head">
+            <div>
+              <h1>Playground &amp; Live A/B/C Comparator</h1>
+              <p>Run single-pass neural-gated or forced-brick generation, compile outputs live with <code>rustc</code> (<code>sandbox_v2</code>), and compare <code>+1</code> vs <code>0</code> vs <code>-1</code> side by side.</p>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Prompt &amp; Routing Controls</h2>
+                <select id="preset-select" aria-label="Load preset prompt" style="padding:5px 9px;border:1px solid var(--border-strong);border-radius:6px;font-size:13px;background:var(--surface);">
+                  <option value="audit_e0515">Preset: AuditTrail RefCell E0515 (unseen)</option>
+                  <option value="concurrency_arc">Preset: Concurrency Arc&lt;Mutex&gt; thread move</option>
+                  <option value="lifetime_e0106">Preset: Lifetime E0106 elision</option>
+                  <option value="offdomain_paris">Preset: Off-domain abstain check (France)</option>
+                </select>
+              </div>
+              <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
+                <div class="field">
+                  <label for="pg-prompt">User Prompt</label>
+                  <textarea id="pg-prompt"></textarea>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="pg-system">System Prompt</label>
+                    <select id="pg-system">
+                      <option value="repair">Rust Compiler Repair (V21 template)</option>
+                      <option value="default">Default Concise Assistant</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pg-max-tok">Max New Tokens</label>
+                    <input id="pg-max-tok" type="number" min="8" max="1024" value="220">
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Force Bricks (leave unchecked for automatic L18 neural self-gating)</label>
+                  <div id="pg-force-list" class="check-row"></div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                  <button id="pg-run-btn" class="btn btn-primary" type="button">Run Generation</button>
+                  <select id="abc-brick-select" aria-label="Target brick for A/B/C comparison" style="min-height:40px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;font-family:var(--font-mono);font-size:12.5px;background:var(--surface);"></select>
+                  <button id="abc-run-btn" class="btn btn-ver" type="button">Run Live A/B/C (+1 / 0 / -1)</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Generation Output</h2>
+                <button id="pg-rustc-btn" class="btn btn-sm btn-pos" type="button" disabled>Verify Output with rustc</button>
+              </div>
+              <div id="pg-meta" class="meta-bar num" style="font-family:var(--font-sans);">Ready — run a prompt to inspect active bricks, speed, and L18 margins.</div>
+              <pre id="pg-out" class="code-out">Click "Run Generation" to test live neural gating or forced bricks.</pre>
+              <div id="pg-rustc-res"></div>
+            </div>
+          </div>
+
+          <div class="panel" id="abc-panel" style="display:none;">
+            <div class="panel-head">
+              <h2>Live A/B/C Sign Dissociation (<span id="abc-brick-title" class="mono"></span>)</h2>
+              <button id="abc-rustc-all-btn" class="btn btn-sm btn-pos" type="button">Compile All 3 with rustc</button>
+            </div>
+            <div id="abc-grid" class="abc-grid"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: 4-WAY ZERO-FP CROSS-ISA VERIFIER -->
+        <section id="view-verify" class="view" role="tabpanel" aria-labelledby="nav-verify">
+          <div class="view-head">
+            <div>
+              <h1>Zero-FP S283 KFLO v2 Cross-ISA Verifier</h1>
+              <p>Pack live mounted bricks + real layer activations into a <code>.kflo2</code> binary and assert bit-exact <code>memcmp == 0</code>, odd-symmetry, dormant zero, and 1-bit header/payload tamper refusal (<code>rc=2</code>).</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Verification Parameters</h2>
+            </div>
+            <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="ver-layer">Target MLP Projection</label>
+                  <select id="ver-layer">
+                    <option value="L35_down_proj">L35_down_proj (max outlier test: [-148, +316])</option>
+                    <option value="L35_up_proj">L35_up_proj</option>
+                    <option value="L35_gate_proj">L35_gate_proj</option>
+                    <option value="L27_down_proj">L27_down_proj</option>
+                    <option value="L19_down_proj">L19_down_proj</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ver-mac">Optional Remote Mac ARM64 SSH Host</label>
+                  <input id="ver-mac" type="text" value="macbox" placeholder="leave empty for local ISAs only">
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button id="ver-run-btn" class="btn btn-ver" type="button">Execute Live Cross-ISA Proof</button>
+                <button id="ver-local-btn" class="btn" type="button">Verify Local Engines Only</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" id="ver-result-panel">
+            <div class="panel-head">
+              <h2>Verification Receipt</h2>
+              <span id="ver-status-pill" class="pill pill-zero">Not run yet</span>
+            </div>
+            <div class="panel-body" id="ver-result-body">
+              <div class="empty-state">Run verification to inspect live platform equality, dynamic integer qx shift, L1 delta norm, and tamper checks.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: BRICK FORGE (BRICK CREATOR) -->
+        <section id="view-forge" class="view" role="tabpanel" aria-labelledby="nav-forge">
+          <div class="view-head">
+            <div>
+              <h1>Brick Forge</h1>
+              <p>Create new compiler-verified <code>.kfbrick</code> skill modules with hardened <code>sandbox_v2</code> anti-cheat gates and Online-EWC Dual-KL training, then hot-mount them in one click.</p>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>New Brick Specification</h2>
+              </div>
+              <form id="fg-form" class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="fg-name">Brick Name (letters, digits, _ or -)</label>
+                    <input id="fg-name" type="text" value="custom_rust_skill" required pattern="[A-Za-z0-9_\-]{1,48}" title="1 to 48 letters, digits, underscores, or hyphens">
+                  </div>
+                  <div class="field">
+                    <label for="fg-corpus">Task Corpus</label>
+                    <select id="fg-corpus">
+                      <option value="concurrency">Rust Concurrency (12 train / 8 test)</option>
+                      <option value="traits_lifetimes">Rust Lifetimes &amp; Traits (12 train / 8 test)</option>
+                      <option value="custom">Custom Rust Tasks (JSON)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="fg-mode">Execution Mode</label>
+                    <select id="fg-mode">
+                      <option value="dry">Sandbox Dry-Run (rustc only)</option>
+                      <option value="full">Full Online-EWC Forge (GPU / MPS)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="fg-epochs">Training Epochs</label>
+                    <input id="fg-epochs" type="number" min="1" max="8" value="4">
+                  </div>
+                </div>
+                <div class="field" id="fg-custom-wrap" style="display:none;">
+                  <label for="fg-custom-json">Custom Discover Tasks JSON (array of {id, family, buggy})</label>
+                  <textarea id="fg-custom-json"></textarea>
+                </div>
+                <div>
+                  <button id="fg-start-btn" class="btn btn-primary" type="submit">Launch Forge Job</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Live Forge Jobs</h2>
+                <button id="fg-refresh-btn" class="btn btn-sm" type="button">Refresh Jobs</button>
+              </div>
+              <div id="fg-jobs-list">
+                <div class="empty-state">No forge jobs launched in this session yet.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: MCP & KF.TOML EXPORT -->
+        <section id="view-export" class="view" role="tabpanel" aria-labelledby="nav-export">
+          <div class="view-head">
+            <div>
+              <h1>Live <code>kf.toml</code> &amp; MCP Configuration</h1>
+              <p>Generated live from the currently mounted bricks and sign states. Drop <code>kf.toml</code> in any repo root to reproduce this exact brick rack.</p>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>Live <code>kf.toml</code></h2>
+                <div style="display:flex;gap:8px;">
+                  <button id="copy-toml-btn" class="btn btn-sm" type="button">Copy TOML</button>
+                  <a class="btn btn-sm btn-primary" href="/api/config/toml" download="kf.toml">Download kf.toml</a>
+                </div>
+              </div>
+              <pre id="live-toml-pre" class="code-out">Loading live kf.toml...</pre>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h2>5-Tool <code>kf-mcp</code> Client Registration</h2>
+              </div>
+              <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
+                <p style="font-size:13.5px;color:var(--ink-secondary);">Exposes strictly 5 fast non-blocking tools: <code>kf_list</code>, <code>kf_mount</code>, <code>kf_set_sign</code>, <code>kf_generate</code>, <code>kf_verify_kflo2</code>.</p>
+                <pre class="code-out" style="min-height:auto;">{
+  "mcpServers": {
+    "kingfisher": {
+      "command": "kf-mcp",
+      "env": { "KF_URL": "http://127.0.0.1:8765" }
+    }
+  }
+}</pre>
+                <pre class="code-out" style="min-height:auto;"># Codex (~/.codex/config.toml)
+[mcp_servers.kingfisher]
+command = "kf-mcp"
+env = { KF_URL = "http://127.0.0.1:8765" }</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/assets/studio.js" defer></script>
+</body>
+</html>

@@ -306,8 +306,13 @@ def compile_and_run_verified_v2(
     else:
         compile_src = src
 
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,96}", str(name)):
+        return False, "anti_cheat", f"invalid sandbox task name: {name!r}"
     tmpdir.mkdir(parents=True, exist_ok=True)
-    wdir = tmpdir / f"_sb2_{name}"
+    tmp_real = tmpdir.resolve()
+    wdir = (tmp_real / f"_sb2_{name}").resolve()
+    if not wdir.is_relative_to(tmp_real) or wdir == tmp_real:
+        return False, "anti_cheat", "sandbox path traversal denied"
     shutil.rmtree(wdir, ignore_errors=True)
     wdir.mkdir(parents=True, exist_ok=True)
     rs = wdir / "main.rs"

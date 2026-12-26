@@ -125,9 +125,10 @@ from rsi_v19_scaled_worker import SYS_PROMPT
 from rsi_v21_virgin_worker import load_v21_tasks_v2
 
 kfmcp, mac_host = sys.argv[1], sys.argv[2]
-tmp = Path(tempfile.mkdtemp(prefix="kf_demo_v21_"))
-bm = load_v21_tasks_v2(tmp)
-t_b = [t for t in bm["all_test"] if "_c3" in t["id"] or "_c4" in t["id"]][0]
+with tempfile.TemporaryDirectory(prefix="kf_demo_v21_") as tmp_s:
+    tmp = Path(tmp_s)
+    bm = load_v21_tasks_v2(tmp)
+    t_b = [t for t in bm["all_test"] if "_c3" in t["id"] or "_c4" in t["id"]][0]
 dom_prompt = (
     "Fix this Rust code:\n```rust\n" + t_b["buggy_src"] + "\n```\n\n"
     "Compiler error:\n" + t_b["rustc_err"][:900] + "\n\n"

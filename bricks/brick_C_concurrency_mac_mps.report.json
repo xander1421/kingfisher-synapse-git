@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "brick_name": "domain_c_concurrency",
+  "path": "/Users/victorianikolenko/synapse-git/bricks/brick_C_concurrency_mac_mps.kfbrick",
+  "sha256": "7eaa8bde42692e513850a3c95f04cf5064e3d0f5581484352aaf758f5ab24705",
+  "size_bytes": 60280069,
+  "source_host": "darwin_arm64_mps",
+  "n_keys": 4,
+  "rank": 16,
+  "meta": {
+    "corpus": "concurrency",
+    "discovered_count": 4,
+    "discovered_ids": [
+      "fc_c1_arc_mutex_d2",
+      "fc_c4_atomic_d2",
+      "fc_c4_atomic_d1",
+      "fc_c4_atomic_d3"
+    ],
+    "train_pairs": 12,
+    "gen0_test_ok": 1,
+    "brick_test_ok": 5,
+    "test_total": 8,
+    "imm_ok": 20,
+    "imm_abstain": 20,
+    "off_ok": 10,
+    "off_abstain": 10,
+    "train_wall_s": 135.74
+  },
+  "elapsed_s": 920.33
+}

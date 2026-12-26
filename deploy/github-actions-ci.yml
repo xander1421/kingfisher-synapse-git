@@ -1,0 +1,82 @@
+name: Kingfisher CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust-and-zero-fp-audit:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build & test pure-std Rust kf + kf-mcp
+        working-directory: kf-rs
+        run: |
+          cargo test
+          cargo build --release
+
+      - name: Build zero-FP S283 KFLO v2 C kernel
+        working-directory: s283_kflo2
+        run: |
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            cc -O3 -Wall -Wextra -o kflo2_arm64 kflo2_cpu.c
+          else
+            cc -O3 -Wall -Wextra -o kflo2_cpu kflo2_cpu.c
+          fi
+
+      - name: Non-vacuous 0-FP opcode audit (Linux x86-64: kflo2_cpu, kf, kf-mcp)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          FP_RE='^(f(add|sub|mul|div|sqrt|com|ild|ist|ld|st|chs|abs|rnd)|v?(add|sub|mul|div|sqrt|cvt|comi|ucomi|max|min|rcp|rsqrt|round|dp|hadd|hsub|fmadd|fmsub|fnmadd|fnmsub)[0-9]*(ss|sd|ps|pd))'
+          C_INSNS=$(objdump -d --no-show-raw-insn s283_kflo2/kflo2_cpu | awk '/^[[:space:]]+[0-9a-f]+:/{print $2}')
+          C_CNT=$(printf '%s\n' "$C_INSNS" | grep -c .)
+          test "$C_CNT" -gt 50
+          C_HITS=$(printf '%s\n' "$C_INSNS" | grep -E "$FP_RE" || true)
+          test -z "$C_HITS"
+          for BIN in kf-rs/target/release/kf kf-rs/target/release/kf-mcp; do
+            INSNS=$(objdump -d --no-show-raw-insn "$BIN" | awk '/<.*execute_zero_fp.*>:/{flag=1;next} /^[0-9a-f]+ <.*>:/{flag=0} flag && /^[[:space:]]+[0-9a-f]+:/{print $2}')
+            CNT=$(printf '%s\n' "$INSNS" | grep -c .)
+            test "$CNT" -gt 20
+            HITS=$(printf '%s\n' "$INSNS" | grep -E "$FP_RE" || true)
+            test -z "$HITS"
+          done
+
+      - name: Verify 5-tool kf-mcp stdio contract
+        run: |
+          python3 - <<'EOF'
+          import json, subprocess
+          req = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
+          p = subprocess.run(["./kf-rs/target/release/kf-mcp"], input=req, text=True, capture_output=True, check=True)
+          tools = [t["name"] for t in json.loads(p.stdout)["result"]["tools"]]
+          assert tools == ["kf_list", "kf_mount", "kf_set_sign", "kf_generate", "kf_verify_kflo2"], tools
+          EOF
+
+      - name: Run real sandbox_v2 anti-cheat + corpus verification (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python3 - <<'EOF'
+          import tempfile
+          from pathlib import Path
+          from brick_corpora import CONCURRENCY_CORPUS, TRAITS_LIFETIMES_CORPUS
+          from sandbox_v2 import compile_and_run_verified_v2
+
+          with tempfile.TemporaryDirectory(prefix="ci_sb2_") as ts:
+              tmp = Path(ts)
+              # Traversal must be blocked
+              ok_t, st_t, _ = compile_and_run_verified_v2("fn main(){}", tmp, "../escape")
+              assert (not ok_t) and st_t == "anti_cheat"
+              # Real rustc verify on all 40 corpus tasks
+              for corpus in (CONCURRENCY_CORPUS, TRAITS_LIFETIMES_CORPUS):
+                  for split in ("discover", "test"):
+                      for task in corpus[split]:
+                          ok, st, _ = compile_and_run_verified_v2(task["buggy"], tmp, task["id"])
+                          assert (not ok) and st == "compile", f"{task['id']}: ok={ok} st={st}"
+          print("CI_SANDBOX_V2_40_TASKS_AND_TRAVERSAL_GUARD_PASSED")
+          EOF

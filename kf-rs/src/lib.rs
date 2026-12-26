@@ -33,6 +33,67 @@ mod tests {
     }
 
     #[test]
+    fn test_json_dos_guards_and_surrogates() {
+        // C3: deep nesting rejected without stack overflow
+        let deep = "[".repeat(120) + &"]".repeat(120);
+        assert!(json::parse_json(&deep).is_err());
+
+        // C3: 256 KB string parses in O(N) time
+        let big = format!("\"{}\"", "a".repeat(256 * 1024));
+        let t0 = std::time::Instant::now();
+        let v = json::parse_json(&big).unwrap();
+        assert_eq!(v.as_str().unwrap().len(), 256 * 1024);
+        assert!(t0.elapsed().as_millis() < 250);
+
+        // L3: UTF-16 surrogate pair decodes cleanly
+        let sur = json::parse_json(r#""\uD83D\uDE80""#).unwrap();
+        assert_eq!(sur.as_str().unwrap(), "\u{1F680}");
+
+        // R1: Multi-byte UTF-8 inside \uXXXX returns Err instead of panicking on char boundary
+        assert!(json::parse_json("{\"a\":\"\\u123\u{00E9}\"}").is_err());
+    }
+
+    #[test]
+    fn test_security_guards_ssh_and_origin() {
+        // C1: SSH option & shell injection rejected
+        assert!(kflo2::validate_ssh_host("-oProxyCommand=id").is_err());
+        assert!(kflo2::validate_ssh_host("macbox;rm -rf /").is_err());
+        assert!(kflo2::validate_ssh_host("macbox").is_ok());
+
+        // C1: Non-loopback Origin / Host rejected
+        let evil_req = http_ipc::HttpReq {
+            method: "POST".into(), path: "/bricks/sign".into(), query: String::new(),
+            host: Some("127.0.0.1:8765".into()),
+            origin: Some("https://evil.example".into()),
+            body: String::new(),
+        };
+        assert!(!http_ipc::is_loopback_origin_and_host(&evil_req));
+        let ok_req = http_ipc::HttpReq {
+            method: "POST".into(), path: "/bricks/sign".into(), query: String::new(),
+            host: Some("127.0.0.1:8765".into()),
+            origin: Some("http://127.0.0.1:8765".into()),
+            body: String::new(),
+        };
+        assert!(http_ipc::is_loopback_origin_and_host(&ok_req));
+
+        // R3: IPv6 loopback [::1] accepted; malformed userinfo/port spoof rejected
+        let ipv6_req = http_ipc::HttpReq {
+            method: "GET".into(), path: "/health".into(), query: String::new(),
+            host: Some("[::1]:8765".into()),
+            origin: Some("http://[::1]:8765".into()),
+            body: String::new(),
+        };
+        assert!(http_ipc::is_loopback_origin_and_host(&ipv6_req));
+        let spoof_req = http_ipc::HttpReq {
+            method: "POST".into(), path: "/bricks/sign".into(), query: String::new(),
+            host: Some("127.0.0.1:8765".into()),
+            origin: Some("http://localhost:evil@attacker.com".into()),
+            body: String::new(),
+        };
+        assert!(!http_ipc::is_loopback_origin_and_host(&spoof_req));
+    }
+
+    #[test]
     fn test_kflo2_dynamic_qx_odd_symmetry_and_tamper() {
         // Build a minimal valid 1-brick KFL2 binary (H=2, I=2, O=2, R=1, scale_shift=20)
         let (h, i_dim, o_dim, r_dim, scale_shift) = (2u32, 2u32, 2u32, 1u32, 20u32);

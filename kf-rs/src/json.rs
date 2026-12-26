@@ -1,6 +1,9 @@
 //! Minimal zero-dependency RFC 8259 JSON parser & serializer for `kf` HTTP & `kf-mcp` JSON-RPC 2.0.
+//! Hardened: O(N) single-pass UTF-8 parsing, MAX_JSON_DEPTH=64 recursion guard, UTF-16 surrogate pair decoding.
 
 use std::collections::BTreeMap;
+
+const MAX_JSON_DEPTH: usize = 64;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Json {
@@ -91,6 +94,7 @@ pub fn write_escaped_str(s: &str, out: &mut String) {
 }
 
 struct Parser<'a> {
+    s: &'a str,
     b: &'a [u8],
     i: usize,
 }
@@ -107,14 +111,17 @@ impl<'a> Parser<'a> {
         self.b.get(self.i).copied()
     }
 
-    fn parse_val(&mut self) -> Result<Json, String> {
+    fn parse_val(&mut self, depth: usize) -> Result<Json, String> {
+        if depth > MAX_JSON_DEPTH {
+            return Err(format!("json nesting depth exceeded (max {MAX_JSON_DEPTH})"));
+        }
         match self.peek().ok_or("unexpected EOF")? {
             b'n' => { self.expect_lit(b"null")?; Ok(Json::Null) }
             b't' => { self.expect_lit(b"true")?; Ok(Json::Bool(true)) }
             b'f' => { self.expect_lit(b"false")?; Ok(Json::Bool(false)) }
             b'"' => Ok(Json::Str(self.parse_str()?)),
-            b'[' => self.parse_arr(),
-            b'{' => self.parse_obj(),
+            b'[' => self.parse_arr(depth + 1),
+            b'{' => self.parse_obj(depth + 1),
             b'-' | b'0'..=b'9' => self.parse_num(),
             c => Err(format!("unexpected byte '{}' at {}", c as char, self.i)),
         }
@@ -125,42 +132,71 @@ impl<'a> Parser<'a> {
         else { Err(format!("expected {} at {}", String::from_utf8_lossy(lit), self.i)) }
     }
 
+    fn parse_hex4(&mut self) -> Result<u16, String> {
+        if self.i + 4 > self.b.len() { return Err("truncated \\uXXXX".into()); }
+        let hex = std::str::from_utf8(&self.b[self.i..self.i + 4])
+            .map_err(|_| "invalid UTF-8 in \\uXXXX escape".to_string())?;
+        let code = u16::from_str_radix(hex, 16).map_err(|e| e.to_string())?;
+        self.i += 4;
+        Ok(code)
+    }
+
     fn parse_str(&mut self) -> Result<String, String> {
         if self.b.get(self.i) != Some(&b'"') { return Err("expected '\"'".into()); }
         self.i += 1;
-        let mut s = String::new();
+        let mut out = String::new();
+        let mut seg_start = self.i;
         while self.i < self.b.len() {
             let c = self.b[self.i];
-            self.i += 1;
-            if c == b'"' { return Ok(s); }
+            if c == b'"' {
+                out.push_str(&self.s[seg_start..self.i]);
+                self.i += 1;
+                return Ok(out);
+            }
             if c == b'\\' {
+                out.push_str(&self.s[seg_start..self.i]);
+                self.i += 1;
                 let esc = *self.b.get(self.i).ok_or("EOF in escape")?;
                 self.i += 1;
                 match esc {
-                    b'"' => s.push('"'),
-                    b'\\' => s.push('\\'),
-                    b'/' => s.push('/'),
-                    b'b' => s.push('\u{0008}'),
-                    b'f' => s.push('\u{000C}'),
-                    b'n' => s.push('\n'),
-                    b'r' => s.push('\r'),
-                    b't' => s.push('\t'),
+                    b'"' => out.push('"'),
+                    b'\\' => out.push('\\'),
+                    b'/' => out.push('/'),
+                    b'b' => out.push('\u{0008}'),
+                    b'f' => out.push('\u{000C}'),
+                    b'n' => out.push('\n'),
+                    b'r' => out.push('\r'),
+                    b't' => out.push('\t'),
                     b'u' => {
-                        if self.i + 4 > self.b.len() { return Err("truncated \\uXXXX".into()); }
-                        let hex = std::str::from_utf8(&self.b[self.i..self.i + 4]).map_err(|e| e.to_string())?;
-                        let code = u16::from_str_radix(hex, 16).map_err(|e| e.to_string())?;
-                        self.i += 4;
-                        if let Some(ch) = char::from_u32(code as u32) { s.push(ch); }
+                        let code = self.parse_hex4()?;
+                        if (0xD800..=0xDBFF).contains(&code) {
+                            // High surrogate: decode paired low surrogate
+                            if self.b[self.i..].starts_with(b"\\u") {
+                                self.i += 2;
+                                let low = self.parse_hex4()?;
+                                if (0xDC00..=0xDFFF).contains(&low) {
+                                    let cp = 0x10000 + (((code as u32 - 0xD800) << 10) | (low as u32 - 0xDC00));
+                                    if let Some(ch) = char::from_u32(cp) { out.push(ch); }
+                                } else {
+                                    out.push('\u{FFFD}');
+                                }
+                            } else {
+                                out.push('\u{FFFD}');
+                            }
+                        } else if let Some(ch) = char::from_u32(code as u32) {
+                            out.push(ch);
+                        } else {
+                            out.push('\u{FFFD}');
+                        }
                     }
                     other => return Err(format!("bad escape \\{}", other as char)),
                 }
+                seg_start = self.i;
+            } else if c < 0x20 {
+                return Err(format!("unescaped control byte 0x{c:02x} at {}", self.i));
             } else {
-                // Handle UTF-8 multi-byte slices cleanly
-                self.i -= 1;
-                let rest = std::str::from_utf8(&self.b[self.i..]).map_err(|e| e.to_string())?;
-                let ch = rest.chars().next().ok_or("EOF in utf8")?;
-                s.push(ch);
-                self.i += ch.len_utf8();
+                // O(N): input is already valid &str, advance cleanly over ASCII or UTF-8 continuation bytes
+                self.i += 1;
             }
         }
         Err("unterminated string".into())
@@ -180,7 +216,7 @@ impl<'a> Parser<'a> {
             if matches!(self.b.get(self.i), Some(b'+' | b'-')) { self.i += 1; }
             while self.i < self.b.len() && self.b[self.i].is_ascii_digit() { self.i += 1; }
         }
-        let s = std::str::from_utf8(&self.b[start..self.i]).map_err(|e| e.to_string())?;
+        let s = &self.s[start..self.i];
         if is_float {
             Ok(Json::Float(s.parse::<f64>().map_err(|e| e.to_string())?))
         } else {
@@ -191,12 +227,12 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_arr(&mut self) -> Result<Json, String> {
+    fn parse_arr(&mut self, depth: usize) -> Result<Json, String> {
         self.i += 1;
         let mut xs = Vec::new();
         if self.peek() == Some(b']') { self.i += 1; return Ok(Json::Arr(xs)); }
         loop {
-            xs.push(self.parse_val()?);
+            xs.push(self.parse_val(depth)?);
             match self.peek() {
                 Some(b',') => { self.i += 1; }
                 Some(b']') => { self.i += 1; return Ok(Json::Arr(xs)); }
@@ -205,7 +241,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_obj(&mut self) -> Result<Json, String> {
+    fn parse_obj(&mut self, depth: usize) -> Result<Json, String> {
         self.i += 1;
         let mut m = BTreeMap::new();
         if self.peek() == Some(b'}') { self.i += 1; return Ok(Json::Obj(m)); }
@@ -214,7 +250,7 @@ impl<'a> Parser<'a> {
             let k = self.parse_str()?;
             if self.peek() != Some(b':') { return Err(format!("expected ':' at {}", self.i)); }
             self.i += 1;
-            let v = self.parse_val()?;
+            let v = self.parse_val(depth)?;
             m.insert(k, v);
             match self.peek() {
                 Some(b',') => { self.i += 1; }
@@ -226,8 +262,8 @@ impl<'a> Parser<'a> {
 }
 
 pub fn parse_json(s: &str) -> Result<Json, String> {
-    let mut p = Parser { b: s.as_bytes(), i: 0 };
-    let v = p.parse_val()?;
+    let mut p = Parser { s, b: s.as_bytes(), i: 0 };
+    let v = p.parse_val(0)?;
     p.skip_ws();
     if p.i != p.b.len() { return Err(format!("trailing chars at {}", p.i)); }
     Ok(v)

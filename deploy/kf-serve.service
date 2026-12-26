@@ -1,0 +1,16 @@
+[Unit]
+Description=Kingfisher Synapse-Git Brick Daemon (kf serve + Web/Studio UI)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/synapse-git
+Environment=PYTHONFAULTHANDLER=1
+Environment=KF_HOME=%h/synapse-git
+ExecStart=%h/.local/bin/kf serve --config %h/synapse-git/kf.toml --host 127.0.0.1 --port 8765 --mac macbox
+Restart=on-failure
+RestartSec=3
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

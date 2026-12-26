@@ -2,17 +2,56 @@
 //!
 //! Bit-for-bit identical (`memcmp == 0`) to `s283_kflo2/kflo2_cpu.c`, `kflo2_cuda.cu`, and `kflo2_arm64`.
 //! ZERO floating-point operations (`f32`/`f64`) anywhere in this module!
+//! Security-hardened: validates SSH hostnames/filenames, validates input buffer before SCP,
+//! uses `--` argument separators, per-call unique RAII temp dirs, and saturating integer math.
 
 use crate::sha256::{sha256_bytes, sha256_two, to_hex};
+use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const KFLO2_MAGIC: &[u8; 4] = b"KFL2";
 pub const KFLO2_VERSION: u32 = 2;
 pub const KFLO2_MAX_BRICKS: u32 = 16;
 pub const KFLO2_MAX_KEYS: u32 = 64;
 pub const KFLO2_Q24_SHIFT: i32 = 24;
+
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+struct TempDirGuard(PathBuf);
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+pub fn validate_ssh_host(host: &str) -> Result<&str, String> {
+    let h = host.trim();
+    if h.is_empty() || h.len() > 64 {
+        return Err("mac_host must be 1..64 characters".into());
+    }
+    let bytes = h.as_bytes();
+    if !bytes[0].is_ascii_alphanumeric() {
+        return Err("mac_host must start with an alphanumeric character (SSH option injection refused)".into());
+    }
+    if !bytes.iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_')) {
+        return Err("mac_host contains disallowed characters".into());
+    }
+    Ok(h)
+}
+
+fn validate_safe_filename(name: &str) -> Result<&str, String> {
+    if name.is_empty() || name.len() > 128 || name == "." || name == ".." {
+        return Err(format!("invalid filename: {name}"));
+    }
+    if !name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_')) {
+        return Err(format!("unsafe filename characters rejected: {name}"));
+    }
+    Ok(name)
+}
 
 #[derive(Debug, Clone)]
 pub struct Kflo2Header {
@@ -214,7 +253,7 @@ pub struct Kflo2ExecResult {
     pub out_sha256: String,
     pub l1_sum: u128,
     pub qx: i32,
-    pub margins: Vec<(i32, i32, bool)>, // (sign, margin_q24, fired)
+    pub margins: Vec<(i32, i32, bool)>,
 }
 
 pub fn execute_zero_fp(kf: &Kflo2File, in_raw: &[u8], sign_override: Option<&[i32]>) -> Result<Kflo2ExecResult, String> {
@@ -240,12 +279,11 @@ pub fn execute_zero_fp(kf: &Kflo2File, in_raw: &[u8], sign_override: Option<&[i3
         (read_i32_slice(in_raw, (2 * h * 4) as u64, i_dim), 0)
     };
 
-    // Normalize u - mu in Q24 integer math
     let mut norm_sq: u128 = 0;
     for j in 0..h {
         let d = (u[j] as i64) - (mu[j] as i64);
         let ad = d.unsigned_abs() as u128;
-        norm_sq += ad * ad;
+        norm_sq = norm_sq.saturating_add(ad * ad);
     }
     let norm = isqrt_u128(norm_sq);
     let mut z = vec![0i32; h];
@@ -292,7 +330,7 @@ pub fn execute_zero_fp(kf: &Kflo2File, in_raw: &[u8], sign_override: Option<&[i3
             let mut acc: i128 = 0;
             for r in 0..r_dim { acc += (tmp_r[r] as i128) * (b_mat[r * o_dim + o] as i128); }
             let scaled = acc * (bd.scale_num as i128) * (sign as i128);
-            accum[o] += rshift_odd_i128(scaled, total_shift);
+            accum[o] = accum[o].saturating_add(rshift_odd_i128(scaled, total_shift));
         }
     }
 
@@ -331,6 +369,20 @@ pub fn verify_cross_isa(
     let in_raw = fs::read(in_path).map_err(|e| format!("read input: {e}"))?;
     let kf = parse_and_verify(&raw)?;
 
+    // Validate input buffer dimensions BEFORE any external process or SCP call (prevents file exfiltration!)
+    let h = kf.hdr.hidden_dim as usize;
+    let i_dim = kf.hdr.in_dim as usize;
+    let exp_i32 = (2 * h + i_dim) * 4;
+    let exp_i64 = 2 * h * 4 + i_dim * 8;
+    if in_raw.len() != exp_i32 && in_raw.len() != exp_i64 {
+        return Err(format!("input size {} != expected {} or {}", in_raw.len(), exp_i32, exp_i64));
+    }
+
+    let valid_mac = match mac_host {
+        Some(mh) => Some(validate_ssh_host(mh)?),
+        None => None,
+    };
+
     let cpu_bin = if kflo_dir.join("kflo2_cpu").exists() {
         Some(kflo_dir.join("kflo2_cpu"))
     } else if kflo_dir.join("kflo2_arm64").exists() {
@@ -345,17 +397,37 @@ pub fn verify_cross_isa(
         platforms.push(b.file_name().unwrap().to_string_lossy().into_owned());
     }
     if has_cuda { platforms.push("cuda_ongpu".to_string()); }
-    if let Some(mh) = mac_host { platforms.push(format!("mac_arm64:{mh}")); }
+    if let Some(mh) = valid_mac { platforms.push(format!("mac_arm64:{mh}")); }
+    if platforms.len() < 2 {
+        return Err("cross-ISA verification requires at least 2 independent engines (build s283_kflo2/kflo2_cpu or kflo2_arm64)".into());
+    }
 
-    let tmp = std::env::temp_dir().join(format!("kf_ver_{}", std::process::id()));
-    let _ = fs::remove_dir_all(&tmp);
-    fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let run_tag = format!("kf_ver_{}_{}_{}", std::process::id(), seq, nanos % 1_000_000_000);
+    let tmp_guard = TempDirGuard(std::env::temp_dir().join(&run_tag));
+    let tmp = &tmp_guard.0;
+    fs::create_dir_all(tmp).map_err(|e| e.to_string())?;
 
-    if let Some(mh) = mac_host {
+    let mac_sync_dir = env::var("KF_MAC_SYNC_DIR")
+        .unwrap_or_else(|_| "/Users/victorianikolenko/synapse-git/s283_kflo2_sync".into());
+    let mac_kf_name = format!("{run_tag}.kflo2");
+    let mac_in_name = format!("{run_tag}.in.bin");
+    validate_safe_filename(&mac_kf_name)?;
+    validate_safe_filename(&mac_in_name)?;
+
+    if let Some(mh) = valid_mac {
+        let local_kf = tmp.join(&mac_kf_name);
+        let local_in = tmp.join(&mac_in_name);
+        fs::write(&local_kf, &raw).map_err(|e| e.to_string())?;
+        fs::write(&local_in, &in_raw).map_err(|e| e.to_string())?;
         let st = Command::new("scp")
-            .args(["-q", &kflo2_path.to_string_lossy(), &in_path.to_string_lossy(), &format!("{mh}:/Users/victorianikolenko/synapse-git/s283_kflo2_sync/")])
+            .args(["-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--"])
+            .arg(&local_kf)
+            .arg(&local_in)
+            .arg(format!("{mh}:{mac_sync_dir}/"))
             .status().map_err(|e| e.to_string())?;
-        if !st.success() { return Err("scp to macbox failed".into()); }
+        if !st.success() { return Err(format!("scp to {mh} failed")); }
     }
 
     let n = kf.hdr.n_bricks as usize;
@@ -394,13 +466,17 @@ pub fn verify_cross_isa(
             let st = Command::new(&cuda_bin).args([kflo2_path.as_os_str(), in_path.as_os_str(), o.as_os_str(), std::ffi::OsStr::new(&csv)]).output().map_err(|e| e.to_string())?;
             if !st.status.success() || fs::read(&o).unwrap_or_default() != r_res.out_bytes { all_eq = false; }
         }
-        if let Some(mh) = mac_host {
-            let kf_name = kflo2_path.file_name().unwrap().to_string_lossy();
-            let in_name = in_path.file_name().unwrap().to_string_lossy();
-            let rcmd = format!("/Users/victorianikolenko/synapse-git/s283_kflo2_sync/kflo2_arm64 /Users/victorianikolenko/synapse-git/s283_kflo2_sync/{kf_name} /Users/victorianikolenko/synapse-git/s283_kflo2_sync/{in_name} /Users/victorianikolenko/synapse-git/s283_kflo2_sync/rmac_{mname}.bin {csv}");
-            let st = Command::new("ssh").args(["-o", "BatchMode=yes", mh, &rcmd]).output().map_err(|e| e.to_string())?;
-            let omac = tmp.join(format!("mac_{mname}.bin"));
-            let sc = Command::new("scp").args(["-q", &format!("{mh}:/Users/victorianikolenko/synapse-git/s283_kflo2_sync/rmac_{mname}.bin"), &omac.to_string_lossy()]).status().map_err(|e| e.to_string())?;
+        if let Some(mh) = valid_mac {
+            let r_out = format!("{run_tag}_out_{mname}.bin");
+            let rcmd = format!("{mac_sync_dir}/kflo2_arm64 {mac_sync_dir}/{mac_kf_name} {mac_sync_dir}/{mac_in_name} {mac_sync_dir}/{r_out} {csv}");
+            let st = Command::new("ssh")
+                .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", mh, &rcmd])
+                .output().map_err(|e| e.to_string())?;
+            let omac = tmp.join(&r_out);
+            let sc = Command::new("scp")
+                .args(["-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", &format!("{mh}:{mac_sync_dir}/{r_out}")])
+                .arg(&omac)
+                .status().map_err(|e| e.to_string())?;
             if !st.status.success() || !sc.success() || fs::read(&omac).unwrap_or_default() != r_res.out_bytes { all_eq = false; }
         }
         if all_eq { modes_passed += 1; }
@@ -414,19 +490,18 @@ pub fn verify_cross_isa(
         if *mname == "dormant" { dormant_zero = r_res.l1_sum == 0; }
     }
 
-    // Odd symmetry: delta(-1) == -delta(+1) bit-for-bit
+    // Odd symmetry: (vb as i64) == -(va as i64) — safe even at i32::MIN
     let odd_symmetry = active_both_bytes.len() == neg_both_bytes.len() && active_both_bytes.chunks_exact(4).zip(neg_both_bytes.chunks_exact(4)).all(|(a, b)| {
-        let va = i32::from_le_bytes([a[0], a[1], a[2], a[3]]);
-        let vb = i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+        let va = i32::from_le_bytes([a[0], a[1], a[2], a[3]]) as i64;
+        let vb = i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as i64;
         vb == -va
     });
 
-    // Tamper checks: 1-bit header (byte 24 scale_shift) + 1-bit payload (last byte)
     let check_tamper = |idx: usize, tag: &str| -> bool {
         let mut bad = raw.clone();
         bad[idx] ^= 0x01;
         let rust_refused = parse_and_verify(&bad).is_err();
-        let tp = tmp.join(format!("tamper_{tag}.kflo2"));
+        let tp = tmp.join(format!("{run_tag}_tamper_{tag}.kflo2"));
         if fs::write(&tp, &bad).is_err() { return false; }
         let mut ok = rust_refused;
         if let Some(ref cb) = cpu_bin {
@@ -437,18 +512,31 @@ pub fn verify_cross_isa(
             let rc = Command::new(&cuda_bin).args([tp.as_os_str(), in_path.as_os_str(), tmp.join("t2.bin").as_os_str()]).output().ok().and_then(|o| o.status.code());
             ok &= rc == Some(2);
         }
-        if let Some(mh) = mac_host {
-            let in_name = in_path.file_name().unwrap().to_string_lossy();
-            let _ = Command::new("scp").args(["-q", &tp.to_string_lossy(), &format!("{mh}:/Users/victorianikolenko/synapse-git/s283_kflo2_sync/")]).status();
-            let rcmd = format!("/Users/victorianikolenko/synapse-git/s283_kflo2_sync/kflo2_arm64 /Users/victorianikolenko/synapse-git/s283_kflo2_sync/tamper_{tag}.kflo2 /Users/victorianikolenko/synapse-git/s283_kflo2_sync/{in_name} /Users/victorianikolenko/synapse-git/s283_kflo2_sync/t3.bin");
-            let rc = Command::new("ssh").args(["-o", "BatchMode=yes", mh, &rcmd]).output().ok().and_then(|o| o.status.code());
+        if let Some(mh) = valid_mac {
+            let tname = format!("{run_tag}_tamper_{tag}.kflo2");
+            let _ = Command::new("scp")
+                .args(["-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--"])
+                .arg(&tp)
+                .arg(format!("{mh}:{mac_sync_dir}/{tname}"))
+                .status();
+            let rcmd = format!("{mac_sync_dir}/kflo2_arm64 {mac_sync_dir}/{tname} {mac_sync_dir}/{mac_in_name} {mac_sync_dir}/{run_tag}_t3.bin");
+            let rc = Command::new("ssh")
+                .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", mh, &rcmd])
+                .output().ok().and_then(|o| o.status.code());
             ok &= rc == Some(2);
         }
         ok
     };
     let tamper_header_refused = check_tamper(24, "hdr");
     let tamper_payload_refused = check_tamper(raw.len() - 1, "pay");
-    let _ = fs::remove_dir_all(&tmp);
+
+    // Clean up our unique remote temp artifacts on Mac
+    if let Some(mh) = valid_mac {
+        let rm_cmd = format!("rm -f {mac_sync_dir}/{run_tag}*");
+        let _ = Command::new("ssh")
+            .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", mh, &rm_cmd])
+            .status();
+    }
 
     Ok(CrossIsaReport {
         modes_passed, modes_total: modes.len(), odd_symmetry, dormant_zero,

@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "brick_name": "domain_d_traits_lifetimes",
+  "path": "/Users/victorianikolenko/synapse-git/bricks/brick_D_traits_lifetimes_mac_mps.kfbrick",
+  "sha256": "4ef0eba942f07de3c064e65ac2cc38c494af583f74183e06fded379c7724a608",
+  "size_bytes": 60311918,
+  "source_host": "darwin_arm64_mps",
+  "n_keys": 7,
+  "rank": 16,
+  "meta": {
+    "corpus": "traits_lifetimes",
+    "discovered_count": 7,
+    "discovered_ids": [
+      "fd_d1_life_d2",
+      "fd_d2_dyn_d1",
+      "fd_d4_bound_d1",
+      "fd_d4_bound_d2",
+      "fd_d3_from_d1",
+      "fd_d3_from_d2",
+      "fd_d3_from_d3"
+    ],
+    "train_pairs": 21,
+    "gen0_test_ok": 4,
+    "brick_test_ok": 5,
+    "test_total": 8,
+    "imm_ok": 20,
+    "imm_abstain": 20,
+    "off_ok": 10,
+    "off_abstain": 10,
+    "train_wall_s": 194.36
+  },
+  "elapsed_s": 630.67
+}

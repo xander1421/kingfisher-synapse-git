@@ -26,7 +26,7 @@ fn kflo_dir() -> PathBuf {
             if anc.join("s283_kflo2_sync").exists() { return anc.join("s283_kflo2_sync"); }
         }
     }
-    PathBuf::from("/home/alex/synapse-git/s283_kflo2")
+    PathBuf::from("s283_kflo2")
 }
 
 fn tool_schema(name: &str, desc: &str, props: Vec<(&str, Json)>, required: Vec<&str>) -> Json {
@@ -136,6 +136,7 @@ fn call_tool(name: &str, args: &Json) -> (String, bool) {
                             && r.odd_symmetry
                             && r.dormant_zero
                             && r.active_both_l1 > 0
+                            && r.platforms.len() >= 2
                             && r.tamper_header_refused
                             && r.tamper_payload_refused;
                         let out = Json::obj(vec![
@@ -149,6 +150,7 @@ fn call_tool(name: &str, args: &Json) -> (String, bool) {
                             ("tamper_payload_refused", Json::Bool(r.tamper_payload_refused)),
                             ("qx", Json::Int(r.qx as i64)),
                             ("active_both_sha256", Json::Str(r.active_both_sha)),
+                            ("active_both_l1", Json::Str(r.active_both_l1.to_string())),
                             ("platforms", Json::Arr(r.platforms.into_iter().map(Json::Str).collect())),
                         ]);
                         (out.to_json_string(), !ok)

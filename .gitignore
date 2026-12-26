@@ -3,3 +3,7 @@ swarm/
 __pycache__/
 *.pyc
 kf-rs/target/
+bricks/*.kfbrick
+bricks/jobs/
+bricks/*.log
+.impeccable/review/

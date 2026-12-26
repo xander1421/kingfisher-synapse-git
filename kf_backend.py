@@ -109,8 +109,12 @@ class KfBackend:
         if not name or not path_str:
             return {"ok": False, "error": "name and path are required"}
         p = Path(path_str)
-        if not p.exists():
-            return {"ok": False, "error": f"brick file not found: {p}"}
+        if not p.is_file():
+            return {"ok": False, "error": f"brick file not found or not a regular file: {p}"}
+        if p.suffix != ".kfbrick":
+            return {"ok": False, "error": f"brick path must end with .kfbrick: {p}"}
+        if p.stat().st_size > 512 * 1024 * 1024:
+            return {"ok": False, "error": f"brick file exceeds 512 MiB limit: {p}"}
         expected_sha = req.get("sha256")
         if expected_sha is not None:
             expected_sha = str(expected_sha).strip() or None
@@ -297,57 +301,62 @@ class KfBackend:
         tmp_dir = Path(tempfile.mkdtemp(prefix="kf_live_kflo2_"))
         kflo2_path = tmp_dir / f"{layer_proj}.kflo2"
         in_path = tmp_dir / f"{layer_proj}.in.bin"
-        pack_bricks(kflo2_path, layer_proj, brick_paths)
-
-        # Capture real L_router state `u` and real target projection input `x` (prefill last token)
-        was_enabled = self.router.enabled
-        if was_enabled:
-            self.router.disable()
-        cap_u: List[torch.Tensor] = []
-        cap_x: List[torch.Tensor] = []
-
-        use_user_only = any(br.router_user_only for br in self.router.bricks.values())
-        pref = find_user_turn_start(self.tok, system_msg, prompt_text) if use_user_only else 0
-
-        def _hk_u(_m, _inp, out):
-            h = out[0] if isinstance(out, tuple) else out
-            if h.shape[1] > 1:
-                st = min(max(0, pref), max(0, h.shape[1] - 1))
-                u_end = max(st + 1, h.shape[1] - self.router.tail_strip)
-                cap_u.append(F.normalize(h[0, st:u_end].float().mean(dim=0), dim=-1).detach().cpu())
-            return out
-
-        def _hk_x(_m, inp, _out):
-            x = inp[0]
-            cap_x.append(x[0, -1].detach().cpu().double())
-
-        h1 = layers[self.router_layer].register_forward_hook(_hk_u)
-        h2 = getattr(layers[li].mlp, proj_nm).register_forward_hook(_hk_x)
         try:
-            formatted = build_chat_prompt(self.tok, system_msg, prompt_text)
-            ids = self.tok(formatted, return_tensors="pt", add_special_tokens=False).input_ids.to(self.device)
-            _ = self.model(input_ids=ids, use_cache=False)
-        finally:
-            h1.remove()
-            h2.remove()
-            if was_enabled:
-                self.router.enable()
+            pack_bricks(kflo2_path, layer_proj, brick_paths)
 
-        if not cap_u or not cap_x:
-            return {"ok": False, "error": "failed to capture real activations"}
-        u_q24 = to_q24_i32(cap_u[0])
-        mu_q24 = to_q24_i32(self.router.mu_bg_dev.detach().cpu())
-        x_q24_i64 = np.rint(cap_x[0].numpy() * float(1 << 24)).astype("<i8")
-        in_path.write_bytes(u_q24.tobytes() + mu_q24.tobytes() + x_q24_i64.tobytes())
-        return {
-            "ok": True,
-            "kflo2_path": str(kflo2_path),
-            "input_path": str(in_path),
-            "layer_proj": layer_proj,
-            "bricks": names,
-            "x_min": round(float(cap_x[0].min().item()), 4),
-            "x_max": round(float(cap_x[0].max().item()), 4),
-        }
+            # Capture real L_router state `u` and real target projection input `x` (prefill last token)
+            was_enabled = self.router.enabled
+            if was_enabled:
+                self.router.disable()
+            cap_u: List[torch.Tensor] = []
+            cap_x: List[torch.Tensor] = []
+
+            use_user_only = any(br.router_user_only for br in self.router.bricks.values())
+            pref = find_user_turn_start(self.tok, system_msg, prompt_text) if use_user_only else 0
+
+            def _hk_u(_m, _inp, out):
+                h = out[0] if isinstance(out, tuple) else out
+                if h.shape[1] > 1:
+                    st = min(max(0, pref), max(0, h.shape[1] - 1))
+                    u_end = max(st + 1, h.shape[1] - self.router.tail_strip)
+                    cap_u.append(F.normalize(h[0, st:u_end].float().mean(dim=0), dim=-1).detach().cpu())
+                return out
+
+            def _hk_x(_m, inp, _out):
+                x = inp[0]
+                cap_x.append(x[0, -1].detach().cpu().double())
+
+            h1 = layers[self.router_layer].register_forward_hook(_hk_u)
+            h2 = getattr(layers[li].mlp, proj_nm).register_forward_hook(_hk_x)
+            try:
+                formatted = build_chat_prompt(self.tok, system_msg, prompt_text)
+                ids = self.tok(formatted, return_tensors="pt", add_special_tokens=False).input_ids.to(self.device)
+                _ = self.model(input_ids=ids, use_cache=False)
+            finally:
+                h1.remove()
+                h2.remove()
+                if was_enabled:
+                    self.router.enable()
+
+            if not cap_u or not cap_x:
+                raise RuntimeError("failed to capture real activations")
+            u_q24 = to_q24_i32(cap_u[0])
+            mu_q24 = to_q24_i32(self.router.mu_bg_dev.detach().cpu())
+            x_q24_i64 = np.rint(cap_x[0].numpy() * float(1 << 24)).astype("<i8")
+            in_path.write_bytes(u_q24.tobytes() + mu_q24.tobytes() + x_q24_i64.tobytes())
+            return {
+                "ok": True,
+                "kflo2_path": str(kflo2_path),
+                "input_path": str(in_path),
+                "layer_proj": layer_proj,
+                "bricks": names,
+                "x_min": round(float(cap_x[0].min().item()), 4),
+                "x_max": round(float(cap_x[0].max().item()), 4),
+            }
+        except Exception as e:
+            import shutil
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            return {"ok": False, "error": f"pack_verify failed: {e}"}
 
     def dispatch(self, req: Dict[str, Any]) -> Dict[str, Any]:
         op = req.get("op")
