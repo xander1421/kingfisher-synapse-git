@@ -84,7 +84,7 @@ def run_s283_kflo2_3way_proof(
 
     hnd = layers[start_layer].mlp.gate_proj.register_forward_hook(_x_hk)
     try:
-        ids = tok(sample_prompt, return_tensors="pt").input_ids.to(device)
+        ids = tok(sample_prompt, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
         with torch.no_grad():
             _ = model(input_ids=ids, use_cache=False)
     finally:
@@ -270,7 +270,7 @@ def main() -> None:
     pre_l = []
     with torch.no_grad():
         for p in probe_prompts:
-            ids = tok(p, return_tensors="pt").input_ids.to(device)
+            ids = tok(p, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
             pre_l.append(model(input_ids=ids, use_cache=False).logits[0, -1, :].float().cpu())
     router.disable()
     evict_page_cache(ba_path)
@@ -284,7 +284,7 @@ def main() -> None:
     max_nvme_diff = 0.0
     with torch.no_grad():
         for p, ref in zip(probe_prompts, pre_l):
-            ids = tok(p, return_tensors="pt").input_ids.to(device)
+            ids = tok(p, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
             cur = model(input_ids=ids, use_cache=False).logits[0, -1, :].float().cpu()
             max_nvme_diff = max(max_nvme_diff, float((cur - ref).abs().max().item()))
     router2.disable()
@@ -298,7 +298,7 @@ def main() -> None:
     with torch.no_grad():
         for p in probe_prompts:
             router.reset_history()
-            ids = tok(p, return_tensors="pt").input_ids.to(device)
+            ids = tok(p, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
             _ = model(input_ids=ids, use_cache=False)
             if router.route_history and len(router.route_history[-1][0]) == 2:
                 kflo_prompt = p

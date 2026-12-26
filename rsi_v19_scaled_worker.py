@@ -128,7 +128,7 @@ GENERIC_RUST_NEG = [
 def extract_rust_block(txt: str) -> str:
     m = re.findall(r"```(?:rust|rs)?\s*\n(.*?)```", txt, flags=re.S | re.I)
     if m:
-        return m[-1].strip()
+        return m[0].strip()
     if "fn main()" in txt:
         return txt.strip()
     return ""
@@ -263,10 +263,10 @@ def eval_tasks_batched(
     outs: List[str] = []
     for i in range(0, len(prompts), batch_size):
         chunk = prompts[i : i + batch_size]
-        enc = tok(chunk, return_tensors="pt", padding=True).to(device)
+        enc = tok(chunk, return_tensors="pt", padding=True, add_special_tokens=False).to(device)
         if brick_or_router is not None:
             brick_or_router.set_batch_mask(enc.attention_mask)
-        gen = model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False, pad_token_id=tok.pad_token_id)
+        gen = model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False, pad_token_id=tok.pad_token_id, eos_token_id=tok.eos_token_id)
         in_len = enc.input_ids.shape[1]
         for j in range(len(chunk)):
             outs.append(tok.decode(gen[j, in_len:], skip_special_tokens=True))
@@ -315,10 +315,10 @@ def eval_qa_set(model, tok, device: torch.device, qa_pairs: List[Tuple[str, str]
     if brick_or_router is not None:
         brick_or_router.reset_history()
     prompts = [build_chat_prompt(tok, "Answer concisely.", q) for q, _ in qa_pairs]
-    enc = tok(prompts, return_tensors="pt", padding=True).to(device)
+    enc = tok(prompts, return_tensors="pt", padding=True, add_special_tokens=False).to(device)
     if brick_or_router is not None:
         brick_or_router.set_batch_mask(enc.attention_mask)
-    gen = model.generate(**enc, max_new_tokens=24, do_sample=False, pad_token_id=tok.pad_token_id)
+    gen = model.generate(**enc, max_new_tokens=24, do_sample=False, pad_token_id=tok.pad_token_id, eos_token_id=tok.eos_token_id)
     if brick_or_router is not None:
         brick_or_router.set_batch_mask(None)
     in_len = enc.input_ids.shape[1]
@@ -375,7 +375,7 @@ def discover_cycle_solutions(
         for t in list(unsolved):
             doc = get_doc_hint(t["buggy_src"], t["rustc_err"])
             prompt = build_task_prompt(tok, t["buggy_src"], t["rustc_err"], doc_hint=doc, prev_fail=prev_fb.get(t["id"], ""))
-            enc = tok([prompt] * n_samp, return_tensors="pt", padding=True).to(device)
+            enc = tok([prompt] * n_samp, return_tensors="pt", padding=True, add_special_tokens=False).to(device)
             if (not use_dormant) and (brick is not None):
                 brick.set_batch_mask(enc.attention_mask)
             gen = model.generate(
@@ -385,6 +385,7 @@ def discover_cycle_solutions(
                 temperature=temp,
                 top_p=0.92,
                 pad_token_id=tok.pad_token_id,
+                eos_token_id=tok.eos_token_id,
             )
             if (not use_dormant) and (brick is not None):
                 brick.set_batch_mask(None)
@@ -501,12 +502,12 @@ def main() -> None:
     ap.add_argument("--device", default="auto")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--batch-size", type=int, default=8)
-    ap.add_argument("--epochs", type=int, default=4)
-    ap.add_argument("--lr", type=float, default=2.2e-4)
+    ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--lr", type=float, default=1.2e-4)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--alpha", type=float, default=32.0)
     ap.add_argument("--abstain-w", type=float, default=0.78)
-    ap.add_argument("--rename-variants", type=int, default=2)
+    ap.add_argument("--rename-variants", type=int, default=1)
     args = ap.parse_args()
 
     t_start = time.perf_counter()
@@ -553,8 +554,8 @@ def main() -> None:
     with torch.no_grad():
         for i0 in range(0, len(rust_kl_prompts), args.batch_size):
             chunk_p = rust_kl_prompts[i0 : i0 + args.batch_size]
-            enc_k = tok(chunk_p, return_tensors="pt", padding=True).to(device)
-            gen_k = model.generate(**enc_k, max_new_tokens=128, do_sample=False, pad_token_id=tok.pad_token_id)
+            enc_k = tok(chunk_p, return_tensors="pt", padding=True, add_special_tokens=False).to(device)
+            gen_k = model.generate(**enc_k, max_new_tokens=128, do_sample=False, pad_token_id=tok.pad_token_id, eos_token_id=tok.eos_token_id)
             in_k = enc_k.input_ids.shape[1]
             for j, p_txt in enumerate(chunk_p):
                 rust_self_kl.append((p_txt, tok.decode(gen_k[j, in_k:], skip_special_tokens=True)))
@@ -645,7 +646,7 @@ def main() -> None:
             anchor_sd=anchor_sd,
             fisher_prev=fisher_prev,
             epochs=3 if is_continual else args.epochs,
-            lr=1.5e-4 if is_continual else args.lr,
+            lr=1.0e-4 if is_continual else args.lr,
             lambda_kl=5.0 if is_continual else 4.0,
             lambda_rust_kl=4.0 if is_continual else 3.0,
             lambda_ewc=0.10 if is_continual else 0.0,
@@ -754,7 +755,7 @@ def main() -> None:
     pre_logits = []
     with torch.no_grad():
         for p in probe_prompts:
-            ids = tok(p, return_tensors="pt").input_ids.to(device)
+            ids = tok(p, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
             pre_logits.append(model(input_ids=ids, use_cache=False).logits[0, -1, :].float().cpu())
     brick.disable()
     evicted = evict_page_cache(brick_path)
@@ -763,7 +764,7 @@ def main() -> None:
     max_diff = 0.0
     with torch.no_grad():
         for p, ref_l in zip(probe_prompts, pre_logits):
-            ids = tok(p, return_tensors="pt").input_ids.to(device)
+            ids = tok(p, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
             cur_l = model(input_ids=ids, use_cache=False).logits[0, -1, :].float().cpu()
             d = float((cur_l - ref_l).abs().max().item())
             if d > max_diff:

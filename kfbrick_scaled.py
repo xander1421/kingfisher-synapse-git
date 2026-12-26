@@ -100,6 +100,11 @@ def load_scaled_model(model_path: str, device_str: str = "auto"):
     model = model.to(device).eval()
     for p in model.parameters():
         p.requires_grad_(False)
+    # Fix missing `generation_config.json` on Qwen3.5-4B (text_config.eos=248044 <|endoftext|> vs tok.eos=248046 <|im_end|>!)
+    if tok.eos_token_id is not None and getattr(model, "generation_config", None) is not None:
+        cur_eos = model.generation_config.eos_token_id
+        cur_list = [cur_eos] if isinstance(cur_eos, int) else list(cur_eos or [])
+        model.generation_config.eos_token_id = list(dict.fromkeys([int(tok.eos_token_id)] + [int(x) for x in cur_list]))
     return model, tok, device
 
 
@@ -142,7 +147,7 @@ def extract_router_state(
 
     hnd = layers[router_layer].register_forward_hook(_hk)
     try:
-        ids = tok(prompt, return_tensors="pt").input_ids.to(device)
+        ids = tok(prompt, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
         _ = model(input_ids=ids, use_cache=False)
     finally:
         hnd.remove()
@@ -685,7 +690,7 @@ def train_online_ewc_scaled(
     bg_refs: List[Tuple[torch.Tensor, torch.Tensor, int]] = []
     with torch.no_grad():
         for txt in bg_kl_prompts:
-            ids = tok(txt, return_tensors="pt").input_ids.to(device)
+            ids = tok(txt, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
             t_win = min(32, ids.shape[1])
             h_e = backbone(input_ids=ids, use_cache=False)[0][:, -t_win:, :]
             logits = lm_head(h_e).float()
