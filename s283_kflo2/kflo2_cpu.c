@@ -54,7 +54,9 @@ int main(int argc, char **argv) {
     if (argc >= 5 && argv[4][0] != '\0') {
         const char *p = argv[4];
         for (uint32_t b = 0; b < hdr.n_bricks && *p; ++b) {
-            signs[b] = (int32_t)strtol(p, (char **)&p, 10);
+            long sv = strtol(p, (char **)&p, 10);
+            if (sv < -1 || sv > 1) { fprintf(stderr, "REFUSING: invalid sign override %ld\n", sv); return 2; }
+            signs[b] = (int32_t)sv;
             if (*p == ',') ++p;
         }
     }
@@ -62,13 +64,25 @@ int main(int argc, char **argv) {
     size_t ilen = 0;
     uint8_t *in_raw = read_all(argv[2], &ilen);
     uint32_t H = hdr.hidden_dim, I = (hdr.in_dim ? hdr.in_dim : hdr.hidden_dim), O = hdr.out_dim, R = hdr.rank;
-    if (ilen != (size_t)(2 * H + I) * sizeof(int32_t)) {
-        fprintf(stderr, "REFUSING: input_state.bin size %zu != expected %zu\n", ilen, (size_t)(2 * H + I) * sizeof(int32_t));
+    size_t exp_i32 = ((size_t)2 * (size_t)H + (size_t)I) * sizeof(int32_t);
+    size_t exp_i64 = (size_t)2 * (size_t)H * sizeof(int32_t) + (size_t)I * sizeof(int64_t);
+    if (ilen != exp_i32 && ilen != exp_i64) {
+        fprintf(stderr, "REFUSING: input_state.bin size %zu != expected %zu (i32) or %zu (i64)\n", ilen, exp_i32, exp_i64);
         return 2;
     }
     const int32_t *u_q24  = (const int32_t *)in_raw;
     const int32_t *mu_q24 = u_q24 + H;
-    const int32_t *x_q24  = mu_q24 + H;
+    int32_t *x_q24 = (int32_t *)malloc((size_t)I * sizeof(int32_t));
+    int x_shift = 0;
+    if (ilen == exp_i64) {
+        int64_t *x_i64 = (int64_t *)malloc((size_t)I * sizeof(int64_t));
+        memcpy(x_i64, in_raw + (size_t)2 * (size_t)H * sizeof(int32_t), (size_t)I * sizeof(int64_t));
+        x_shift = kflo2_compute_x_shift_i64(x_i64, I);
+        kflo2_rescale_x_i64(x_i64, I, x_shift, x_q24);
+        free(x_i64);
+    } else {
+        memcpy(x_q24, mu_q24 + H, (size_t)I * sizeof(int32_t));
+    }
 
     int32_t *z_q24 = (int32_t *)malloc((size_t)H * sizeof(int32_t));
     normalize_q24_i32(u_q24, mu_q24, H, z_q24);
@@ -95,7 +109,7 @@ int main(int argc, char **argv) {
             /* Keep Q24 precision after dividing out qa */
             tmp_r[r] = rshift_odd_i128(acc, bd->qa);
         }
-        int total_shift = bd->qb + (int)hdr.scale_shift;
+        int total_shift = bd->qb + (int)hdr.scale_shift - x_shift;
         for (uint32_t o = 0; o < O; ++o) {
             __int128 acc = 0;
             for (uint32_t r = 0; r < R; ++r) {
@@ -124,8 +138,8 @@ int main(int argc, char **argv) {
     sha256_bytes((const uint8_t *)out_q24, (size_t)O * sizeof(int32_t), out_dig);
     printf("OUT_SHA256=");
     for (int i = 0; i < 32; ++i) printf("%02x", out_dig[i]);
-    printf(" out[0..3]=[%d,%d,%d,%d]\n", out_q24[0], out_q24[1], out_q24[2], out_q24[3]);
+    printf(" qx=%d out[0..3]=[%d,%d,%d,%d]\n", KFLO2_Q24_SHIFT - x_shift, out_q24[0], out_q24[1], out_q24[2], out_q24[3]);
 
-    free(out_q24); free(tmp_r); free(accum_q24); free(z_q24); free(in_raw); free(raw);
+    free(out_q24); free(tmp_r); free(accum_q24); free(z_q24); free(x_q24); free(in_raw); free(raw);
     return 0;
 }

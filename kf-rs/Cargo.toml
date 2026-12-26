@@ -1,0 +1,22 @@
+[package]
+name = "kf-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Kingfisher Synapse-Git native Rust CLI (`kf`), stdio MCP server (`kf-mcp`), and zero-float S283 KFLO v2 engine"
+
+[lib]
+name = "kf_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kf"
+path = "src/bin/kf.rs"
+
+[[bin]]
+name = "kf-mcp"
+path = "src/bin/kf_mcp.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = false

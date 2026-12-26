@@ -1,0 +1,110 @@
+pub mod http_ipc;
+pub mod json;
+pub mod kflo2;
+pub mod sha256;
+pub mod toml_cfg;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sha256_fips_vectors() {
+        assert_eq!(
+            sha256::to_hex(&sha256::sha256_bytes(b"")),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256::to_hex(&sha256::sha256_bytes(b"abc")),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn test_json_roundtrip() {
+        let j = json::Json::obj(vec![
+            ("a", json::Json::Int(-42)),
+            ("b", json::Json::Bool(true)),
+            ("c", json::Json::Str("line1\n\"quoted\"".into())),
+            ("d", json::Json::Arr(vec![json::Json::Null, json::Json::Int(7)])),
+        ]);
+        let s = j.to_json_string();
+        assert_eq!(json::parse_json(&s).unwrap(), j);
+    }
+
+    #[test]
+    fn test_kflo2_dynamic_qx_odd_symmetry_and_tamper() {
+        // Build a minimal valid 1-brick KFL2 binary (H=2, I=2, O=2, R=1, scale_shift=20)
+        let (h, i_dim, o_dim, r_dim, scale_shift) = (2u32, 2u32, 2u32, 1u32, 20u32);
+        let q24 = 1i32 << 24;
+        let mut body = Vec::new();
+        let off_keys = body.len() as u64;
+        body.extend_from_slice(&q24.to_le_bytes());
+        body.extend_from_slice(&0i32.to_le_bytes());
+        let off_taus = body.len() as u64;
+        body.extend_from_slice(&(q24 / 2).to_le_bytes());
+        let off_a = body.len() as u64;
+        body.extend_from_slice(&(1i32 << 15).to_le_bytes());
+        body.extend_from_slice(&(1i32 << 14).to_le_bytes());
+        let off_b = body.len() as u64;
+        body.extend_from_slice(&(1i32 << 15).to_le_bytes());
+        body.extend_from_slice(&(-(1i32 << 15)).to_le_bytes());
+
+        let mut table = Vec::new();
+        table.extend_from_slice(&1u32.to_le_bytes()); // n_keys
+        table.extend_from_slice(&1i32.to_le_bytes()); // sign
+        table.extend_from_slice(&(2i64 << 20).to_le_bytes()); // scale_num = 2.0
+        table.extend_from_slice(&20i32.to_le_bytes()); // qa
+        table.extend_from_slice(&20i32.to_le_bytes()); // qb
+        table.extend_from_slice(&off_keys.to_le_bytes());
+        table.extend_from_slice(&off_taus.to_le_bytes());
+        table.extend_from_slice(&off_a.to_le_bytes());
+        table.extend_from_slice(&off_b.to_le_bytes());
+
+        let mut payload = table;
+        payload.extend_from_slice(&body);
+        let mut hdr = Vec::new();
+        hdr.extend_from_slice(b"KFL2");
+        hdr.extend_from_slice(&2u32.to_le_bytes());
+        hdr.extend_from_slice(&1u32.to_le_bytes());
+        hdr.extend_from_slice(&h.to_le_bytes());
+        hdr.extend_from_slice(&o_dim.to_le_bytes());
+        hdr.extend_from_slice(&r_dim.to_le_bytes());
+        hdr.extend_from_slice(&scale_shift.to_le_bytes());
+        hdr.extend_from_slice(&i_dim.to_le_bytes());
+        let dig = sha256::sha256_two(&hdr, &payload);
+        hdr.extend_from_slice(&dig);
+        let mut raw = hdr;
+        raw.extend_from_slice(&payload);
+
+        let kf = kflo2::parse_and_verify(&raw).expect("valid kflo2");
+        // Tamper 1 bit in header (byte 24 scale_shift) and 1 bit in payload
+        let mut bad_h = raw.clone();
+        bad_h[24] ^= 1;
+        assert!(kflo2::parse_and_verify(&bad_h).is_err());
+        let mut bad_p = raw.clone();
+        *bad_p.last_mut().unwrap() ^= 1;
+        assert!(kflo2::parse_and_verify(&bad_p).is_err());
+
+        // Outlier input x = [+239.0, -137.0] in Q24 int64 -> triggers dynamic qx = 23 (x_shift = 1)
+        let mut in_raw = Vec::new();
+        in_raw.extend_from_slice(&q24.to_le_bytes());
+        in_raw.extend_from_slice(&0i32.to_le_bytes()); // u
+        in_raw.extend_from_slice(&0i32.to_le_bytes());
+        in_raw.extend_from_slice(&0i32.to_le_bytes()); // mu
+        in_raw.extend_from_slice(&(239i64 << 24).to_le_bytes());
+        in_raw.extend_from_slice(&(-137i64 << 24).to_le_bytes());
+
+        let r_pos = kflo2::execute_zero_fp(&kf, &in_raw, Some(&[1])).unwrap();
+        let r_neg = kflo2::execute_zero_fp(&kf, &in_raw, Some(&[-1])).unwrap();
+        let r_zer = kflo2::execute_zero_fp(&kf, &in_raw, Some(&[0])).unwrap();
+        assert_eq!(r_pos.qx, 23);
+        assert!(r_pos.l1_sum > 0);
+        assert_eq!(r_zer.l1_sum, 0);
+        for (a, b) in r_pos.out_bytes.chunks_exact(4).zip(r_neg.out_bytes.chunks_exact(4)) {
+            let va = i32::from_le_bytes([a[0], a[1], a[2], a[3]]);
+            let vb = i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+            assert_eq!(vb, -va);
+        }
+    }
+}

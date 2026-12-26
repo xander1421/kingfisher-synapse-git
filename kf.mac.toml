@@ -1,0 +1,21 @@
+# Kingfisher Synapse-Git project manifest for Apple Silicon Metal MPS (`macbox`)
+
+[anchor]
+model_id = "Qwen/Qwen3-4B"
+model_path = "/Users/victorianikolenko/.cache/huggingface/hub/models--Qwen--Qwen3-4B/snapshots/1cfa9a7208912126459214e8b04321603b3df60c"
+device = "mps"
+gate_mode = "mean"
+window_size = 48
+window_stride = 24
+
+[[bricks]]
+name = "domain_a_linux"
+path = "v21_bricks/brick_A_v21_s42_linux_cuda.kfbrick"
+sha256 = "57b89df25d8d9e2f898f96400fa12f7cebb9fefc7936b25d93f4fd6f1a954ed5"
+sign = 1
+
+[[bricks]]
+name = "domain_b_mac"
+path = "v21_bricks/brick_B_v21_s42_mac_mps.kfbrick"
+sha256 = "f4fd7e94497406ef35a6fb4b93110684942bdbb1adefde5cead8275eadb1b30e"
+sign = 1

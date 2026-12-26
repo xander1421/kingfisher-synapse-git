@@ -138,14 +138,18 @@ static int kflo2_verify_and_validate(const uint8_t *raw, size_t flen, Kflo2Heade
     }
     if (hdr.n_bricks == 0 || hdr.n_bricks > KFLO2_MAX_BRICKS) return -4;
     if (hdr.hidden_dim == 0 || hdr.out_dim == 0 || hdr.rank == 0 || hdr.scale_shift > 48u) return -5;
+    uint64_t H = hdr.hidden_dim, I = (hdr.in_dim ? hdr.in_dim : hdr.hidden_dim), O = hdr.out_dim, R = hdr.rank;
+    if (H > (1ull << 20) || I > (1ull << 20) || O > (1ull << 20) || R > 1024ull) return -5;
     uint64_t table_bytes = (uint64_t)hdr.n_bricks * (uint64_t)sizeof(Kflo2BrickDesc);
     if (64ull + table_bytes > (uint64_t)flen) return -6;
     uint64_t body_len = (uint64_t)flen - (64ull + table_bytes);
     const Kflo2BrickDesc *descs = (const Kflo2BrickDesc *)(raw + 64);
-    uint64_t H = hdr.hidden_dim, I = (hdr.in_dim ? hdr.in_dim : hdr.hidden_dim), O = hdr.out_dim, R = hdr.rank;
     for (uint32_t b = 0; b < hdr.n_bricks; ++b) {
         const Kflo2BrickDesc *bd = &descs[b];
         if (bd->n_keys == 0 || bd->n_keys > KFLO2_MAX_KEYS) return -7;
+        if (bd->sign < -1 || bd->sign > 1) return -13;
+        if (bd->qa < -32 || bd->qa > 48 || bd->qb < -32 || bd->qb > 48) return -14;
+        if ((bd->off_keys & 3ull) || (bd->off_taus & 3ull) || (bd->off_a & 3ull) || (bd->off_b & 3ull)) return -12;
         uint64_t sz_keys = (uint64_t)bd->n_keys * H * 4ull;
         uint64_t sz_taus = (uint64_t)bd->n_keys * 4ull;
         uint64_t sz_a    = I * R * 4ull;
@@ -177,23 +181,68 @@ static inline uint64_t isqrt_u128(unsigned __int128 x) {
 }
 
 /* Odd-symmetric round-to-nearest-ties-away-from-zero right shift on signed 128-bit integer.
- * Guarantees exact negative memory symmetry: shift(-v) == -shift(v) bit-for-bit!
+ * Guarantees exact negative memory symmetry: shift(-v) == -shift(v) bit-for-bit, with overflow clamping!
  */
 #ifdef __CUDACC__
 __host__ __device__
 #endif
 static inline int64_t rshift_odd_i128(__int128 v, int sh) {
-    if (sh <= 0) {
-        int lsh = -sh;
-        if (lsh >= 63) return (v >= 0) ? INT64_MAX : INT64_MIN;
-        return (int64_t)(v << lsh);
-    }
-    if (sh >= 126) return 0;
+    if (v == 0) return 0;
     int neg = (v < 0);
     unsigned __int128 mag = neg ? (unsigned __int128)(-v) : (unsigned __int128)v;
+    if (sh <= 0) {
+        int lsh = -sh;
+        if (lsh >= 63 || mag > ((unsigned __int128)INT64_MAX >> lsh)) {
+            return neg ? INT64_MIN : INT64_MAX;
+        }
+        uint64_t q = (uint64_t)(mag << lsh);
+        return neg ? -(int64_t)q : (int64_t)q;
+    }
+    if (sh >= 126) return 0;
     unsigned __int128 half = (unsigned __int128)1 << (sh - 1);
     unsigned __int128 q = (mag + half) >> sh;
+    if (q > (unsigned __int128)INT64_MAX) return neg ? INT64_MIN : INT64_MAX;
     return neg ? -(int64_t)q : (int64_t)q;
+}
+
+/* Pure-integer dynamic input exponent `x_shift` (0 FP ops: max-abs + clz64 bit-scan).
+ * Maps arbitrary Q24 int64_t activations (e.g. L35_down_proj outlier channels > +-128)
+ * into int32_t within +-2^30 without saturation (`qx = 24 - x_shift`).
+ */
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline int clz_u64_int(uint64_t x) {
+    if (x == 0) return 64;
+#ifdef __CUDA_ARCH__
+    return __clzll((long long)x);
+#else
+    return __builtin_clzll(x);
+#endif
+}
+
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline int kflo2_compute_x_shift_i64(const int64_t *x_q24_i64, uint32_t I) {
+    uint64_t max_abs = 0;
+    for (uint32_t i = 0; i < I; ++i) {
+        int64_t v = x_q24_i64[i];
+        uint64_t av = (v < 0) ? ((uint64_t)(-(v + 1)) + 1ull) : (uint64_t)v;
+        if (av > max_abs) max_abs = av;
+    }
+    if (max_abs <= (1ull << 30)) return 0;
+    int msb = 63 - clz_u64_int(max_abs);
+    return msb - 30;
+}
+
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline void kflo2_rescale_x_i64(const int64_t *x_q24_i64, uint32_t I, int x_shift, int32_t *x_out_i32) {
+    for (uint32_t i = 0; i < I; ++i) {
+        x_out_i32[i] = (int32_t)rshift_odd_i128((__int128)x_q24_i64[i], x_shift);
+    }
 }
 
 /* Pure shift-subtract unsigned 128/64 division — avoids nvcc MUFU.RCP/FMUL FP division helpers! */

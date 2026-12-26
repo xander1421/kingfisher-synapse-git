@@ -2,3 +2,4 @@ exp_repo/
 swarm/
 __pycache__/
 *.pyc
+kf-rs/target/

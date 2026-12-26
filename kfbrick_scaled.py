@@ -154,6 +154,80 @@ def extract_router_state(
     return cap[0]
 
 
+def _windowed_unit_z(
+    h_slice: torch.Tensor,
+    mu_bg_dev: torch.Tensor,
+    window_size: int = 0,
+    window_stride: int = 24,
+) -> torch.Tensor:
+    """Return [M, H] centered unit vectors: full-prompt mean plus optional sliding windows."""
+    h_f = h_slice.float()
+    t_len = h_f.shape[0]
+    vecs = [F.normalize(h_f.mean(dim=0), dim=-1)]
+    if window_size > 0 and t_len > window_size:
+        starts = list(range(0, t_len - window_size + 1, max(1, window_stride)))
+        if starts[-1] != t_len - window_size:
+            starts.append(t_len - window_size)
+        for st in starts:
+            vecs.append(F.normalize(h_f[st : st + window_size].mean(dim=0), dim=-1))
+    u_stack = torch.stack(vecs, dim=0)
+    return F.normalize(u_stack - mu_bg_dev.unsqueeze(0), dim=-1)
+
+
+@torch.no_grad()
+def extract_router_window_states(
+    model: nn.Module,
+    tok,
+    prompt: str,
+    router_layer: int,
+    tail_strip: int = DEFAULT_PROMPT_TAIL_STRIP,
+    window_size: int = 48,
+    window_stride: int = 24,
+) -> List[torch.Tensor]:
+    """Extract L2-normalized full + sliding-window hidden states at `router_layer` (CPU float32)."""
+    device = next(model.parameters()).device
+    layers = get_decoder_layers(model)
+    cap: List[torch.Tensor] = []
+
+    def _hk(_m, _inp, out):
+        h = out[0] if isinstance(out, tuple) else out
+        if h.shape[1] > 1:
+            u_end = max(1, h.shape[1] - tail_strip)
+            h_f = h[0, :u_end].float()
+            t_len = h_f.shape[0]
+            cap.append(F.normalize(h_f.mean(dim=0), dim=-1).detach().cpu())
+            if window_size > 0 and t_len > window_size:
+                starts = list(range(0, t_len - window_size + 1, max(1, window_stride)))
+                if starts[-1] != t_len - window_size:
+                    starts.append(t_len - window_size)
+                for st in starts:
+                    cap.append(F.normalize(h_f[st : st + window_size].mean(dim=0), dim=-1).detach().cpu())
+        return out
+
+    hnd = layers[router_layer].register_forward_hook(_hk)
+    try:
+        ids = tok(prompt, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
+        _ = model(input_ids=ids, use_cache=False)
+    finally:
+        hnd.remove()
+    return cap
+
+
+def recalibrate_brick_taus_for_windows(
+    brick: "ScaledDomainBrick",
+    neg_window_states: Sequence[torch.Tensor],
+    min_gap: float = 0.06,
+) -> torch.Tensor:
+    """Raise brick's per-key thresholds against windowed null states so max-over-windows never inflates false triggers."""
+    mu = brick.mu_bg_dev.detach().cpu().float()
+    neg_z = torch.stack([F.normalize(u.float() - mu, dim=-1) for u in neg_window_states], dim=0)
+    keys = brick.keys_dev.detach().cpu().float()
+    s_neg_win = (keys @ neg_z.T).max(dim=1).values
+    new_taus = torch.maximum(brick.taus_dev.detach().cpu().float(), s_neg_win + min_gap)
+    brick.taus_dev = new_taus.to(brick.device)
+    return new_taus
+
+
 def calibrate_unsupervised_keys(
     pos_states: Sequence[torch.Tensor],
     neg_states: Sequence[torch.Tensor],
@@ -507,6 +581,8 @@ class ScaledMultiBrickRouter:
         top_k: int = 2,
         second_margin_ratio: float = 0.0,
         cross_brick_guard: bool = True,
+        window_size: int = 0,
+        window_stride: int = 24,
     ) -> None:
         self.model = model
         self.layers = get_decoder_layers(model)
@@ -519,6 +595,8 @@ class ScaledMultiBrickRouter:
         self.top_k = int(top_k)
         self.second_margin_ratio = float(second_margin_ratio)
         self.cross_brick_guard = bool(cross_brick_guard)
+        self.window_size = int(window_size)
+        self.window_stride = int(window_stride)
         self.bricks: Dict[str, ScaledDomainBrick] = {}
         self.eff_taus: Dict[str, torch.Tensor] = {}
         self.handles: List = []
@@ -587,8 +665,7 @@ class ScaledMultiBrickRouter:
                 bsz, seq_len, _ = h.shape
                 if bsz == 1:
                     u_end = max(1, seq_len - self.tail_strip)
-                    u = F.normalize(h[0, :u_end].float().mean(dim=0), dim=-1)
-                    z = F.normalize(u - self.mu_bg_dev, dim=-1)
+                    z_mat = _windowed_unit_z(h[0, :u_end], self.mu_bg_dev, self.window_size, self.window_stride)
                     scored: List[Tuple[float, str]] = []
                     mgs: Dict[str, float] = {}
                     for nm, br in sorted(self.bricks.items()):
@@ -600,7 +677,7 @@ class ScaledMultiBrickRouter:
                             mgs[nm] = 999.0
                             continue
                         taus_nm = self.eff_taus.get(nm, br.taus_dev)
-                        mg = float(((z @ br.keys_dev.T) - taus_nm).max().item())
+                        mg = float(((z_mat @ br.keys_dev.T) - taus_nm.unsqueeze(0)).max().item())
                         mgs[nm] = round(mg, 4)
                         if mg > 0.0:
                             scored.append((mg, nm))
@@ -621,8 +698,7 @@ class ScaledMultiBrickRouter:
                         else:
                             st_b, en_b = 0, seq_len
                         u_end_b = max(st_b + 1, en_b - self.tail_strip)
-                        u_b = F.normalize(h[bi, st_b:u_end_b].float().mean(dim=0), dim=-1)
-                        z_b = F.normalize(u_b - self.mu_bg_dev, dim=-1)
+                        z_mat_b = _windowed_unit_z(h[bi, st_b:u_end_b], self.mu_bg_dev, self.window_size, self.window_stride)
                         scored_b: List[Tuple[float, str]] = []
                         mgs_b: Dict[str, float] = {}
                         for nm, br in sorted(self.bricks.items()):
@@ -634,7 +710,7 @@ class ScaledMultiBrickRouter:
                                 mgs_b[nm] = 999.0
                                 continue
                             taus_nm = self.eff_taus.get(nm, br.taus_dev)
-                            mg = float(((z_b @ br.keys_dev.T) - taus_nm).max().item())
+                            mg = float(((z_mat_b @ br.keys_dev.T) - taus_nm.unsqueeze(0)).max().item())
                             mgs_b[nm] = round(mg, 4)
                             if mg > 0.0:
                                 scored_b.append((mg, nm))

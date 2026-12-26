@@ -16,6 +16,19 @@
     } \
 } while (0)
 
+__global__ void k_compute_x_shift_and_rescale(
+    const int64_t * __restrict__ x_i64,
+    uint32_t I,
+    int32_t * __restrict__ x_out_i32,
+    int32_t * __restrict__ shift_out
+) {
+    if (blockIdx.x == 0 && threadIdx.x == 0) {
+        int sh = kflo2_compute_x_shift_i64(x_i64, I);
+        kflo2_rescale_x_i64(x_i64, I, sh, x_out_i32);
+        *shift_out = sh;
+    }
+}
+
 __global__ void k_normalize_q24(
     const int32_t * __restrict__ u_q24,
     const int32_t * __restrict__ mu_q24,
@@ -117,7 +130,9 @@ int main(int argc, char **argv) {
     if (argc >= 5 && argv[4][0] != '\0') {
         const char *p = argv[4];
         for (uint32_t b = 0; b < hdr.n_bricks && *p; ++b) {
-            signs[b] = (int32_t)strtol(p, (char **)&p, 10);
+            long sv = strtol(p, (char **)&p, 10);
+            if (sv < -1 || sv > 1) { fprintf(stderr, "REFUSING: invalid sign override %ld\n", sv); return 2; }
+            signs[b] = (int32_t)sv;
             if (*p == ',') ++p;
         }
     }
@@ -125,22 +140,24 @@ int main(int argc, char **argv) {
     size_t ilen = 0;
     uint8_t *in_raw = read_all(argv[2], &ilen);
     uint32_t H = hdr.hidden_dim, I = (hdr.in_dim ? hdr.in_dim : hdr.hidden_dim), O = hdr.out_dim, R = hdr.rank;
-    if (ilen != (size_t)(2 * H + I) * sizeof(int32_t)) {
+    size_t exp_i32 = ((size_t)2 * (size_t)H + (size_t)I) * sizeof(int32_t);
+    size_t exp_i64 = (size_t)2 * (size_t)H * sizeof(int32_t) + (size_t)I * sizeof(int64_t);
+    if (ilen != exp_i32 && ilen != exp_i64) {
         fprintf(stderr, "REFUSING: input_state.bin size mismatch\n"); return 2;
     }
     const int32_t *u_q24  = (const int32_t *)in_raw;
     const int32_t *mu_q24 = u_q24 + H;
-    const int32_t *x_q24  = mu_q24 + H;
 
-    int32_t *d_u = NULL, *d_mu = NULL, *d_z = NULL, *d_keys = NULL, *d_taus = NULL, *d_margin = NULL;
+    int32_t *d_u = NULL, *d_mu = NULL, *d_z = NULL, *d_keys = NULL, *d_taus = NULL, *d_margin = NULL, *d_xshift = NULL;
     int32_t *d_x = NULL, *d_A = NULL, *d_B = NULL, *d_out = NULL;
-    int64_t *d_tmp_r = NULL, *d_accum = NULL;
+    int64_t *d_xi64 = NULL, *d_tmp_r = NULL, *d_accum = NULL;
     CUDA_OK(cudaMalloc(&d_u, (size_t)H * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_mu, (size_t)H * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_z, (size_t)H * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_keys, (size_t)KFLO2_MAX_KEYS * H * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_taus, (size_t)KFLO2_MAX_KEYS * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_margin, sizeof(int32_t)));
+    CUDA_OK(cudaMalloc(&d_xshift, sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_x, (size_t)I * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_A, (size_t)I * R * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_B, (size_t)R * O * sizeof(int32_t)));
@@ -150,7 +167,15 @@ int main(int argc, char **argv) {
 
     CUDA_OK(cudaMemcpy(d_u, u_q24, (size_t)H * sizeof(int32_t), cudaMemcpyHostToDevice));
     CUDA_OK(cudaMemcpy(d_mu, mu_q24, (size_t)H * sizeof(int32_t), cudaMemcpyHostToDevice));
-    CUDA_OK(cudaMemcpy(d_x, x_q24, (size_t)I * sizeof(int32_t), cudaMemcpyHostToDevice));
+    int32_t x_shift = 0;
+    if (ilen == exp_i64) {
+        CUDA_OK(cudaMalloc(&d_xi64, (size_t)I * sizeof(int64_t)));
+        CUDA_OK(cudaMemcpy(d_xi64, in_raw + (size_t)2 * (size_t)H * sizeof(int32_t), (size_t)I * sizeof(int64_t), cudaMemcpyHostToDevice));
+        k_compute_x_shift_and_rescale<<<1, 1>>>(d_xi64, I, d_x, d_xshift);
+        CUDA_OK(cudaMemcpy(&x_shift, d_xshift, sizeof(int32_t), cudaMemcpyDeviceToHost));
+    } else {
+        CUDA_OK(cudaMemcpy(d_x, mu_q24 + H, (size_t)I * sizeof(int32_t), cudaMemcpyHostToDevice));
+    }
     CUDA_OK(cudaMemset(d_accum, 0, (size_t)O * sizeof(int64_t)));
     k_normalize_q24<<<1, 1>>>(d_u, d_mu, H, d_z);
 
@@ -169,7 +194,7 @@ int main(int argc, char **argv) {
         CUDA_OK(cudaMemcpy(d_B, body + bd->off_b, (size_t)R * O * sizeof(int32_t), cudaMemcpyHostToDevice));
         k_lora_stage1<<<(R + 63) / 64, 64>>>(d_x, d_A, d_tmp_r, I, R, bd->qa);
         k_lora_stage2_accum<<<(O + 255) / 256, 256>>>(
-            d_tmp_r, d_B, d_accum, R, O, bd->scale_num, signs[b], bd->qb + (int)hdr.scale_shift
+            d_tmp_r, d_B, d_accum, R, O, bd->scale_num, signs[b], bd->qb + (int)hdr.scale_shift - x_shift
         );
     }
     k_clamp_out<<<(O + 255) / 256, 256>>>(d_accum, d_out, O);
@@ -188,9 +213,10 @@ int main(int argc, char **argv) {
     sha256_bytes((const uint8_t *)out_q24, (size_t)O * sizeof(int32_t), out_dig);
     printf("OUT_SHA256=");
     for (int i = 0; i < 32; ++i) printf("%02x", out_dig[i]);
-    printf(" out[0..3]=[%d,%d,%d,%d]\n", out_q24[0], out_q24[1], out_q24[2], out_q24[3]);
+    printf(" qx=%d out[0..3]=[%d,%d,%d,%d]\n", KFLO2_Q24_SHIFT - x_shift, out_q24[0], out_q24[1], out_q24[2], out_q24[3]);
 
-    cudaFree(d_u); cudaFree(d_mu); cudaFree(d_z); cudaFree(d_keys); cudaFree(d_taus); cudaFree(d_margin);
+    if (d_xi64) cudaFree(d_xi64);
+    cudaFree(d_u); cudaFree(d_mu); cudaFree(d_z); cudaFree(d_keys); cudaFree(d_taus); cudaFree(d_margin); cudaFree(d_xshift);
     cudaFree(d_x); cudaFree(d_A); cudaFree(d_B); cudaFree(d_tmp_r); cudaFree(d_accum); cudaFree(d_out);
     free(out_q24); free(in_raw); free(raw);
     return 0;
