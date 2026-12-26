@@ -1,0 +1,54 @@
+{
+  "git_rev_base": "b925e38",
+  "kf_linux_x86_64_execute_zero_fp": {
+    "total_insns": 1460,
+    "unique_mnemonics": 68,
+    "fp_arith_ops": 0,
+    "fp_hits": []
+  },
+  "kf_mcp_linux_x86_64_execute_zero_fp": {
+    "total_insns": 1460,
+    "unique_mnemonics": 68,
+    "fp_arith_ops": 0,
+    "fp_hits": []
+  },
+  "kflo2_cpu_linux_x86_64": {
+    "total_insns": 1765,
+    "unique_mnemonics": 88,
+    "fp_arith_ops": 0,
+    "fp_hits": []
+  },
+  "kflo2_cuda_sm89_sass": {
+    "kernels": [
+      "_Z11k_clamp_outPKlPij",
+      "_Z19k_lora_stage2_accumPKlPKiPljjlii",
+      "_Z13k_lora_stage1PKiS0_Pljji",
+      "_Z15k_eval_gate_q24PKiS0_S0_jjPi",
+      "_Z15k_normalize_q24PKiS0_jPi",
+      "_Z29k_compute_x_shift_and_rescalePKljPiS1_"
+    ],
+    "num_kernels": 6,
+    "total_sass_insns": 3424,
+    "unique_sass_opcodes": 71,
+    "fp_arith_ops": 0,
+    "fp_hits": []
+  },
+  "kflo2_arm64": {
+    "total_insns": 2009,
+    "unique_mnemonics": 90,
+    "fp_arith_ops": 0,
+    "fmov_lane_moves": 7
+  },
+  "kf_arm64_execute_zero_fp": {
+    "total_insns": 1083,
+    "unique_mnemonics": 72,
+    "fp_arith_ops": 0,
+    "fmov_lane_moves": 1
+  },
+  "kf_mcp_arm64_execute_zero_fp": {
+    "total_insns": 1083,
+    "unique_mnemonics": 72,
+    "fp_arith_ops": 0,
+    "fmov_lane_moves": 1
+  }
+}

@@ -38,7 +38,7 @@ typedef struct {
     int32_t  qb;             /* power-of-two quantization exponent for B (int32) */
     uint64_t off_keys;       /* offset in body to int32[n_keys * H] (Q24 unit keys) */
     uint64_t off_taus;       /* offset in body to int32[n_keys] (Q24 thresholds) */
-    uint64_t off_a;          /* offset in body to int32[H * R] */
+    uint64_t off_a;          /* offset in body to int32[I * R] */
     uint64_t off_b;          /* offset in body to int32[R * O] */
 } Kflo2BrickDesc;            /* 56 bytes */
 
@@ -206,8 +206,8 @@ static inline int64_t rshift_odd_i128(__int128 v, int sh) {
 }
 
 /* Pure-integer dynamic input exponent `x_shift` (0 FP ops: max-abs + clz64 bit-scan).
- * Maps arbitrary Q24 int64_t activations (e.g. L35_down_proj outlier channels > +-128)
- * into int32_t within +-2^30 without saturation (`qx = 24 - x_shift`).
+ * Maps arbitrary Q24 int64_t activations (including 0xffffffff and INT64_MAX/INT64_MIN)
+ * into int32_t within +-2^30 after odd-symmetric rounding without int32 wrap (`qx = 24 - x_shift`).
  */
 #ifdef __CUDACC__
 __host__ __device__
@@ -231,9 +231,9 @@ static inline int kflo2_compute_x_shift_i64(const int64_t *x_q24_i64, uint32_t I
         uint64_t av = (v < 0) ? ((uint64_t)(-(v + 1)) + 1ull) : (uint64_t)v;
         if (av > max_abs) max_abs = av;
     }
-    if (max_abs <= (1ull << 30)) return 0;
+    if (max_abs <= (1ull << 29)) return 0;
     int msb = 63 - clz_u64_int(max_abs);
-    return msb - 30;
+    return msb - 29;
 }
 
 #ifdef __CUDACC__

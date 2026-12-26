@@ -147,7 +147,7 @@ mod tests {
         *bad_p.last_mut().unwrap() ^= 1;
         assert!(kflo2::parse_and_verify(&bad_p).is_err());
 
-        // Outlier input x = [+239.0, -137.0] in Q24 int64 -> triggers dynamic qx = 23 (x_shift = 1)
+        // Outlier input x = [+239.0, -137.0] in Q24 int64 -> triggers dynamic qx = 22 (x_shift = 2; safe margin <= 2^30)
         let mut in_raw = Vec::new();
         in_raw.extend_from_slice(&q24.to_le_bytes());
         in_raw.extend_from_slice(&0i32.to_le_bytes()); // u
@@ -159,13 +159,28 @@ mod tests {
         let r_pos = kflo2::execute_zero_fp(&kf, &in_raw, Some(&[1])).unwrap();
         let r_neg = kflo2::execute_zero_fp(&kf, &in_raw, Some(&[-1])).unwrap();
         let r_zer = kflo2::execute_zero_fp(&kf, &in_raw, Some(&[0])).unwrap();
-        assert_eq!(r_pos.qx, 23);
+        assert_eq!(r_pos.qx, 22);
         assert!(r_pos.l1_sum > 0);
         assert_eq!(r_zer.l1_sum, 0);
         for (a, b) in r_pos.out_bytes.chunks_exact(4).zip(r_neg.out_bytes.chunks_exact(4)) {
             let va = i32::from_le_bytes([a[0], a[1], a[2], a[3]]);
             let vb = i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
             assert_eq!(vb, -va);
+        }
+
+        // M4 regression: 0xffffffff and i64::MAX must NOT round-overflow int32 and flip sign!
+        for extreme in [0xffff_ffff_i64, i64::MAX] {
+            let mut in_ext = Vec::new();
+            in_ext.extend_from_slice(&q24.to_le_bytes());
+            in_ext.extend_from_slice(&0i32.to_le_bytes());
+            in_ext.extend_from_slice(&0i32.to_le_bytes());
+            in_ext.extend_from_slice(&0i32.to_le_bytes());
+            in_ext.extend_from_slice(&extreme.to_le_bytes());
+            in_ext.extend_from_slice(&0i64.to_le_bytes());
+            let r_ext = kflo2::execute_zero_fp(&kf, &in_ext, Some(&[1])).unwrap();
+            let y0 = i32::from_le_bytes(r_ext.out_bytes[0..4].try_into().unwrap());
+            let y1 = i32::from_le_bytes(r_ext.out_bytes[4..8].try_into().unwrap());
+            assert!(y0 > 0 && y1 < 0, "int32 wrap sign flip on extreme={extreme}: y0={y0}, y1={y1}");
         }
     }
 }

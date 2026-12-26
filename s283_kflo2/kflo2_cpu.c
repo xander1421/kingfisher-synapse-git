@@ -4,9 +4,9 @@
  *   kflo2_cpu <bricks.kflo2> <input_state.bin> <out_delta.bin> [sign_override_csv]
  *
  * input_state.bin layout:
- *   int32[H] u_q24   (raw L_router unit activation in Q24)
+ *   int32[H] u_q24   (L2-normalized L_router activation in Q24)
  *   int32[H] mu_q24  (shared background centroid in Q24)
- *   int32[H] x_q24   (layer input activation in Q24)
+ *   int32[I] or int64[I] x_q24 (layer input activation in Q24)
  *
  * Output:
  *   Writes int32[O] delta_q24 to <out_delta.bin> and prints deterministic SHA-256 digest + margins.

@@ -1,0 +1,446 @@
+{
+  "device": "cuda",
+  "model_id": "Qwen/Qwen3-4B",
+  "gate_mode": "mean",
+  "vram_mib": 8198,
+  "mounted_bricks": [
+    "domain_a_linux",
+    "domain_b_mac",
+    "domain_c_concurrency",
+    "domain_d_traits_lifetimes"
+  ],
+  "sign_toggle_linux_cuda": {
+    "n": 50,
+    "warmup": 5,
+    "min_ms": 0.1768,
+    "median_ms": 0.1993,
+    "p95_ms": 0.3356,
+    "max_ms": 0.3766
+  },
+  "brick_c_concurrency": {
+    "gen0_mac": 1,
+    "solo_mac_mps": 5,
+    "solo_linux_cuda": {
+      "pass_count": 5,
+      "total": 8,
+      "target_fired_count": 7,
+      "pass_ids": [
+        "fc_c1_arc_mutex_t2",
+        "fc_c2_mpsc_t1",
+        "fc_c2_mpsc_t2",
+        "fc_c4_atomic_t1",
+        "fc_c4_atomic_t2"
+      ],
+      "median_tok_per_s": 34.64,
+      "tasks": [
+        {
+          "id": "fc_c1_arc_mutex_t1",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 35.31
+        },
+        {
+          "id": "fc_c1_arc_mutex_t2",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 33.96
+        },
+        {
+          "id": "fc_c2_mpsc_t1",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 33.45
+        },
+        {
+          "id": "fc_c2_mpsc_t2",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 31.58
+        },
+        {
+          "id": "fc_c3_scope_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 36.96
+        },
+        {
+          "id": "fc_c3_scope_t2",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 36.51
+        },
+        {
+          "id": "fc_c4_atomic_t1",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 32.12
+        },
+        {
+          "id": "fc_c4_atomic_t2",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 37.23
+        }
+      ]
+    },
+    "fleet_4brick_linux_cuda": {
+      "pass_count": 5,
+      "total": 8,
+      "target_fired_count": 7,
+      "pass_ids": [
+        "fc_c1_arc_mutex_t2",
+        "fc_c2_mpsc_t1",
+        "fc_c2_mpsc_t2",
+        "fc_c4_atomic_t1",
+        "fc_c4_atomic_t2"
+      ],
+      "median_tok_per_s": 35.55,
+      "tasks": [
+        {
+          "id": "fc_c1_arc_mutex_t1",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 36.39
+        },
+        {
+          "id": "fc_c1_arc_mutex_t2",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 35.08
+        },
+        {
+          "id": "fc_c2_mpsc_t1",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 37.77
+        },
+        {
+          "id": "fc_c2_mpsc_t2",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 36.92
+        },
+        {
+          "id": "fc_c3_scope_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 36.03
+        },
+        {
+          "id": "fc_c3_scope_t2",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 34.84
+        },
+        {
+          "id": "fc_c4_atomic_t1",
+          "active_bricks": [
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 34.46
+        },
+        {
+          "id": "fc_c4_atomic_t2",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_c_concurrency"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 33.23
+        }
+      ]
+    }
+  },
+  "brick_d_traits_lifetimes": {
+    "gen0_mac": 4,
+    "solo_mac_mps": 5,
+    "solo_linux_cuda": {
+      "pass_count": 6,
+      "total": 8,
+      "target_fired_count": 7,
+      "pass_ids": [
+        "fd_d1_life_t1",
+        "fd_d1_life_t2",
+        "fd_d2_dyn_t1",
+        "fd_d3_from_t1",
+        "fd_d3_from_t2",
+        "fd_d4_bound_t1"
+      ],
+      "median_tok_per_s": 38.3,
+      "tasks": [
+        {
+          "id": "fd_d1_life_t1",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 35.78
+        },
+        {
+          "id": "fd_d1_life_t2",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 38.88
+        },
+        {
+          "id": "fd_d2_dyn_t1",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 38.7
+        },
+        {
+          "id": "fd_d2_dyn_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 41.55
+        },
+        {
+          "id": "fd_d3_from_t1",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 36.82
+        },
+        {
+          "id": "fd_d3_from_t2",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 37.74
+        },
+        {
+          "id": "fd_d4_bound_t1",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 38.78
+        },
+        {
+          "id": "fd_d4_bound_t2",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 37.91
+        }
+      ]
+    },
+    "fleet_4brick_linux_cuda": {
+      "pass_count": 7,
+      "total": 8,
+      "target_fired_count": 6,
+      "pass_ids": [
+        "fd_d1_life_t1",
+        "fd_d1_life_t2",
+        "fd_d2_dyn_t1",
+        "fd_d3_from_t1",
+        "fd_d3_from_t2",
+        "fd_d4_bound_t1",
+        "fd_d4_bound_t2"
+      ],
+      "median_tok_per_s": 33.88,
+      "tasks": [
+        {
+          "id": "fd_d1_life_t1",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 32.67
+        },
+        {
+          "id": "fd_d1_life_t2",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 34.23
+        },
+        {
+          "id": "fd_d2_dyn_t1",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 31.23
+        },
+        {
+          "id": "fd_d2_dyn_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "rustc_ok": false,
+          "stage": "compile",
+          "tok_per_s": 33.87
+        },
+        {
+          "id": "fd_d3_from_t1",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 34.74
+        },
+        {
+          "id": "fd_d3_from_t2",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 33.89
+        },
+        {
+          "id": "fd_d4_bound_t1",
+          "active_bricks": [
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 32.83
+        },
+        {
+          "id": "fd_d4_bound_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "rustc_ok": true,
+          "stage": "ok",
+          "tok_per_s": 35.71
+        }
+      ]
+    }
+  },
+  "off_domain_france": {
+    "active_bricks": [],
+    "margins": {
+      "domain_a_linux": -0.1814,
+      "domain_b_mac": -0.0608,
+      "domain_c_concurrency": -1.6555,
+      "domain_d_traits_lifetimes": -0.1235
+    },
+    "text": "Paris."
+  },
+  "openai_multiturn": {
+    "active_bricks": [],
+    "reply": "KF-4070."
+  },
+  "four_brick_4way_kflo2": {
+    "active_both_l1": "15173937380",
+    "active_both_sha256": "04db48a6a8c4337ee595eec02f325fbc0477ce515cf6244ede23d23ab0ad8c25",
+    "active_non_zero": true,
+    "bricks": [
+      "domain_a_linux",
+      "domain_b_mac",
+      "domain_c_concurrency",
+      "domain_d_traits_lifetimes"
+    ],
+    "dormant_zero": true,
+    "layer_proj": "L35_down_proj",
+    "modes_passed": 6,
+    "modes_total": 6,
+    "odd_symmetry": true,
+    "ok": true,
+    "platforms": [
+      "rust_native",
+      "kflo2_cpu",
+      "cuda_ongpu",
+      "mac_arm64:macbox"
+    ],
+    "qx": 21,
+    "tamper_header_refused": true,
+    "tamper_payload_refused": true,
+    "x_max": 362,
+    "x_min": -154
+  }
+}

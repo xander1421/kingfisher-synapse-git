@@ -233,9 +233,9 @@ fn compute_x_shift_i64(xs: &[i64]) -> i32 {
         let av = v.unsigned_abs();
         if av > max_abs { max_abs = av; }
     }
-    if max_abs <= (1u64 << 30) { return 0; }
+    if max_abs <= (1u64 << 29) { return 0; }
     let msb = 63 - (max_abs.leading_zeros() as i32);
-    msb - 30
+    msb - 29
 }
 
 fn read_i32_slice(buf: &[u8], off: u64, count: usize) -> Vec<i32> {

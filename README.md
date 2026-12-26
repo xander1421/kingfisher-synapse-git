@@ -2,24 +2,27 @@
 
 **Deterministic, hot-swappable neural skill bricks (`.kfbrick`) with zero-float cross-ISA verification (`memcmp == 0` across Rust, Linux x86-64 C, NVIDIA CUDA SASS, and Apple Silicon ARM64).**
 
-Freeze one BF16 anchor model (`Qwen/Qwen3-4B`), train compact upper-half MLP skill bricks independently on heterogeneous hardware (Linux CUDA + Mac M4 Pro Metal MPS), merge them with **zero retraining**, toggle any brick into **negative memory (`sign = -1`) in < 1 ms**, and verify exact integer-only arithmetic bit-for-bit across CPUs and GPUs.
+- **Technical Paper (PDF):** [paper/kingfisher_synapse_git.pdf](paper/kingfisher_synapse_git.pdf) (arXiv LaTeX source & reproducible data in [`paper/`](paper/))
+- **Blind-Audited Receipts:** Pre-registered confirmatory logs, dual blind V21 audits, and reproducible benchmark scripts (`paper/scripts/`)
+
+Freeze one BF16 anchor model (`Qwen/Qwen3-4B`), train compact upper-half MLP skill bricks independently on heterogeneous hardware (Linux CUDA + Mac M4 Pro Metal MPS), merge them with **zero retraining**, toggle any brick into **negative memory (`sign = -1`) in 0.20 ms median**, and verify exact integer-only adapter arithmetic bit-for-bit across CPUs and GPUs.
 
 ---
 
-## Verified Receipts (`449cc7f` / `79f9938`)
+## Verified Receipts (`paper/data/*.json`, `79f9938`, `df41ceb`)
 
 Every number below was measured live on real `Qwen/Qwen3-4B` BF16 weights and real compiler-verified Rust tasks (zero simulation, zero synthetic stubs):
 
 | Property | Verified Measurement | Source / Audit |
 |---|---|---|
-| **Zero-FP Cross-ISA Determinism** | **4-way `memcmp == 0`** (`rust_native == kflo2_cpu == cuda_ongpu == mac_arm64`) on `6/6` sign modes (`+A+B`, `+A`, `+B`, `0`, `+A-B`, `-A-B`) | Live `demo.sh` (`449cc7f`), `L35_down_proj` real outliers `[-141, +251]`, `qx=23`, `L1=11,458,389,988` |
-| **FP64 Precision Across All 51 Projections** | **`51/51 < 1e-5`** (global max FP64 error **`1.41e-6`**; `L35_down_proj` outlier `0.333 -> 1.41e-6` via pure-integer `clz64` dynamic `qx`) | `s283_kflo2/` (`449cc7f`), `306/306` 3-way `memcmp == 0` |
-| **Zero Floating-Point Arithmetic Opcodes** | **`0` FP arithmetic ops** across Linux C (`objdump`), CUDA SASS (`cuobjdump`), Mac ARM64 C (`otool`), Linux Rust `execute_zero_fp` (`objdump`), and Mac ARM64 Rust `execute_zero_fp` (5 NEON integer `fmov xN, dN` lane moves only) | Opcode census (`449cc7f`) |
-| **Header + Payload Tamper Refusal** | 1-bit header flip (`scale_shift` byte 24) & 1-bit payload flip refused (`rc=2`) on **all 4 engines**; bad `.kfbrick` SHA-256 refused at mount | `s283_kflo2/kflo2_common.h`, `kf-rs/src/kflo2.rs` |
-| **Zero-Retrain Cross-OS Federation (V21 Virgin 3-Seed)** | `FED [Linux CUDA A + Mac MPS B]` beat Gen 0 (`30 -> 57/96`, clustered `p = 0.0014`) and beat both solo bricks on `3/3` seeds (`A=40`, `B=47`, `FED=57`) | Exact 6/6 convergence by two blind no-stake audits: `REVIEW_RSI_V21_CLAUDE_AUDIT.md`, `REVIEW_RSI_V21_GEMINI_AUDIT.md` (`79f9938`) |
-| **Symmetric Double-Dissociation Negative Memory** | `(+A, -B)`: A kept `23/48` (`96%`), B crushed `33 -> 10/48`; `(-A, +B)`: B kept `32/48` (`97%`), A crushed `24 -> 1/48`; exact `3/3` dormant revert | V21 C4 PASS (`79f9938`) |
-| **Hot Sign Toggle & Off-Domain Abstention** | **`0.01–0.33 ms`** Linux / **`0.60–1.17 ms`** Mac sign toggle; **`IMM 60/60`** + **`OFF 30/30`** (`100%` clean abstain); identical off-domain margins (`-0.1816 / -0.0612`) on Linux CUDA & Mac M4 Pro MPS | Live `kf serve` (`449cc7f`) + V21 (`79f9938`) |
-| **Compiler-Verified Forged Bricks (C & D)** | **Brick C (`domain_c_concurrency`)**: `TEST 1 -> 5/8` (`fired=7/8`, `135.74s` MPS EWC); **Brick D (`domain_d_traits_lifetimes`)**: `TEST 4 -> 5/8` (`fired=8/8`, `194.36s` MPS EWC); **both `IMM 20/20` (`abs 20`) & `OFF 10/10` (`abs 10`)** | `kf_brick_forge.py` + `sandbox_v2.py` (`bricks/*.report.json`) |
+| **Zero-FP Cross-ISA Determinism (Dual-Firing)** | **306/306 4-way `memcmp == 0`** (`rust_native == kflo2_cpu == cuda_ongpu == kflo2_arm64`) on `51 projections × 6 sign modes` with **both** Brick A & Brick B non-vacuously firing (`v21_comp_04_a04_b04`, `[-138, +247]`, `qx=22`) | `paper/data/kflo2_all51_4way_verified.json` |
+| **FP64 Precision Across All 51 Projections** | **`51/51 < 1e-5`** (global max FP64 error **`1.462e-6`** vs legacy `0.3574`, **`245,000×`** reduction via overflow-safe pure-integer `clz64` dynamic `qx`) | `paper/scripts/bench_all51_4way.py`, `s283_kflo2/` |
+| **Zero Floating-Point Arithmetic Opcodes** | **`0` FP arithmetic ops** across Linux `kf`/`kf-mcp` (`1,460` insns), Linux `kflo2_cpu` (`1,765` insns), NVIDIA CUDA SASS (**all 6 kernels**, `3,424` insns / `71` unique ops), Mac `kflo2_arm64` (`2,009` insns, `7` non-arith `fmov`), Mac Rust (`1,083` insns, `1` non-arith `fmov`) | `paper/data/opcode_audit_verified.json` |
+| **Header + Payload Tamper Refusal** | 1-bit header flip (`scale_shift` byte 24) & 1-bit payload flip refused (`rc=2`) on **all 4 engines** (`51/51`); bad `.kfbrick` SHA-256 refused at mount | `s283_kflo2/kflo2_common.h`, `kf-rs/src/kflo2.rs` |
+| **Zero-Retrain Cross-OS Federation (V21 Virgin 3-Seed)** | `FED [Linux CUDA A + Mac MPS B]` beat Gen 0 (`30 -> 57/96`, task-clustered `p = 0.0014`) and beat both solo bricks on `3/3` seeds (`A=40`, `B=47`, `FED=57`); strict V21 verdict honestly archived as `HONEST_FAIL` | Exact 6/6 convergence by two blind no-stake audits: `REVIEW_RSI_V21_CLAUDE_AUDIT.md`, `REVIEW_RSI_V21_GEMINI_AUDIT.md` (`79f9938`) |
+| **Symmetric Double-Dissociation Negative Memory** | `(+A, -B)`: A kept `23/48` (`95.8%` of FED), B crushed `34 -> 10/48` (`p=1.2e-7`); `(-A, +B)`: B kept `32/48` (`97.0%` of FED), A crushed `23 -> 1/48` (`p=3.0e-6`); exact `3/3` dormant revert | V21 C4 CONDITIONAL_PASS (`79f9938`) |
+| **Hot Sign Toggle & Off-Domain Abstention** | **`0.199 ms` median** (`min=0.177`, `p95=0.336`, `N=50` steady-state Linux CUDA); **`IMM 60/60`** + **`OFF 30/30`** (`100%` clean fixed-probe abstain) | `paper/data/fleet_4brick_verified.json` |
+| **Live 4-Brick Cross-OS Fleet (A+B+C+D)** | **Brick C (`domain_c_concurrency`)**: `1 -> 5/8` solo Mac, **`5/8`** solo CUDA, **`5/8`** 4-brick CUDA fleet; **Brick D (`domain_d_traits_lifetimes`)**: `4 -> 5/8` solo Mac, **`6/8`** solo CUDA, **`7/8`** 4-brick CUDA fleet; `0/4` off-domain fires; 4-brick 4-way `memcmp == 0` | `paper/data/fleet_4brick_verified.json`, `bricks/*.report.json` |
 | **Zero-Dependency Rust Footprint** | Pure `std` Rust (`0` external crates): `kf` CLI/daemon (serving `/`, `/studio`, REST, OpenAI `/v1/chat/completions`, Forge supervisor) + `kf-mcp` 5-tool stdio server; compiles in ~2s | `kf-rs/Cargo.toml` |
 
 ### Honest Known Limits (Pre-Registered Falsifiers)

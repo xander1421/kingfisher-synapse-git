@@ -1,0 +1,344 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\definecolor{kfPine}{HTML}{0B6E55}
+\definecolor{kfBlue}{HTML}{1952C4}
+\definecolor{kfRed}{HTML}{B42318}
+\definecolor{kfMuted}{HTML}{475467}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=kfBlue,
+  citecolor=kfPine,
+  urlcolor=kfBlue,
+  pdftitle={Kingfisher Synapse-Git: Cross-ISA Zero-Float Adapter Verification, Zero-Retrain Cross-OS Federation, and Sub-Millisecond Surgical Negative Memory for Frozen Language Models},
+  pdfauthor={Alexandru Pruteanu}
+}
+
+\title{\textbf{Kingfisher Synapse-Git: Cross-ISA Zero-Float Adapter Verification, Zero-Retrain Cross-OS Federation, and Sub-Millisecond Surgical Negative Memory for Frozen Language Models}}
+
+\author{
+  Alexandru Pruteanu\\
+  Independent Researcher\\
+  \texttt{alexpruteanu@hotmail.com}\\
+  \small Code, Verification Harness \& Blind Audits: \url{https://github.com/xander1421/kingfisher-synapse-git}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Deploying modular, independently trained LoRA adapters over a frozen language model exposes three intertwined systems gaps: (i) floating-point non-determinism across heterogeneous CPUs and GPUs prevents bit-exact verification of adapter execution; (ii) merging independently trained skills without joint retraining risks catastrophic interference or off-domain drift; and (iii) reversing a faulty or deprecated skill typically requires checkpoint redeployment or retraining. We present \textbf{Kingfisher Synapse-Git}, an open pure-\texttt{std} Rust runtime (zero external crates), compiler-verified brick forge, and pure-integer adapter verification engine (\texttt{S283 KFLO v2}) built around a frozen BF16 \texttt{Qwen/Qwen3-4B} anchor. Rather than claiming whole-transformer integer execution, \texttt{S283 KFLO v2} targets the swappable adapter routing and upper-half MLP delta layer (\texttt{L19--L35}) using exact integer square-root normalization, shift-subtract 128-bit division (preventing \texttt{nvcc} floating-point reciprocal lowering), pure-integer \texttt{clz64} dynamic input exponents with overflow-safe \texttt{int32} margin, odd-symmetric 128-bit rounding, and FIPS 180-4 SHA-256 header-and-payload verification. Across all 51 MLP projections (\texttt{L19--L35} $\times$ \{\texttt{gate}, \texttt{up}, \texttt{down}\}) on real dual-firing \texttt{Qwen/Qwen3-4B} activations (where \emph{both} bricks fire non-vacuously with outlier channels up to $[-138.0, +247.0]$), \texttt{S283 KFLO v2} executes with \textbf{0 floating-point arithmetic opcodes} across Rust \texttt{std}, Linux x86-64 C, ON-GPU NVIDIA CUDA SASS (6 kernels), and Apple Silicon ARM64, achieves \textbf{306/306 four-way \texttt{memcmp == 0}} bit equality across 6 sign modes, cuts worst-case FP64 error on \texttt{L35\_down\_proj} from $0.3574$ (fixed-Q24 clipping) to $1.462 \times 10^{-6}$ (\textbf{51/51 $< 10^{-5}$}), and refuses 1-bit header or payload corruption (\texttt{rc = 2}). To enforce scientific rigor, we archive a pre-registered 3-seed cross-OS confirmatory study (Linux NVIDIA CUDA + Apple M4 Pro Metal MPS) verbatim alongside two independent blind hostile audits---explicitly reporting its overall \texttt{HONEST\_FAIL} on four strict thresholds while demonstrating rigorously verified gains: zero-retrain cross-OS federation beats base (\texttt{30 $\to$ 57/96}, post-hoc task-clustered $p = 0.0014$) with \texttt{100\%} fixed-probe abstention (\texttt{IMM 60/60}, \texttt{OFF 30/30}), and flipping an adapter's sign to $-1$ executes symmetric double-dissociation negative memory in \texttt{0.20 ms} median (\texttt{p95 = 0.34 ms}, $N = 50$ on Linux CUDA) while retaining \texttt{96--97\%} of federated accuracy (\texttt{94--100\%} of solo accuracy) on the adjacent brick. Finally, we validate post-hoc engineering extensions in a live 4-brick cross-OS production fleet (adding compiler-verified Concurrency and Lifetimes/Traits bricks) against matched solo-CUDA controls, confirming zero cross-brick regression (\texttt{5/8} vs.\ \texttt{5/8} solo CUDA; \texttt{7/8} vs.\ \texttt{6/8} solo CUDA on $N=8$) and zero off-domain firing.
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+% ============================================================================
+
+Parameter-efficient adaptation via low-rank adapters (LoRA)~\citep{hu2021lora} and multi-adapter serving systems such as S-LoRA~\citep{sheng2023slora} and vLLM~\citep{kwon2023vllm} have made it practical to host many specialized skills over a single frozen foundation model. More recently, modular domain-expert architectures such as FlexOlmo~\citep{shi2025flexolmo} have demonstrated that independently trained experts over a frozen anchor enable flexible data governance and exact opt-out without retraining. Simultaneously, recent work on LLM inference reproducibility~\citep{he2025nondeterminism} has highlighted how floating-point reduction order and hardware differences cause silent run-to-run divergence even under greedy decoding.
+
+Yet combining \emph{cross-hardware determinism}, \emph{zero-retrain heterogeneous federation}, and \emph{sub-millisecond skill rollback} remains largely unaddressed in a single verifiable systems stack:
+\begin{enumerate}
+  \item \textbf{Cross-ISA floating-point drift:} Even when a frozen base model is pinned, evaluating LoRA routing and projection deltas in IEEE-754 floating point across x86-64 CPUs, NVIDIA CUDA GPUs, and Apple Silicon GPUs introduces last-bit rounding divergence, complicating reproducible evaluations, decentralized verification, and regulated audits.
+  \item \textbf{Catastrophic forgetting and cross-OS merging:} Training adapters independently on distinct machines (e.g., Linux CUDA and macOS Metal MPS) with zero shared task data requires a routing mechanism that abstains cleanly off-domain and prevents silent interference when bricks are mounted together.
+  \item \textbf{Surgical rollback / negative memory:} Simply disabling an adapter (\texttt{sign = 0}) restores base behavior, whereas task-vector negation~\citep{ilharco2022taskarithmetic} offers a path to actively suppress a learned behavior---provided negation is mathematically odd-symmetric and does not collapse adjacent mounted adapters.
+\end{enumerate}
+
+\textbf{Scope and non-claims.} We are explicit about architectural scope. In the live serving daemon (\texttt{kf serve}), the frozen \texttt{Qwen/Qwen3-4B}~\citep{qwen2025qwen3} anchor runs in BF16 PyTorch on CUDA or Metal MPS (median $33.9\text{--}38.3\text{ tok/s}$ on RTX 4070 Ti SUPER in our 4-brick benchmark). Our zero-float engine (\texttt{S283 KFLO v2}) provides bit-identical cross-ISA execution and cryptographic integrity verification specifically for the \emph{modular adapter routing and upper-half MLP delta layer} (\texttt{L19--L35}), not the full 36-layer transformer forward pass. Furthermore, our empirical evaluation focuses on compiler-verified Rust repair tasks and fixed off-domain/immortal probes rather than open-ended prose generation.
+
+\textbf{Summary of contributions.}
+\begin{itemize}
+  \item \textbf{Zero-float cross-ISA adapter engine (\texttt{S283 KFLO v2}, Section~\ref{sec:kflo2}):} A deterministic fixed-point integer specification and four independent implementations (pure-\texttt{std} Rust, Linux x86-64 C, ON-GPU NVIDIA CUDA, Apple Silicon ARM64) containing \textbf{0 floating-point arithmetic opcodes}, featuring pure-integer \texttt{clz64} dynamic input exponents that eliminate outlier clipping ($0.3574 \to 1.462 \times 10^{-6}$ max FP64 error across all 51 projections on dual-firing activations) and achieving \textbf{306/306 non-vacuous four-way \texttt{memcmp == 0}} bit equality with 1-bit tamper refusal (\texttt{rc = 2}).
+  \item \textbf{Self-abstaining \texttt{.kfbrick} architecture with surgical negative memory (Section~\ref{sec:arch}):} Frozen BF16 anchor (\texttt{L0--L18}), upper-half MLP LoRA bricks (\texttt{L19--L35}) trained via Online-EWC~\citep{kirkpatrick2017ewc} and Dual-KL regularization from compiler-verified self-discovery~\citep{zelikman2022star}, calibrated unit-sphere \texttt{L18} keys with active-only Voronoi cross-brick guarding, and \texttt{0.20 ms} median tri-state sign toggles ($\{-1, 0, +1\}$).
+  \item \textbf{Pre-registered confirmatory study with dual blind hostile audits (Section~\ref{sec:v21}):} We commit immutable falsifiers (\texttt{C0--C5}) before execution, archive all 519 passing solutions verbatim, report the resulting overall \texttt{HONEST\_FAIL} transparently alongside task-clustered and false-pass-filtered re-analyses from two independent blind auditors, and document both what holds rigorously (federation over base, symmetric double-dissociation negative memory, 100\% fixed-probe abstention, zero-FP bit equality) and what remains open (single-prompt multi-domain co-activation).
+  \item \textbf{Post-V21 hardening, 4-brick live fleet, and zero-dependency production runtime (Section~\ref{sec:prod}):} We resolve the V21 \texttt{L35\_down\_proj} outlier clipping failure and an \texttt{int32} rounding-overflow corner case, evaluate (and honestly reject as default) windowed \texttt{L18} gating, forge two additional Mac MPS bricks verified against matched solo-CUDA controls inside a live 4-brick Linux CUDA fleet, and ship a hardened pure-\texttt{std} Rust daemon, 5-tool MCP server, Brick Studio UI, and reproducible verification harness.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_architecture.pdf}
+  \caption{\textbf{Kingfisher Synapse-Git architecture.} A SHA-256-pinned project manifest (\texttt{kf.toml}) mounts independently trained \texttt{.kfbrick} upper-half MLP LoRA modules (\texttt{L19--L35}) behind a frozen BF16 anchor (\texttt{Qwen/Qwen3-4B}) and an \texttt{L18} centered unit-sphere Voronoi gate. Mounted bricks and real Q24 \texttt{int64} layer activations pack into a \texttt{.kflo2} binary verified bit-for-bit (\texttt{memcmp == 0}) across four zero-FP engines.}
+  \label{fig:arch}
+\end{figure}
+
+% ============================================================================
+\section{Related Work}
+% ============================================================================
+
+\textbf{Modular adaptation and model merging.} LoRA~\citep{hu2021lora} freezes pretrained weights and trains low-rank projections $W + \frac{\alpha}{r} A B$. Multi-tenant serving engines such as S-LoRA~\citep{sheng2023slora} and vLLM~\citep{kwon2023vllm} batch hundreds of adapters in floating point but assume caller-specified routing without neural abstention or cross-ISA bit equality. Task arithmetic~\citep{ilharco2022taskarithmetic} showed that subtracting fine-tuned weight deltas suppresses targeted capabilities; Kingfisher realizes task negation dynamically at inference time via an odd-symmetric integer sign multiplier $s_m \in \{-1, 0, +1\}$ without modifying stored weights. FlexOlmo~\citep{shi2025flexolmo} introduced independently trained domain experts with data opt-out over a frozen anchor; Kingfisher complements this direction by focusing on lightweight ($\approx 58\text{ MiB}$) rank-16 upper-MLP LoRA bricks trained across heterogeneous OS/accelerator stacks (CUDA and Metal MPS), adding active-only Voronoi routing guards, active $-1$ negative memory, and zero-float cross-ISA verification.
+
+\textbf{Continual learning and verifier-driven self-improvement.} Elastic Weight Consolidation (EWC)~\citep{kirkpatrick2017ewc} constrains parameter drift via diagonal Fisher information, while STaR~\citep{zelikman2022star} bootstraps reasoning from self-generated verified trajectories. Kingfisher combines compiler-verified self-discovery (using an isolated \texttt{rustc} sandbox with zero external teacher models) with Online-EWC and Dual-KL regularization on base logits so frozen anchor capabilities remain undisturbed.
+
+\textbf{Deterministic LLM inference.} \citet{he2025nondeterminism} demonstrated that dynamic batch-size reductions in GPU kernels drive run-to-run LLM nondeterminism even at temperature zero, proposing batch-invariant floating-point kernels. Our \texttt{S283 KFLO v2} engine addresses an orthogonal axis: \emph{cross-ISA} determinism across distinct silicon architectures (x86-64 CPU, NVIDIA CUDA, Apple Silicon ARM64) by eliminating IEEE-754 floating-point arithmetic altogether from adapter gating and projection computation.
+
+% ============================================================================
+\section{System Architecture and Zero-Float Arithmetic}
+\label{sec:arch}
+% ============================================================================
+
+\subsection{Frozen Anchor, Upper-Half \texttt{.kfbrick} Modules, and L18 Voronoi Routing}
+
+Kingfisher fixes a pretrained BF16 anchor model (\texttt{Qwen/Qwen3-4B}, $L = 36$ layers, hidden dimension $H = 2560$, MLP intermediate width $I_{\text{mlp}} = 9728$). Layers \texttt{L0--L18} remain permanently frozen. Each \texttt{.kfbrick} skill module $m$ stores:
+\begin{itemize}
+  \item Upper-half SwiGLU MLP LoRA factors $(A_{m,\ell,p} \in \mathbb{R}^{I \times r}, B_{m,\ell,p} \in \mathbb{R}^{r \times O})$ for $\ell \in \{19, \dots, 35\}$ and $p \in \{\texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj}\}$ ($51$ projections total, $r = 16$, $\alpha = 32.0$, $\approx 58\text{ MiB}$ on disk).
+  \item A set of $K_m$ unit-sphere centroid keys $k_{m,j} \in \mathbb{S}^{H-1}$ extracted at router layer $\ell_r = 18$, per-key cosine thresholds $\tau_{m,j} \in \mathbb{R}$, and a shared anchor centroid $\mu_{\text{bg}} \in \mathbb{R}^H$ computed as the mean L2-normalized \texttt{L18} state over 12 fixed Rust completion-KL anchor prompts (\texttt{DEDICATED\_V9\_KL\_RUST\_SOURCES}, disjoint from all repair benchmarks). Thresholds $\tau_{m,j}$ are calibrated against a 20-prompt negative set combining 8 generic English prompts (\texttt{BG\_CALIB\_TEXTS}) and those 12 Rust anchor prompts.
+  \item A tri-state runtime sign flag $s_m \in \{-1, 0, +1\}$ and provenance metadata (source host, SHA-256 digest).
+\end{itemize}
+
+Given a prompt's \texttt{L18} hidden states $h \in \mathbb{R}^{T \times H}$, the router strips the final \texttt{tail\_strip} $= 12$ chat-template suffix tokens (\texttt{DEFAULT\_PROMPT\_TAIL\_STRIP} in \texttt{kfbrick\_scaled.py}), mean-pools and L2-normalizes $\bar{h} = \frac{1}{T'}\sum_{t=1}^{T'} h_t$ to obtain $\hat{u} = \bar{h}/\|\bar{h}\|_2 \in \mathbb{S}^{H-1}$, and computes the centered unit vector and brick activation margin:
+\begin{equation}
+  z = \frac{\hat{u} - \mu_{\text{bg}}}{\|\hat{u} - \mu_{\text{bg}}\|_2}, \qquad
+  \gamma_m(\hat{u}) = \max_{1 \le j \le K_m} \Bigl( z^\top k_{m,j} - \tilde{\tau}_{m,j} \Bigr).
+  \label{eq:gate}
+\end{equation}
+To prevent cross-brick collisions during zero-retrain multi-brick mounting without coupling standalone baselines, \texttt{ScaledMultiBrickRouter} applies an \textbf{active-only Voronoi guard} over currently active bricks $\mathcal{A} = \{m' : s_{m'} \ne 0\}$:
+\begin{equation}
+  \tilde{\tau}_{m,j} = \max\Bigl(\tau_{m,j},\; \max_{\substack{m' \in \mathcal{A},\, m' \ne m \\ 1 \le j' \le K_{m'}}} k_{m,j}^\top k_{m',j'}\Bigr).
+  \label{eq:voronoi}
+\end{equation}
+In the PyTorch runtime, a brick $m \in \mathcal{A}$ fires iff $\gamma_m(\hat{u}) > 0$ (selecting at most top-$k = 2$ bricks by margin). When $s_m = 0$ (dormant), brick $m$ is excluded from $\mathcal{A}$ and emits zero delta, guaranteeing exact identity with the base anchor. When $s_m = -1$ (negative memory), the router still fires on the brick's matched domain ($\gamma_m(\hat{u}) > 0$) and injects the negated residual delta $-\frac{\alpha}{r} x A_{m,\ell,p} B_{m,\ell,p}$ into each active projection. Toggling $s_m$ updates a scalar runtime flag without mutating model weights, measuring \textbf{0.199 ms median} (\texttt{min = 0.177 ms}, \texttt{p95 = 0.336 ms}, $N = 50$ steady-state calls on Linux CUDA; \texttt{paper/data/\allowbreak fleet\_4brick\_verified.json}).
+
+\subsection{Compiler-Verified Wake--Sleep Brick Forging}
+
+To forge a new brick with zero external teacher models (\texttt{kf\_brick\_forge.py}), the system runs a Wake--Sleep cycle over a domain corpus partitioned into disjoint \texttt{discover} and held-out \texttt{test} splits:
+\begin{enumerate}
+  \item \textbf{Wake (Self-Discovery):} Every candidate fix generated by the frozen anchor (greedy pass, compiler-diagnostic hypothesis batching, and span-localized single-line repair) is verified live by \texttt{rustc} inside \texttt{sandbox\_v2.py} (on Linux, both \texttt{rustc} and the compiled binary run under \texttt{bwrap} namespace isolation with zero network/home access; on macOS, \texttt{rustc} runs directly with CPU/file-size limits while binary execution runs under a \texttt{sandbox-exec} Seatbelt denylist profile without \texttt{RLIMIT\_AS}/\texttt{RLIMIT\_NPROC}). Verified solutions are expanded with compiler-reverified alpha-renamed identifier variants.
+  \item \textbf{Sleep (Online-EWC + Dual-KL):} Only upper-half LoRA parameters $(A, B)$ are updated while \texttt{L0--L18} stay frozen, combining supervised cross-entropy on verified trajectories with diagonal-Fisher EWC~\citep{kirkpatrick2017ewc} across cycles and KL divergence penalties against frozen base logits on both generic English and dedicated Rust completion anchors.
+  \item \textbf{Calibration and Gated Atomic Save:} \texttt{L18} keys $k_{m,j}$ and thresholds $\tau_{m,j}$ are calibrated against the 20-prompt negative set (8 generic English + 12 Rust KL prompts). The forge evaluates held-out \texttt{test}, immortal retention (\texttt{IMM 20/20}), and off-domain abstention (\texttt{OFF 10/10}), refusing to publish (exit code \texttt{2}) if any gate regresses and writing atomically via temporary file replacement on pass.
+\end{enumerate}
+
+\subsection{Zero-Float Cross-ISA Engine (\texttt{S283 KFLO v2})}
+\label{sec:kflo2}
+
+To eliminate cross-ISA floating-point divergence in adapter routing and projection deltas, \texttt{S283 KFLO v2} compiles one or more \texttt{.kfbrick} modules for a target layer projection into a self-contained binary (\texttt{KFL2} v2) with a 64-byte header, 56-byte per-brick descriptors, and Q24/power-of-two quantized integer arrays. Integrity is checked prior to execution via embedded FIPS 180-4 SHA-256~\citep{nist2015sha256} over header bytes $[0..32)$ concatenated with payload bytes $[64..\text{EOF})$, together with strict descriptor bounds, 4-byte offset alignment, sign range ($s_m \in \{-1, 0, +1\}$), and exponent range ($q_a, q_b \in [-32, 48]$) checks.
+
+Every arithmetic step executes exclusively in signed/unsigned integer instructions across four independent codebases (\texttt{kf-rs/src/kflo2.rs}, \texttt{s283\_kflo2/kflo2\_cpu.c}, \texttt{s283\_kflo2/kflo2\_cuda.cu}, and Apple ARM64 \texttt{kflo2\_arm64}), following Figure~\ref{alg:kflo2}.
+
+\begin{figure}[t]
+\centering
+\small
+\begin{tabularx}{\textwidth}{X}
+\toprule
+\textbf{Specification: \texttt{S283 KFLO v2} Zero-Float Adapter Routing and Multi-Brick Projection} \\
+\midrule
+\textbf{Input:} Verified \texttt{KFL2} binary, Q24 \texttt{int32} L2-normalized state $\hat{u}_{q24} \in \mathbb{Z}^H$ and centroid $\mu_{q24} \in \mathbb{Z}^H$, Q24 \texttt{int64} input $x_{q24} \in \mathbb{Z}^I$, signs $\{s_m\}_{m=1}^M \subset \{-1, 0, +1\}$. \\
+\textbf{Output:} Q24 \texttt{int32} output delta $y_{q24} \in \mathbb{Z}^O$ (bit-identical across x86-64, CUDA, ARM64, and Rust \texttt{std}). \\[3pt]
+1.\ \textbf{Dynamic input shift (0 FP):} $M_x \gets \max_i |x_{q24,i}|$;\; if $M_x \le 2^{29}$ (incl.\ $M_x = 0$) then $x_{\text{shift}} \gets 0$ else $x_{\text{shift}} \gets (63 - \mathrm{clz64}(M_x)) - 29$;\; $q_x \gets 24 - x_{\text{shift}}$. \\
+2.\ $\tilde{x}_i \gets \mathrm{rshift\_odd}_{128}(x_{q24,i},\, x_{\text{shift}}) \in \texttt{int32}$ for $i = 1 \dots I$ (guaranteed $|\tilde{x}_i| \le 2^{30} < 2^{31}$). \\
+3.\ \textbf{Integer unit-sphere normalization:} $d_j \gets \hat{u}_{q24,j} - \mu_{q24,j}$;\; $N \gets \mathrm{isqrt}_{128}\!\left(\sum_{j=1}^H |d_j|^2\right)$. \\
+4.\ $z_j \gets \mathrm{sgn}(d_j)\,\mathrm{udiv}_{128/64}\!\left((|d_j| \ll 24) + (N \gg 1),\, N\right)$ for $j = 1 \dots H$ (0 if $N = 0$). \\
+5.\ Initialize $y_{\text{acc}} \gets \mathbf{0} \in \texttt{int64}^O$. \\
+6.\ \textbf{For} each brick $m = 1 \dots M$ with $s_m \ne 0$: \\
+7.\ \quad $\gamma_m \gets \max_{1 \le k \le K_m}\!\left(\mathrm{rshift\_odd}_{128}\!\left(\sum_{j=1}^H z_j K_{m,k,j},\, 24\right) - \tilde{\tau}_{m,k}\right)$. \\
+8.\ \quad \textbf{If} $\gamma_m > 0$: \\
+9.\ \qquad $h_r \gets \sum_{i=1}^I \tilde{x}_i A_{m,i,r} \in \texttt{int128}$ for $r = 1 \dots R$. \\
+10.\ \qquad $t_o \gets \sum_{r=1}^R \mathrm{rshift\_odd}_{128}(h_r,\, q_a)\, B_{m,r,o} \in \texttt{int128}$ for $o = 1 \dots O$. \\
+11.\ \qquad $y_{\text{acc},o} \gets y_{\text{acc},o} + s_m \cdot \mathrm{rshift\_odd}_{128}\!\left(t_o \cdot \mathrm{scale\_num}_m,\, q_x + q_b + \mathrm{scale\_shift} - 24\right)$. \\
+12.\ \textbf{Return} $\mathrm{clamp}_{\texttt{int32}}(y_{\text{acc}})$. \\
+\bottomrule
+\end{tabularx}
+\caption{\textbf{Deterministic pure-integer execution specification of \texttt{S283 KFLO v2}.} Every step executes with zero floating-point arithmetic opcodes across four independent implementations.}
+\label{alg:kflo2}
+\end{figure}
+
+Three integer systems design choices in Figure~\ref{alg:kflo2} warrant emphasis:
+\begin{enumerate}
+  \item \textbf{Overflow-safe pure-integer \texttt{clz64} dynamic input scaling:} Transformer MLP inputs on deep \texttt{down\_proj} layers exhibit outlier channels (up to $[-138, +247]$ on V21 \texttt{v21\_comp\_04} and $[-154, +362]$ on \texttt{AuditTrail}) that overflow signed 32-bit Q24 ($\pm 128.0$). Computing $x_{\text{shift}} = (63 - \mathrm{clz64}(M_x)) - 29$ for $M_x > 2^{29}$ via hardware bit-scan (\texttt{\_\_clzll} on CUDA, \texttt{\_\_builtin\_clzll} in C, \texttt{u64::leading\_zeros} in Rust) preserves dynamic range without saturation across all $2^{64}$ possible \texttt{int64} inputs: because $|\tilde{x}_i| \le 2^{30} < 2^{31}$ even after upward tie rounding (including extreme inputs \texttt{0xffffffff} and \texttt{INT64\_MAX}, regression-tested in \texttt{kf-rs/src/lib.rs}), casting to \texttt{int32} can never wrap or flip sign. Discarding $x_{\text{shift}}$ least-significant input bits costs $\approx 2^{-q_x}$ input resolution ($q_x = 22 \Rightarrow 2^{-22} \approx 2.4 \times 10^{-7}$).
+  \item \textbf{Shift-subtract 128-by-64 division (\texttt{udiv\_u128\_u64}):} Standard compiler lowering of 64/128-bit division on NVIDIA CUDA emits \texttt{MUFU.RCP} and \texttt{FMUL} floating-point reciprocal helpers in SASS. Replacing compiler division with an explicit 128-iteration restoring shift-subtract loop eliminates every floating-point opcode from all 6 compiled CUDA SASS kernels.
+  \item \textbf{Odd-symmetric 128-bit rounding (\texttt{rshift\_odd\_i128}):} Rounding ties away from zero symmetrically on magnitude guarantees $\mathrm{rshift\_odd}(-v, s) = -\mathrm{rshift\_odd}(v, s)$ bit-for-bit, ensuring exact negative-memory symmetry $y(-s) = -y(+s)$ across all platforms (for non-saturated outputs).
+\end{enumerate}
+
+\textbf{Router parity caveat between PyTorch and \texttt{S283 KFLO v2}.} Two intentional simplifications distinguish the current \texttt{.kflo2} verifier from \texttt{ScaledMultiBrickRouter}: (i) \texttt{S283 KFLO v2} sums \emph{all} bricks with $s_m \ne 0 \land \gamma_m > 0$ rather than enforcing a top-$k = 2$ cap (which only differs if $\ge 3$ bricks co-fire simultaneously), and (ii) \texttt{pack\_kfbrick\_to\_kflo2.py} bakes cross-brick Voronoi thresholds $\tilde{\tau}_{m,k}$ statically at pack time across all packed bricks, whereas \texttt{ScaledMultiBrickRouter} recomputes Eq.~\eqref{eq:voronoi} dynamically over active bricks ($s_{m'} \ne 0$). Implementing runtime active-only Voronoi and top-$k$ selection inside \texttt{S283 KFLO v2} is straightforward future work.
+
+% ============================================================================
+\section{Pre-Registered 3-Seed Confirmatory Study and Blind Audits (V21)}
+\label{sec:v21}
+% ============================================================================
+
+To evaluate cross-OS federation, negative memory, and cross-ISA determinism without post-hoc selection bias, we pre-registered six immutable falsifiers (\texttt{C0--C5}) in \texttt{FALSIFIERS\_RSI\_V21\_CONFIRMATORY.md} (commit \texttt{9c90130}) prior to executing three independent seeds (\texttt{42, 137, 2026}) on two physical hosts:
+\begin{itemize}
+  \item \textbf{Host A (Linux x86-64 CUDA):} NVIDIA RTX 4070 Ti SUPER (16 GB VRAM), Ryzen 7 5800X, NVMe SSD. Trained \texttt{brick\_A} on Domain A (8 Rust families, 16 held-out \texttt{TEST\_A} tasks).
+  \item \textbf{Host B (macOS ARM64 Metal MPS):} Apple M4 Pro (24 GB unified memory, 20 GB Metal ceiling). Trained \texttt{brick\_B} on orthogonal Domain B (8 Rust families, 16 held-out \texttt{TEST\_B} tasks).
+\end{itemize}
+Host A and Host B shared zero repair tasks, used independent LoRA initialization seeds (\texttt{seed} vs.\ \texttt{seed + 1000}; all-51 max post-train cosine $|{\cos}| \le 0.0146 < 0.15$), and merged with zero joint retraining. All 519 passing solutions across all splits were archived verbatim (\texttt{ccd82b6}) and subjected to two independent, blind, hostile audits using distinct model families (\texttt{REVIEW\_RSI\_V21\_CLAUDE\_AUDIT.md} and \texttt{REVIEW\_RSI\_V21\_GEMINI\_AUDIT.md}, commit \texttt{79f9938}), with exact 6/6 falsifier-verdict convergence.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{Pre-registered V21 confirmatory falsifiers (\texttt{9c90130} $\to$ \texttt{79f9938})} with verbatim dual blind audit verdicts (exact 6/6 convergence between Claude and Gemini audits).}
+\label{tab:v21_falsifiers}
+\begin{tabularx}{\textwidth}{@{}l L{3.35cm} L{3.55cm} Y@{}}
+\toprule
+\textbf{ID} & \textbf{Pre-Registered Threshold} & \textbf{Measured Result} & \textbf{Blind Audit Verdict \& Root Cause} \\
+\midrule
+\texttt{C0} & Exploit block, virgin isolation, $|\cos|<0.15$, 1-shot & 11/11 selftest (10 classes), $|\cos|\le 0.0146$ & \textbf{CONDITIONAL\_PASS}: 1-kwarg fix (\texttt{705fa95}, 0 grad steps); Mac \texttt{git\_commit} unknown; 4 weak-test false passes. \\
+\addlinespace[2pt]
+\texttt{C1} & A \& B each $\ge +12/48$, $p<10^{-3}$, reg $\le 3$ & B: $+16/48$ ($p=3.1\times 10^{-5}$); A: $+11/48$ ($p=0.0127$) & \textbf{HONEST\_FAIL}: Brick B passes; Brick A misses by 1 task (\texttt{a04, a05} unsolved in discovery). Regressions pass ($-1, +1$). \\
+\addlinespace[2pt]
+\texttt{C2} & FED beats Gen0 ($\ge +24$, $p<10^{-5}$), A ($<.01$), B ($<.01$), best ($<.05$) & Gen0 $+27$ ($p=1.4\times 10^{-6}$); vs A ($1.5\times 10^{-5}$); vs B ($0.0525$); vs best ($0.0636$) & \textbf{HONEST\_FAIL}: Beats Gen0 and A across 3/3 seeds (A=40, B=47, FED=57/96), but misses strict $p$-thresholds vs B and best single. \\
+\addlinespace[2pt]
+\texttt{C3} & Cross-host \texttt{COMP\_48} $\ge +12$, coact $\ge 24/48$ & $3 \to 5/48$ ($p=0.50$), coact $6/48$ & \textbf{HONEST\_FAIL}: Global prompt-mean L18 pooling dilutes two orthogonal domains by $\approx 1/\sqrt{2}$, starving co-activation. \\
+\addlinespace[2pt]
+\texttt{C4} & Exact dormant, double-dissoc neg-mem, abstain, cold NVMe & Dormant 3/3 exact; $+A,-B$: 23/10; $-A,+B$: 1/32; IMM 60/60, OFF 30/30 & \textbf{CONDITIONAL\_PASS}: All numeric clauses hold even after removing false passes; Linux \texttt{posix\_fadvise} verified, Mac \texttt{F\_NOCACHE} eviction asserted. \\
+\addlinespace[2pt]
+\texttt{C5} & All-51 3-way \texttt{memcmp==0}, 0 FP ops, FP64 $<10^{-4}$, tamper \texttt{rc=2} & 306/306 \texttt{memcmp==0}, 0 FP ops, 50/51 $<5\times 10^{-7}$, \texttt{L35\_down} $=0.3328$ & \textbf{HONEST\_FAIL}: Real \texttt{L35\_down\_proj} outliers ($+239.0, -137.0$) clipped at legacy Q24 \texttt{int32} $\pm 128$. Fixed post-V21 (Sec.~\ref{sec:kflo2_fix}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{V21 pooled 3-seed task scores and statistical tests.} Registered $p$ is exact two-sided McNemar across pooled observations ($N=48$ or $96$); post-hoc Clustered $p$ aggregates by unique task ($16$ or $32$ tasks reused across 3 seeds, exact sign/binomial test) and Filtered removes 4 weak-test false passes (\texttt{REVIEW\_RSI\_V21\_CLAUDE\_AUDIT.md}).}
+\label{tab:v21_stats}
+\begin{tabularx}{\textwidth}{@{}Y c c c c@{}}
+\toprule
+\textbf{Comparison (Pooled 3 Seeds)} & \textbf{Score} & \textbf{Reg.\ $p$} & \textbf{Clustered $p$} & \textbf{Filtered (no false pass)} \\
+\midrule
+Brick A vs.\ Gen 0 (Domain A, $/48$) & $12 \to 23$ & $0.0127$ & $0.10$ & $12 \to 22$ ($p=0.021$) \\
+Brick B vs.\ Gen 0 (Domain B, $/48$) & $18 \to 34$ & $3.1 \times 10^{-5}$ & $0.0078$ & $18 \to 31$ ($p=2.4 \times 10^{-4}$) \\
+FED $[A+B]$ vs.\ Gen 0 ($/96$) & $30 \to 57$ & $1.4 \times 10^{-6}$ & $0.0014$ & $30 \to 54$ ($p=8.4 \times 10^{-6}$) \\
+FED $[A+B]$ vs.\ $A_{\text{only}}$ ($/96$) & $40 \to 57$ & $1.5 \times 10^{-5}$ & $0.0039$ & $39 \to 54$ ($p=6.1 \times 10^{-5}$) \\
+FED $[A+B]$ vs.\ $B_{\text{only}}$ ($/96$) & $47 \to 57$ & $0.0525$ & $0.16$ & $44 \to 54$ ($p=0.041$) \\
+FED $[A+B]$ vs.\ best single ($/96$) & $48 \to 57$ & $0.0636$ & $0.063$ & $46 \to 54$ ($p=0.077$) \\
+\midrule
+NegMem $(+A, -B)$: Domain B vs.\ $B_{\text{only}}$ ($/48$) & $34 \to 10$ & $1.2 \times 10^{-7}$ & --- & $31 \to 10$ \\
+NegMem $(+A, -B)$: Domain A vs.\ Gen 0 ($/48$) & $12 \to 23$ & $0.0127$ & --- & $12 \to 22$ \\
+NegMem $(-A, +B)$: Domain A vs.\ $A_{\text{only}}$ ($/48$) & $23 \to 1$ & $3.0 \times 10^{-6}$ & --- & $22 \to 1$ \\
+NegMem $(-A, +B)$: Domain B vs.\ Gen 0 ($/48$) & $18 \to 32$ & $5.2 \times 10^{-4}$ & --- & $18 \to 30$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Falsifier Outcomes, Double Dissociation, and Audit Caveats}
+
+Tables~\ref{tab:v21_falsifiers}--\ref{tab:v21_stats} and Figure~\ref{fig:fed}(a) summarize all six pre-registered falsifiers and audited re-analyses. The confirmatory run self-reported an overall \textbf{\texttt{HONEST\_FAIL}}: four strict thresholds (\texttt{C1, C2, C3, C5}) were missed, while \texttt{C0} and \texttt{C4} achieved \texttt{CONDITIONAL\_PASS}.
+
+\textbf{Symmetric double-dissociation negative memory holds cleanly.} Flipping a single brick's sign to $-1$ selectively suppresses \emph{only} its own domain while leaving the companion brick nearly untouched:
+\begin{itemize}
+  \item Under $(+A, -B)$, Domain A retains $23/48$ ($95.8\%$ of FED's $24/48$; $100\%$ of $A_{\text{only}}$'s $23/48$), while Domain B drops from $34/48$ ($B_{\text{only}}$) and $33/48$ (FED) down to $10/48$ ($-24/48$ vs.\ $B_{\text{only}}$, $p = 1.19 \times 10^{-7}$), well below the base anchor ($18/48$).
+  \item Under $(-A, +B)$, Domain B retains $32/48$ ($97.0\%$ of FED's $33/48$; $94.1\%$ of $B_{\text{only}}$'s $34/48$), while Domain A drops from $23/48$ ($A_{\text{only}}$) down to $1/48$ ($-22/48$, $p = 2.98 \times 10^{-6}$), far below base ($12/48$).
+  \item Setting $(0, 0)$ restores the exact Gen 0 passing task ID set on $3/3$ seeds, and fixed-probe abstention holds at \texttt{IMM 60/60} (\texttt{60/60} abstained), \texttt{OFF 30/30} (\texttt{30/30} abstained), and \texttt{OOD 12/24} (matching Gen 0's \texttt{12/24}).
+\end{itemize}
+
+\textbf{Transparent disclosure of blind audit caveats.} Both independent audits verified zero fabrication and reproduced all 519 solutions (52 unique) via live \texttt{rustc} compilation, while uncovering four concrete methodological caveats preserved verbatim:
+\begin{enumerate}
+  \item \emph{Pre-registration hygiene:} One typo fix (\texttt{fisher\_diag} $\to$ \texttt{fisher\_prev}, commit \texttt{705fa95}) occurred after an aborted seed-42 startup run (0 gradient steps executed; Gen 0 + C1 discovery ran prior to crash), and Mac worker JSONs logged \texttt{git\_commit: "unknown"} because the remote directory lacked \texttt{.git}.
+  \item {\sloppy \emph{Semantic false passes from weak test harnesses:} Four unique solutions ($14/519$ entries: \texttt{b06\_btreeset\_take\_t1} via \texttt{pop\_first()}, and \texttt{a08\_partition\_point\_t1} via \texttt{binary\_search().unwrap\_or(0)}) satisfied \texttt{fn main()} despite incomplete semantics. Removing them leaves every pre-registered falsifier verdict unchanged (Table~\ref{tab:v21_stats}; post-hoc \texttt{FED vs.\ B\_only} shifts from $p=0.0525$ to $p=0.041$, still missing pre-registered $p < 0.01$).\par}
+  \item \emph{Benchmark novelty nuance:} V21 has 0\% family/source overlap with V17 (\texttt{rsi\_tasks\_v17.py}), but 32/136 tasks share high template similarity ($\ge 0.85$) with earlier exploratory V11--V16 task files, and test tasks share structural templates with their discover families (measuring within-family transfer rather than open-ended generalization).
+  \item \emph{Sandbox and cold-read caveats:} While OS \texttt{bwrap} containment was never bypassed, auditors constructed regex-level exploits (\texttt{\#21--\#25}, including \texttt{stringify!} lexer desync and aliased \texttt{PartialEq}) against \texttt{sandbox\_v2.py}; none appeared in any model output. Linux page-cache eviction (\texttt{posix\_fadvise}, resident pages $14{,}745 \to 0$, \texttt{max\_abs\_logit\_diff = 0.0}) was directly verified, whereas macOS \texttt{F\_NOCACHE} only bypasses future caching without syscall-verified eviction.
+\end{enumerate}
+
+% ============================================================================
+\section{Post-V21 Engineering Validation and Live 4-Brick Production Fleet}
+\label{sec:prod}
+% ============================================================================
+
+Every experiment in this section was conducted \emph{after} archiving V21 (\texttt{449cc7f} $\to$ \texttt{df41ceb} and this paper's companion scripts) to resolve the mechanical failures diagnosed by V21 (\texttt{C5} outlier clipping and \texttt{C3} mean-pooling dilution) and validate multi-brick co-existence at $M = 4$ bricks. We explicitly distinguish these post-hoc validations from the frozen V21 confirmatory run.
+
+\subsection{Non-Vacuous Dual-Firing 4-Way Proof of \texttt{clz64} Dynamic \texttt{qx}}
+\label{sec:kflo2_fix}
+
+Implementing Figure~\ref{alg:kflo2}'s overflow-safe pure-integer \texttt{clz64} dynamic input shift across Rust \texttt{std}, C, CUDA, and ARM64 completely eliminates \texttt{L35\_down\_proj} outlier clipping without introducing a single floating-point arithmetic instruction. To ensure non-vacuous verification of \emph{both} bricks, our committed script \texttt{paper/scripts/\allowbreak bench\_all51\_4way.py} captures all 51 real \texttt{Qwen/Qwen3-4B} MLP activations (\texttt{L19--L35}, \texttt{tail\_strip = 12}) on V21's dual-firing prompt \texttt{v21\_comp\_04\_a04\_b04} (whose \texttt{L35\_down\_proj} input spans $[-138.0, +247.0]$ and triggers \textbf{\texttt{fire\_a = true}} ($+0.0228$) \emph{and} \textbf{\texttt{fire\_b = true}} ($+0.0306$)) and verifies all 6 sign modes across all four engines (\texttt{paper/data/\allowbreak kflo2\_all51\_4way\_verified.json}):
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_kflo2_precision.pdf}
+  \caption{\textbf{Non-vacuous dual-firing all-51-projection FP64 fidelity of \texttt{S283 KFLO v2}} (\texttt{paper/data/\allowbreak kflo2\_all51\_4way\_verified.json}, V21 prompt \texttt{v21\_comp\_04\_a04\_b04}, \texttt{fire\_a = true}, \texttt{fire\_b = true}). \textbf{(a)} Legacy fixed-Q24 \texttt{int32} clips at \texttt{L35\_down\_proj} ($0.3574$ error), whereas overflow-safe \texttt{clz64} dynamic $q_x$ achieves \textbf{51/51 $< 10^{-5}$} (global max $1.462 \times 10^{-6}$, a $245{,}000\times$ reduction) with \textbf{306/306 four-way \texttt{memcmp == 0}}. \textbf{(b)} Real \texttt{Qwen/Qwen3-4B} peak $|x_i|$ on \texttt{down\_proj} crosses the $128$ fixed-Q24 limit exclusively at \texttt{L35} ($247.0$, shifted to $q_x = 22$).}
+  \label{fig:kflo2}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{Exact non-vacuous zero-FP opcode audit across all four \texttt{S283 KFLO v2} engines} (\texttt{paper/data/\allowbreak opcode\_audit\_verified.json}, generated by \texttt{paper/scripts/audit\_opcodes.py}). Every engine produces byte-identical outputs (\texttt{306/306 memcmp == 0}).}
+\label{tab:opcodes}
+\begin{tabularx}{\textwidth}{@{}L{3.8cm} L{3.3cm} Y r r@{}}
+\toprule
+\textbf{Engine} & \textbf{Target ISA} & \textbf{Disassembler Scope} & \textbf{Insns / Ops} & \textbf{FP Ops} \\
+\midrule
+\texttt{kf} (\texttt{execute\_zero\_fp}) & Linux x86-64 (Rust \texttt{std}) & \texttt{objdump -d --no-show-raw-insn} & 1,460 (68 uniq) & \textbf{0} \\
+\texttt{kf-mcp} (\texttt{execute\_zero\_fp}) & Linux x86-64 (Rust \texttt{std}) & \texttt{objdump -d --no-show-raw-insn} & 1,460 (68 uniq) & \textbf{0} \\
+\texttt{kflo2\_cpu} & Linux x86-64 (C) & \texttt{objdump -d --no-show-raw-insn} & 1,765 (88 uniq) & \textbf{0} \\
+\texttt{kflo2\_cuda} & NVIDIA Ada SM\_89 (SASS) & \texttt{cuobjdump -sass} (all 6 kernels) & 3,424 (71 uniq) & \textbf{0} \\
+\texttt{kflo2\_arm64}$^\dagger$ & Apple M4 Pro ARM64 (C) & \texttt{otool -tV} full binary & 2,009 (90 uniq) & \textbf{0} \\
+\texttt{kf}/\texttt{kf-mcp} (\texttt{execute\_zero\_fp})$^\dagger$ & Apple M4 Pro ARM64 (Rust) & \texttt{otool -tV} function body & 1,083 (72 uniq) & \textbf{0} \\
+\bottomrule
+\multicolumn{5}{@{}p{\textwidth}@{}}{\scriptsize $^\dagger$ARM64 binaries contain non-arithmetic NEON register-copy \texttt{fmov} instructions (7 in \texttt{kflo2\_arm64}, 1 in ARM64 Rust \texttt{execute\_zero\_fp}) and strictly 0 FP arithmetic/conversion/comparison opcodes.}
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Non-vacuous 4-way bit equality:} \textbf{306/306} checks ($51 \text{ projections} \times 6 \text{ sign modes}$) pass exact \texttt{memcmp == 0} across \texttt{rust\_native}, Linux x86-64 \texttt{kflo2\_cpu}, ON-GPU \texttt{kflo2\_cuda}, and Apple M4 Pro \texttt{kflo2\_arm64}. Across all 51 projections, \texttt{A\_only}, \texttt{B\_only}, \texttt{both}, and \texttt{A\_negB} produce distinct non-zero $L_1$ norms (e.g., at \texttt{L35\_down\_proj}: $L_1(A) = 1.16 \times 10^{10}$, $L_1(B) = 1.43 \times 10^{10}$, $L_1(A+B) = 1.76 \times 10^{10}$, $L_1(0) = 0$).
+  \item \textbf{FP64 precision:} \textbf{51/51 $< 10^{-5}$} with global worst-case error $1.462 \times 10^{-6}$ at \texttt{L35\_down\_proj} (down from $0.3574$ under legacy fixed-Q24 \texttt{int32}, a $245{,}000\times$ reduction; Figure~\ref{fig:kflo2}).
+  \item \textbf{Exact zero-FP opcode census:} Disassembly via \texttt{paper/scripts/audit\_opcodes.py} confirms \textbf{0 floating-point arithmetic opcodes} across all Linux x86-64 binaries, all 6 compiled CUDA SASS kernels ($3{,}424$ SASS instructions, $71$ unique opcodes), and all Apple Silicon ARM64 binaries (Table~\ref{tab:opcodes}).
+  \item \textbf{Integrity refusal:} 1-bit header flips (\texttt{scale\_shift}, byte 24) and 1-bit payload flips are rejected (\texttt{rc = 2}) across all 51 projections.
+\end{itemize}
+
+\subsection{Negative Result: Windowed \texttt{L18} Gating on Full-Prompt-Keyed Bricks}
+
+To test whether sliding-window \texttt{L18} max-pooling ($W = 48$ tokens, stride $S = 24$, null-calibrated over 159 windows) resolves \texttt{C3}'s $1/\sqrt{2}$ dilution on existing V21 bricks (\texttt{v21\_windowed\_\allowbreak l18\_gate\_check.log}), we evaluated all three V21 seeds directly: \texttt{TEST\_96} stayed identical ($57/96$), \texttt{IMM} ($60/60$) and \texttt{OFF} ($30/30$) remained $100\%$ abstained, \texttt{COMP\_48} showed \textbf{zero lift} ($5/48$, co-activation $6/48$), \texttt{OOD\_24} regressed by $2$ tasks ($12 \to 10/24$), and \texttt{(-A, +B)} Domain B retention dipped by 1 task ($32 \to 31/48$). Consequently, \texttt{kf serve} keeps \texttt{gate\_mode = "mean"} as the honest default, exposing \texttt{gate\_mode = "window"} strictly as opt-in for future window-keyed bricks and \texttt{force\_bricks} when callers know the target domain.
+
+\subsection{Live 4-Brick Cross-OS Fleet vs.\ Matched Solo-CUDA Controls}
+
+To test whether multi-brick mounting scales to $M = 4$ bricks without interference, we forged two additional non-overlapping Rust bricks live on Apple M4 Pro Metal MPS via \texttt{kf\_brick\_forge.py} (zero teacher, 12 discover / 8 held-out test tasks each, \texttt{bricks/*.report.json}):
+\begin{itemize}
+  \item \textbf{Brick C (\texttt{domain\_c\_concurrency}):} \texttt{Arc<Mutex<T>>}, \texttt{mpsc}, \texttt{thread::scope}, atomics. Online-EWC train wall $135.7\text{ s}$; solo Mac MPS held-out \texttt{TEST} improved \textbf{\texttt{1 $\to$ 5/8}}, \texttt{IMM 20/20} (\texttt{abs 20}), \texttt{OFF 10/10} (\texttt{abs 10}).
+  \item \textbf{Brick D (\texttt{domain\_d\_traits\_lifetimes}):} explicit \texttt{'a} lifetimes, \texttt{Box<dyn Trait>}, \texttt{From}/\texttt{?}, generic bounds. Train wall $194.4\text{ s}$; solo Mac MPS held-out \texttt{TEST} improved \textbf{\texttt{4 $\to$ 5/8}}, \texttt{IMM 20/20} (\texttt{abs 20}), \texttt{OFF 10/10} (\texttt{abs 10}).
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_federation_negmem.pdf}
+  \caption{\textbf{Empirical cross-OS federation, negative memory, and 4-brick fleet controls.} \textbf{(a)} V21 pooled 3-seed Domain A vs.\ Domain B accuracy ($/48$): flipping a brick to $-1$ selectively suppresses only its targeted domain ($23/10$ and $1/32$) while preserving $96\text{--}97\%$ of FED accuracy on the adjacent brick. \textbf{(b)} Live 4-brick Linux CUDA fleet vs.\ matched Solo Linux CUDA and Solo Mac MPS controls (\texttt{paper/data/fleet\_4brick\_verified.json}, $N = 8$ per brick): zero cross-brick regression on both bricks.}
+  \label{fig:fed}
+\end{figure}
+
+We mounted all four SHA-256-pinned bricks (\texttt{A} Linux CUDA + \texttt{B, C, D} Mac Metal MPS) in \texttt{kf serve} on Linux RTX 4070 Ti SUPER ($8{,}198\text{ MiB}$ VRAM, \texttt{paper/scripts/\allowbreak bench\_4brick\_fleet.py} $\to$ \texttt{paper/data/\allowbreak fleet\_4brick\_verified.json}) and evaluated \emph{both} matched solo-CUDA baselines (other three bricks dormant at \texttt{sign = 0}) and the full 4-brick fleet (Figure~\ref{fig:fed}(b)):
+\begin{enumerate}
+  \item \textbf{Multi-brick co-existence (with matched solo-CUDA controls):} On Brick C, the 4-brick fleet matched both solo Mac MPS and solo Linux CUDA identically (\textbf{\texttt{5/8}}, identical 5 passing task IDs, \texttt{fired = 7/8}, median $35.55\text{ tok/s}$ vs.\ $34.64\text{ tok/s}$ solo CUDA). On Brick D, moving from solo Mac MPS ($5/8$) to solo Linux CUDA lifted passes to $6/8$ (\texttt{fired = 7/8}, reflecting cross-host BF16 drift), and the 4-brick fleet reached \textbf{\texttt{7/8}} (\texttt{fired = 6/8}, median $33.88\text{ tok/s}$, because \texttt{fd\_d4\_bound\_t2} abstained under Voronoi thresholding and passed on the base anchor). Given the small sample size ($N = 8$), we treat this as evidence of zero cross-brick degradation rather than statistically significant multi-brick synergy.
+  \item \textbf{Off-domain abstention and toggle latency:} Both \emph{``capital of France''} (all four \texttt{L18} margins negative: $-0.1814, -0.0608, -1.6555, -0.1235$) and multi-turn OpenAI \texttt{/v1/chat/\allowbreak completions} fired \textbf{\texttt{0/4}} bricks. Over $N = 50$ steady-state calls (5 warmup), \texttt{/bricks/sign} toggled in \textbf{0.199 ms median} (\texttt{min = 0.177 ms}, \texttt{p95 = 0.336 ms}, \texttt{max = 0.377 ms}).
+  \item \textbf{Live 4-brick 4-way zero-FP proof:} Packing all 4 live mounted bricks via \texttt{/verify/kflo2} (\texttt{mac\_host = "macbox"}) passed \textbf{6/6 sign modes 4-way \texttt{memcmp == 0}} on real \texttt{L35\_down\_proj} activations ($[-154, +362]$, $q_x = 21$, $L_1 = 15{,}173{,}937{,}380$, tamper \texttt{rc = 2}).
+  \item \textbf{Hardened zero-crate Rust runtime and UI:} The pure-\texttt{std} Rust control plane (\texttt{kf} + strictly 5-tool non-blocking \texttt{kf-mcp}, zero external crates, loopback/IPv6 Host+Origin guards, bounded O($N$) JSON parser, non-blocking \texttt{RwLock} rack snapshot, worker liveness \texttt{/health 503}, and headless Chromium E2E across Product Site and Brick Studio with 0 console errors and 0 overflow) was verified by an internal blind security and UI/UX review.
+\end{enumerate}
+
+% ============================================================================
+\section{Limitations, Security Model, and Future Work}
+\label{sec:limits}
+% ============================================================================
+
+\begin{itemize}
+  \item \textbf{Adapter-layer vs.\ whole-model determinism:} \texttt{S283 KFLO v2} guarantees cross-ISA bit equality for the \texttt{L18} router gate and \texttt{L19--L35} LoRA projection deltas, while the frozen \texttt{Qwen/Qwen3-4B} anchor executes in BF16 (which exhibits $\pm 1\text{--}3$ task outcome flips between CUDA and Metal MPS, directly visible in Brick D's $5/8 \to 6/8$ solo shift). Combining \texttt{S283 KFLO v2} with integer-only base kernels or batch-invariant kernels~\citep{he2025nondeterminism} is a natural next step.
+  \item \textbf{Single-prompt multi-domain co-activation:} Mean-pooled \texttt{L18} routing dilutes orthogonal domains in compound prompts (\texttt{COMP\_48} co-activation $6/48$), and applying windowed pooling post-hoc to full-prompt-keyed bricks yields zero lift. Solving compositional co-activation cleanly requires training bricks with span/window-aligned keys from the outset.
+  \item \textbf{Integrity vs.\ cryptographic authentication:} Embedded SHA-256 digests in \texttt{.kflo2} and \texttt{kf.toml} detect accidental corruption and unauthorized tampering when \texttt{kf.toml} is trusted out-of-band, but unkeyed SHA-256 does not defend against an adversary who controls both the binary and manifest. Adding Ed25519 detached signatures is straightforward future work.
+  \item \textbf{Verifier soundness and benchmark breadth:} The Rust verification harness (\texttt{sandbox\_v2.py}) enforces Linux \texttt{bwrap} containment and blocks 10 audited exploit classes, but relies on regex lexing vulnerable to adversarial syntactic tricks (Exploits \texttt{\#21--\#25}), runs macOS \texttt{rustc} without \texttt{sandbox-exec}, and exposes \texttt{fn main()} tests in the prompt. Replacing regex lexing with a real \texttt{syn} Rust AST checker plus hidden test harnesses and evaluating on larger anchors (8B--27B) and non-Rust binary-oracle domains (e.g., Foundry smart-contract PoCs, Lean proofs) remain open work.
+\end{itemize}
+
+% ============================================================================
+\section{Conclusion}
+% ============================================================================
+
+Kingfisher Synapse-Git demonstrates that three properties often treated separately---cross-ISA zero-float adapter determinism, zero-retrain cross-OS skill federation, and sub-millisecond surgical negative memory---can coexist inside a compact, zero-dependency pure-Rust runtime over a frozen LLM anchor. By archiving pre-registered falsifiers, verbatim failure logs, blind hostile audits, and directly reproducible verification scripts and data publicly, we provide an honest empirical baseline and practical engineering foundation for verifiable, hot-swappable modular AI systems.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
