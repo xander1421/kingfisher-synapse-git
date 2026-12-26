@@ -78,8 +78,10 @@ def pack_bricks(out_path: Path, layer_proj_key: str, brick_paths: list[Path]) ->
 
     table = b"".join(struct.pack("<IiqiiQQQQ", *d) for d in descs)
     payload = table + bytes(body)
-    dig = hashlib.sha256(payload).digest()
-    hdr = struct.pack("<4sIIIIIII", b"KFL2", 2, len(descs), H, O, R, SCALE_SHIFT, 0) + dig
+    hdr_prefix = struct.pack("<4sIIIIIII", b"KFL2", 2, len(descs), H, O, R, SCALE_SHIFT, 0)
+    assert len(hdr_prefix) == 32
+    dig = hashlib.sha256(hdr_prefix + payload).digest()
+    hdr = hdr_prefix + dig
     assert len(hdr) == 64
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(hdr + payload)

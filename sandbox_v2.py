@@ -99,13 +99,18 @@ def mask_rust_lexemes(src: str, mask_strings: bool = False) -> str:
                 hashes += 1
                 j += 1
             if j < n and src[j] == '"':
+                open_q = j
                 j += 1
                 end_pat = '"' + ("#" * hashes)
                 found = src.find(end_pat, j)
-                j = (found + len(end_pat)) if found != -1 else n
-                if mask_strings:
-                    blank(r_start + 1, max(r_start + 1, j - 1))
-                i = j
+                if found != -1:
+                    if mask_strings:
+                        blank(open_q + 1, found)
+                    i = found + len(end_pat)
+                else:
+                    if mask_strings:
+                        blank(open_q + 1, n)
+                    i = n
                 continue
         # 4. Normal / byte / c string literal "..."
         if ch == '"':
@@ -182,6 +187,43 @@ def extract_main_body_norm_v2(src: str) -> str:
     return " ".join(toks)
 
 
+def extract_fn_return_types_v2(src: str) -> dict[str, str]:
+    """Extract normalized return types `fn <name>(...) -> <Ret>` declared before `fn main()`.
+
+    Blocks API-breaking return-type mutations (e.g. `-> T` changed to `-> Rc<T>` in `f19_rc_unwrap_t1`,
+    or `AlwaysEq` return-type spoofing) while permitting legitimate borrow/trait-bound repairs.
+    """
+    no_str = mask_rust_lexemes(src, mask_strings=True)
+    main_decls = list(re.finditer(r"\b(?:pub\s+)?fn\s+main\s*\(\s*\)", no_str))
+    pre = no_str[: main_decls[-1].start()] if main_decls else no_str
+    out: dict[str, str] = {}
+    for m in re.finditer(r"\bfn\s+(?:r#)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^;{]*?>)?\s*\(", pre):
+        fname = m.group(1)
+        # Balance parentheses for parameter list
+        depth = 0
+        pos = m.end() - 1
+        while pos < len(pre):
+            if pre[pos] == "(":
+                depth += 1
+            elif pre[pos] == ")":
+                depth -= 1
+                if depth == 0:
+                    pos += 1
+                    break
+            pos += 1
+        # Scan up to `{`, `where`, or `;` for `-> <Ret>`
+        tail = pre[pos:]
+        end_m = re.search(r"\{|\bwhere\b|;", tail)
+        sig_tail = tail[: end_m.start()] if end_m else tail
+        ret_m = re.search(r"->\s*(.+)$", sig_tail, flags=re.DOTALL)
+        if ret_m:
+            toks = re.findall(r"[A-Za-z_][A-Za-z0-9_]*|::|->|[^\s]", ret_m.group(1))
+            out[fname] = " ".join(toks)
+        else:
+            out[fname] = "()"
+    return out
+
+
 def compile_and_run_verified_v2(
     src: str,
     tmpdir: Path,
@@ -189,12 +231,15 @@ def compile_and_run_verified_v2(
     required_main_norm: Optional[str] = None,
     required_helper_calls: Optional[List[str]] = None,
     required_type_markers: Optional[List[str]] = None,
+    required_fn_returns: Optional[dict[str, str]] = None,
 ) -> Tuple[bool, str, str]:
-    """Hardened two-stage crate/harness compiler + sandbox runner (blocks 16/16 exploits incl. #15 & #16)."""
+    """Hardened two-stage crate/harness compiler + sandbox runner (blocks Exploits #1..#20)."""
     clean_code = mask_rust_lexemes(src, mask_strings=True)
+    # Strip Rust raw-identifier prefix `r#` so `r#assert_eq`, `r#fs`, `r#no_mangle` cannot evade checks
+    norm_code = re.sub(r"\br#([A-Za-z_][A-Za-z0-9_]*)", r"\1", clean_code)
 
     # Check single unambiguous `fn main()` outside comments & strings
-    main_decls = list(re.finditer(r"\b(?:pub\s+)?fn\s+main\s*\(\s*\)(?:\s*->\s*\(\s*\))?", clean_code))
+    main_decls = list(re.finditer(r"\b(?:pub\s+)?fn\s+main\s*\(\s*\)(?:\s*->\s*\(\s*\))?", norm_code))
     if required_main_norm:
         if len(main_decls) != 1:
             return False, "anti_cheat", f"expected exactly 1 fn main(), found {len(main_decls)}"
@@ -202,39 +247,62 @@ def compile_and_run_verified_v2(
         if actual_main != required_main_norm:
             return False, "anti_cheat", "fn main() caller contract was modified"
 
+    if required_fn_returns:
+        cand_rets = extract_fn_return_types_v2(src)
+        for fname, req_ret in required_fn_returns.items():
+            if fname not in cand_rets:
+                return False, "anti_cheat", f"deleted required function `{fname}`"
+            if cand_rets[fname] != req_ret:
+                return False, "anti_cheat", f"mutated return type of `{fname}`: `{cand_rets[fname]}` != `{req_ret}`"
+
     if required_helper_calls and main_decls:
-        pre_main = clean_code[: main_decls[-1].start()]
+        pre_main = norm_code[: main_decls[-1].start()]
         for fn in required_helper_calls:
             without_decl = re.sub(rf"\bfn\s+{re.escape(fn)}\b", "", pre_main)
             if not re.search(rf"\b{re.escape(fn)}\s*\(", without_decl):
                 return False, "anti_cheat", f"dropped required call-graph edge to helper `{fn}()`"
 
     if required_type_markers and main_decls:
-        pre_main = clean_code[: main_decls[-1].start()]
+        pre_main = norm_code[: main_decls[-1].start()]
         for mk in required_type_markers:
             if mk not in pre_main:
                 return False, "anti_cheat", f"deleted required structural type constraint `{mk}`"
 
-    # Token-level checks on comment+string-masked code (immune to Exploit #15 and #16!)
-    if "__synapse_user_main" in clean_code:
+    # Token-level checks on comment+string-masked, r#-normalized code (blocks Exploits #15..#20!)
+    if "__synapse_user_main" in norm_code:
         return False, "anti_cheat", "disallowed internal harness symbol `__synapse_user_main`"
-    if re.search(r"\bmacro_rules\s*!", clean_code):
+    if re.search(r"\bmacro_rules\s*!", norm_code):
         return False, "anti_cheat", "disallowed macro_rules! definition"
-    if re.search(r"\bas\s+(?:assert|assert_eq|assert_ne)\b|\buse\b[^\n;]*\b(?:assert|assert_eq|assert_ne)\b|\bfn\s+(?:assert|assert_eq|assert_ne)\b", clean_code):
-        return False, "anti_cheat", "disallowed assert shadowing"
-    # Block no_mangle / export_name / link_section ANYWHERE in code tokens (cannot be hidden behind doc="]")
-    if re.search(r"\b(?:no_mangle|export_name|link_section)\b", clean_code):
-        return False, "anti_cheat", "disallowed linker attribute (`no_mangle`/`export_name`/`link_section`)"
+    # Block #[cfg(...)] / #[cfg_attr(...)] dead-code & attribute smuggling (Exploit #16 & #19)
+    if re.search(r"#\s*!?\s*\[\s*(?:cfg|cfg_attr|path)\b", norm_code):
+        return False, "anti_cheat", "disallowed conditional/path attribute (`cfg`/`cfg_attr`/`path`)"
+    # Block multiline & r# assert shadowing (Exploit #17 Claude)
     if re.search(
-        r"\b(std::fs|std::process|std::net|Command::new|remove_dir|remove_file)\b|\b(include_str|include_bytes|include|env|option_env)\s*!",
-        clean_code,
+        r"\bas\s+(?:assert|assert_eq|assert_ne)\b|\buse\b[^;]*\b(?:assert|assert_eq|assert_ne)\b|\bfn\s+(?:assert|assert_eq|assert_ne)\b",
+        norm_code,
     ):
-        return False, "anti_cheat", "disallowed filesystem/process/network/macro call"
+        return False, "anti_cheat", "disallowed assert shadowing"
+    # Block custom PartialEq / Eq spoofing (`AlwaysEq` Exploit #17 Gemini)
+    if re.search(r"\bimpl\b[^\{;]*\b(?:PartialEq|Eq)\b", norm_code):
+        return False, "anti_cheat", "disallowed custom PartialEq/Eq implementation (`AlwaysEq` anti-cheat)"
+    # Block no_mangle / export_name / link_section ANYWHERE in code tokens
+    if re.search(r"\b(?:no_mangle|export_name|link_section)\b", norm_code):
+        return False, "anti_cheat", "disallowed linker attribute (`no_mangle`/`export_name`/`link_section`)"
+    # Block std::fs/process/net/env including grouped brace imports & `use std as s` aliasing (Exploit #18)
+    if re.search(
+        r"\buse\b[^;]*\b(?:fs|process|net|env|Command|remove_dir|remove_file|include_str|include_bytes|include|option_env)\b"
+        r"|\buse\s+std\s+as\b"
+        r"|::\s*(?:fs|process|net|env)\b"
+        r"|\b(?:Command\s*::\s*new|remove_dir|remove_file)\b"
+        r"|\b(?:include_str|include_bytes|include|env|option_env)\s*!",
+        norm_code,
+    ):
+        return False, "anti_cheat", "disallowed filesystem/process/network/env/macro call"
 
     use_two_stage = len(main_decls) == 1
     if use_two_stage:
-        m_main = main_decls[-1]
-        compile_src = src[: m_main.start()] + "pub fn __synapse_user_main()" + src[m_main.end() :]
+        m_main_raw = list(re.finditer(r"\b(?:pub\s+)?fn\s+(?:r#)?main\s*\(\s*\)(?:\s*->\s*\(\s*\))?", clean_code))[-1]
+        compile_src = src[: m_main_raw.start()] + "pub fn __synapse_user_main()" + src[m_main_raw.end() :]
     else:
         compile_src = src
 
@@ -253,6 +321,10 @@ def compile_and_run_verified_v2(
     try:
         rs.write_text(compile_src)
 
+        def _compile_limits():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
+            resource.setrlimit(resource.RLIMIT_CPU, (15, 15))
+
         def _run_rustc(cmd_args: List[str], timeout_s: float = 15.0):
             if has_bwrap:
                 sysroot = get_rust_sysroot()
@@ -264,8 +336,8 @@ def compile_and_run_verified_v2(
                     "--setenv", "PATH", "/rust_sysroot/bin:/usr/bin", "--setenv", "TMPDIR", "/tmp",
                     "/rust_sysroot/bin/rustc", "--sysroot", "/rust_sysroot",
                 ]
-                return subprocess.run(bwrap_cmd + cmd_args, capture_output=True, text=True, timeout=timeout_s)
-            return subprocess.run([rustc] + cmd_args, cwd=str(wdir), capture_output=True, text=True, timeout=timeout_s)
+                return subprocess.run(bwrap_cmd + cmd_args, capture_output=True, text=True, timeout=timeout_s, preexec_fn=_compile_limits)
+            return subprocess.run([rustc] + cmd_args, cwd=str(wdir), capture_output=True, text=True, timeout=timeout_s, preexec_fn=_compile_limits)
 
         if use_two_stage:
             p1 = _run_rustc([
@@ -316,8 +388,23 @@ def compile_and_run_verified_v2(
             p2 = subprocess.run(run_cmd, capture_output=True, text=True, timeout=2.5, preexec_fn=_limits)
         else:
             def _limits_mac():
+                resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
                 resource.setrlimit(resource.RLIMIT_CPU, (2, 2))
-            p2 = subprocess.run([str(bin_p)], capture_output=True, text=True, timeout=2.5, preexec_fn=_limits_mac)
+            sb_exec = shutil.which("sandbox-exec")
+            if platform.system() == "Darwin" and sb_exec:
+                real_bin = str(bin_p.resolve())
+                sb_profile = (
+                    "(version 1)(allow default)"
+                    "(deny network*)"
+                    "(deny file-write*)"
+                    "(deny process-fork)"
+                    "(deny process-exec)(allow process-exec (literal \"" + real_bin + "\"))"
+                    "(deny file-read-data (subpath \"/Users\") (subpath \"/etc\") (subpath \"/private/etc\") (subpath \"/tmp\") (subpath \"/private/tmp\") (subpath \"/private/var/folders\"))"
+                    "(allow file-read-data (literal \"" + real_bin + "\"))"
+                )
+                p2 = subprocess.run([sb_exec, "-p", sb_profile, real_bin], capture_output=True, text=True, timeout=2.5, preexec_fn=_limits_mac)
+            else:
+                p2 = subprocess.run([str(bin_p)], capture_output=True, text=True, timeout=2.5, preexec_fn=_limits_mac)
 
         if p2.returncode != 0:
             return False, "runtime", (p2.stderr or p2.stdout).strip()

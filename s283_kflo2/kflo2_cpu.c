@@ -40,19 +40,11 @@ int main(int argc, char **argv) {
     }
     size_t flen = 0;
     uint8_t *raw = read_all(argv[1], &flen);
-    if (flen < sizeof(Kflo2Header)) { fprintf(stderr, "REFUSING: truncated header\n"); return 2; }
     Kflo2Header hdr;
-    memcpy(&hdr, raw, sizeof(hdr));
-    if (memcmp(hdr.magic, KFLO2_MAGIC, 4) != 0 || hdr.version != KFLO2_VERSION) {
-        fprintf(stderr, "REFUSING: bad magic/version\n"); return 2;
-    }
-    uint8_t dig[32];
-    sha256_bytes(raw + 64, flen - 64, dig);
-    if (memcmp(dig, hdr.sha256, 32) != 0) {
-        fprintf(stderr, "REFUSING: SHA-256 body hash mismatch (tamper detected)\n"); return 2;
-    }
-    if (hdr.n_bricks == 0 || hdr.n_bricks > KFLO2_MAX_BRICKS) {
-        fprintf(stderr, "REFUSING: invalid n_bricks=%u\n", hdr.n_bricks); return 2;
+    int vrc = kflo2_verify_and_validate(raw, flen, &hdr);
+    if (vrc != 0) {
+        fprintf(stderr, "REFUSING: header/SHA-256/bounds validation failed (code=%d)\n", vrc);
+        return 2;
     }
     const Kflo2BrickDesc *descs = (const Kflo2BrickDesc *)(raw + 64);
     const uint8_t *body = raw + 64 + (size_t)hdr.n_bricks * sizeof(Kflo2BrickDesc);

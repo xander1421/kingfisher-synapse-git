@@ -27,7 +27,7 @@ typedef struct {
     uint32_t rank;           /* R (LoRA rank, e.g., 16) */
     uint32_t scale_shift;    /* global fixed-point scale shift (e.g., 20) */
     uint32_t reserved;
-    uint8_t  sha256[32];     /* SHA-256 of everything from offset 64 to EOF */
+    uint8_t  sha256[32];     /* SHA-256 of header bytes [0..32) + payload bytes [64..EOF) */
 } Kflo2Header;               /* 64 bytes */
 
 typedef struct {
@@ -86,26 +86,77 @@ static void sha256_transform(Sha256Ctx *ctx, const uint8_t d[64]) {
     ctx->state[4]+=e; ctx->state[5]+=f; ctx->state[6]+=g; ctx->state[7]+=h;
 }
 
+static void sha256_init(Sha256Ctx *ctx) {
+    ctx->datalen = 0; ctx->bitlen = 0;
+    ctx->state[0]=0x6a09e667u; ctx->state[1]=0xbb67ae85u; ctx->state[2]=0x3c6ef372u; ctx->state[3]=0xa54ff53au;
+    ctx->state[4]=0x510e527fu; ctx->state[5]=0x9b05688cu; ctx->state[6]=0x1f83d9abu; ctx->state[7]=0x5be0cd19u;
+}
+
+static void sha256_update(Sha256Ctx *ctx, const uint8_t *buf, size_t len) {
+    for (size_t i = 0; i < len; ++i) {
+        ctx->data[ctx->datalen++] = buf[i];
+        if (ctx->datalen == 64) { sha256_transform(ctx, ctx->data); ctx->bitlen += 512; ctx->datalen = 0; }
+    }
+}
+
+static void sha256_final(Sha256Ctx *ctx, uint8_t out[32]) {
+    size_t i = ctx->datalen;
+    ctx->data[i++] = 0x80;
+    if (i > 56) { while (i < 64) ctx->data[i++] = 0; sha256_transform(ctx, ctx->data); i = 0; }
+    while (i < 56) ctx->data[i++] = 0;
+    ctx->bitlen += (uint64_t)ctx->datalen * 8ull;
+    for (int j = 7; j >= 0; --j) ctx->data[56 + (7 - j)] = (uint8_t)(ctx->bitlen >> (j * 8));
+    sha256_transform(ctx, ctx->data);
+    for (int j = 0; j < 8; ++j) {
+        out[j*4+0]=(uint8_t)(ctx->state[j]>>24); out[j*4+1]=(uint8_t)(ctx->state[j]>>16);
+        out[j*4+2]=(uint8_t)(ctx->state[j]>>8);  out[j*4+3]=(uint8_t)(ctx->state[j]);
+    }
+}
+
 static void sha256_bytes(const uint8_t *buf, size_t len, uint8_t out[32]) {
     Sha256Ctx ctx;
-    ctx.datalen = 0; ctx.bitlen = 0;
-    ctx.state[0]=0x6a09e667u; ctx.state[1]=0xbb67ae85u; ctx.state[2]=0x3c6ef372u; ctx.state[3]=0xa54ff53au;
-    ctx.state[4]=0x510e527fu; ctx.state[5]=0x9b05688cu; ctx.state[6]=0x1f83d9abu; ctx.state[7]=0x5be0cd19u;
-    for (size_t i = 0; i < len; ++i) {
-        ctx.data[ctx.datalen++] = buf[i];
-        if (ctx.datalen == 64) { sha256_transform(&ctx, ctx.data); ctx.bitlen += 512; ctx.datalen = 0; }
+    sha256_init(&ctx);
+    sha256_update(&ctx, buf, len);
+    sha256_final(&ctx, out);
+}
+
+/* Authenticate BOTH header bytes [0..32) and payload [64..flen) AND bounds-check all descriptors! */
+static int kflo2_verify_and_validate(const uint8_t *raw, size_t flen, Kflo2Header *hdr_out) {
+    if (flen < sizeof(Kflo2Header)) return -1;
+    Kflo2Header hdr;
+    for (size_t i = 0; i < sizeof(Kflo2Header); ++i) ((uint8_t *)&hdr)[i] = raw[i];
+    if (hdr.magic[0] != 'K' || hdr.magic[1] != 'F' || hdr.magic[2] != 'L' || hdr.magic[3] != '2' ||
+        hdr.version != KFLO2_VERSION) return -2;
+    Sha256Ctx ctx;
+    uint8_t dig[32];
+    sha256_init(&ctx);
+    sha256_update(&ctx, raw, 32);
+    sha256_update(&ctx, raw + 64, flen - 64);
+    sha256_final(&ctx, dig);
+    for (int i = 0; i < 32; ++i) {
+        if (dig[i] != hdr.sha256[i]) return -3;
     }
-    size_t i = ctx.datalen;
-    ctx.data[i++] = 0x80;
-    if (i > 56) { while (i < 64) ctx.data[i++] = 0; sha256_transform(&ctx, ctx.data); i = 0; }
-    while (i < 56) ctx.data[i++] = 0;
-    ctx.bitlen += (uint64_t)ctx.datalen * 8ull;
-    for (int j = 7; j >= 0; --j) ctx.data[56 + (7 - j)] = (uint8_t)(ctx.bitlen >> (j * 8));
-    sha256_transform(&ctx, ctx.data);
-    for (int j = 0; j < 8; ++j) {
-        out[j*4+0]=(uint8_t)(ctx.state[j]>>24); out[j*4+1]=(uint8_t)(ctx.state[j]>>16);
-        out[j*4+2]=(uint8_t)(ctx.state[j]>>8);  out[j*4+3]=(uint8_t)(ctx.state[j]);
+    if (hdr.n_bricks == 0 || hdr.n_bricks > KFLO2_MAX_BRICKS) return -4;
+    if (hdr.hidden_dim == 0 || hdr.out_dim == 0 || hdr.rank == 0 || hdr.scale_shift > 48u) return -5;
+    uint64_t table_bytes = (uint64_t)hdr.n_bricks * (uint64_t)sizeof(Kflo2BrickDesc);
+    if (64ull + table_bytes > (uint64_t)flen) return -6;
+    uint64_t body_len = (uint64_t)flen - (64ull + table_bytes);
+    const Kflo2BrickDesc *descs = (const Kflo2BrickDesc *)(raw + 64);
+    uint64_t H = hdr.hidden_dim, O = hdr.out_dim, R = hdr.rank;
+    for (uint32_t b = 0; b < hdr.n_bricks; ++b) {
+        const Kflo2BrickDesc *bd = &descs[b];
+        if (bd->n_keys == 0 || bd->n_keys > KFLO2_MAX_KEYS) return -7;
+        uint64_t sz_keys = (uint64_t)bd->n_keys * H * 4ull;
+        uint64_t sz_taus = (uint64_t)bd->n_keys * 4ull;
+        uint64_t sz_a    = H * R * 4ull;
+        uint64_t sz_b    = R * O * 4ull;
+        if (bd->off_keys > body_len || sz_keys > body_len - bd->off_keys) return -8;
+        if (bd->off_taus > body_len || sz_taus > body_len - bd->off_taus) return -9;
+        if (bd->off_a    > body_len || sz_a    > body_len - bd->off_a)    return -10;
+        if (bd->off_b    > body_len || sz_b    > body_len - bd->off_b)    return -11;
     }
+    *hdr_out = hdr;
+    return 0;
 }
 
 /* Exact deterministic integer square root (floor(sqrt(x))) — ZERO float, ZERO libm */
@@ -145,6 +196,22 @@ static inline int64_t rshift_odd_i128(__int128 v, int sh) {
     return neg ? -(int64_t)q : (int64_t)q;
 }
 
+/* Pure shift-subtract unsigned 128/64 division — avoids nvcc MUFU.RCP/FMUL FP division helpers! */
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline uint64_t udiv_u128_u64(unsigned __int128 num, uint64_t den) {
+    unsigned __int128 q = 0, r = 0;
+    for (int bit = 127; bit >= 0; --bit) {
+        r = (r << 1) | ((num >> bit) & (unsigned __int128)1);
+        if (r >= (unsigned __int128)den) {
+            r -= (unsigned __int128)den;
+            q |= ((unsigned __int128)1 << bit);
+        }
+    }
+    return (uint64_t)q;
+}
+
 /* Integer Q24 L_router neural gate check:
  * Given centered router activation z_q24 (int32[H], already centered & Q24 unit-normalized via integer isqrt),
  * evaluates margin_q24 = max_k (round((z_q24 · key_k_q24) / 2^24) - tau_k_q24).
@@ -156,7 +223,8 @@ static inline void normalize_q24_i32(const int32_t *u_q24, const int32_t *mu_q24
     unsigned __int128 norm_sq = 0;
     for (uint32_t i = 0; i < H; ++i) {
         int64_t d = (int64_t)u_q24[i] - (int64_t)mu_q24[i];
-        norm_sq += (unsigned __int128)(d * d);
+        uint64_t ad = (d < 0) ? (uint64_t)(-d) : (uint64_t)d;
+        norm_sq += (unsigned __int128)ad * (unsigned __int128)ad;
     }
     uint64_t norm = isqrt_u128(norm_sq);
     if (norm == 0) {
@@ -166,8 +234,9 @@ static inline void normalize_q24_i32(const int32_t *u_q24, const int32_t *mu_q24
     for (uint32_t i = 0; i < H; ++i) {
         int64_t d = (int64_t)u_q24[i] - (int64_t)mu_q24[i];
         int neg = (d < 0);
-        unsigned __int128 num = (unsigned __int128)(neg ? -d : d) << KFLO2_Q24_SHIFT;
-        uint64_t q = (uint64_t)((num + (norm >> 1)) / norm);
+        uint64_t ad = neg ? (uint64_t)(-d) : (uint64_t)d;
+        unsigned __int128 num = ((unsigned __int128)ad << KFLO2_Q24_SHIFT) + (unsigned __int128)(norm >> 1);
+        uint64_t q = udiv_u128_u64(num, norm);
         z_out_q24[i] = neg ? -(int32_t)q : (int32_t)q;
     }
 }

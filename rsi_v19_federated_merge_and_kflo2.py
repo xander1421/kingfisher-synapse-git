@@ -150,20 +150,24 @@ def run_s283_kflo2_3way_proof(
     odd_sym = bool(np.array_equal(out_arrays["negmem_both"], -out_arrays["active_both"]))
     dorm_zero = bool(mode_results["dormant_both"]["l1_sum"] == 0)
 
-    # Tamper 1-bit flip check across ALL 3 targets!
-    tampered = tmpdir / "tampered.kflo2"
-    raw = bytearray(kflo2_file.read_bytes())
-    raw[-1] ^= 0x01
-    tampered.write_bytes(bytes(raw))
-    subprocess.run(["scp", "-q", str(tampered), f"{mac_host}:~/synapse-git/s283_kflo2_sync/"], check=True)
-    r_cpu = subprocess.run([str(kflo_dir / "kflo2_cpu"), str(tampered), str(in_bin), str(tmpdir / "t1.bin")], capture_output=True)
-    r_gpu = subprocess.run([str(kflo_dir / "kflo2_cuda"), str(tampered), str(in_bin), str(tmpdir / "t2.bin")], capture_output=True)
-    r_mac = subprocess.run(
-        ["ssh", "-o", "BatchMode=yes", mac_host, f"~/synapse-git/s283_kflo2_sync/kflo2_arm64 ~/synapse-git/s283_kflo2_sync/tampered.kflo2 ~/synapse-git/s283_kflo2_sync/{in_bin.name} ~/synapse-git/s283_kflo2_sync/t3.bin"],
-        capture_output=True,
-    )
-    tamper_refused_all3 = (r_cpu.returncode == 2 and r_gpu.returncode == 2 and r_mac.returncode == 2)
-    print(f"  [KFLO2 odd_sym={odd_sym} | dorm_zero={dorm_zero} | 1-bit tamper refused all 3={tamper_refused_all3}]", flush=True)
+    # Tamper 1-bit flip check on BOTH header (`scale_shift`, byte 24) AND payload (`raw[-1]`) across ALL 3 targets!
+    tamper_hdr = tmpdir / "tampered_hdr.kflo2"
+    tamper_pay = tmpdir / "tampered_pay.kflo2"
+    raw_h = bytearray(kflo2_file.read_bytes()); raw_h[24] ^= 0x01; tamper_hdr.write_bytes(bytes(raw_h))
+    raw_p = bytearray(kflo2_file.read_bytes()); raw_p[-1] ^= 0x01; tamper_pay.write_bytes(bytes(raw_p))
+    subprocess.run(["scp", "-q", str(tamper_hdr), str(tamper_pay), f"{mac_host}:~/synapse-git/s283_kflo2_sync/"], check=True)
+    def _chk_tamper(tpath: Path, tag: str) -> bool:
+        rc1 = subprocess.run([str(kflo_dir / "kflo2_cpu"), str(tpath), str(in_bin), str(tmpdir / f"{tag}_1.bin")], capture_output=True).returncode
+        rc2 = subprocess.run([str(kflo_dir / "kflo2_cuda"), str(tpath), str(in_bin), str(tmpdir / f"{tag}_2.bin")], capture_output=True).returncode
+        rc3 = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", mac_host, f"~/synapse-git/s283_kflo2_sync/kflo2_arm64 ~/synapse-git/s283_kflo2_sync/{tpath.name} ~/synapse-git/s283_kflo2_sync/{in_bin.name} ~/synapse-git/s283_kflo2_sync/{tag}_3.bin"],
+            capture_output=True,
+        ).returncode
+        return (rc1 == 2 and rc2 == 2 and rc3 == 2)
+    tamper_hdr_refused_all3 = _chk_tamper(tamper_hdr, "thdr")
+    tamper_pay_refused_all3 = _chk_tamper(tamper_pay, "tpay")
+    tamper_refused_all3 = tamper_hdr_refused_all3 and tamper_pay_refused_all3
+    print(f"  [KFLO2 odd_sym={odd_sym} | dorm_zero={dorm_zero} | 1-bit hdr+payload tamper refused all 3={tamper_refused_all3} (hdr={tamper_hdr_refused_all3}, pay={tamper_pay_refused_all3})]", flush=True)
 
     s5_pass = (
         all(v["memcmp_x86_eq_cuda_eq_arm64"] for v in mode_results.values())
@@ -177,6 +181,8 @@ def run_s283_kflo2_3way_proof(
         "modes": mode_results,
         "odd_symmetry_bit_exact": odd_sym,
         "dormant_exact_zero": dorm_zero,
+        "tamper_1bit_header_refused_all_3_platforms": tamper_hdr_refused_all3,
+        "tamper_1bit_payload_refused_all_3_platforms": tamper_pay_refused_all3,
         "tamper_1bit_refused_all_3_platforms": tamper_refused_all3,
         "S5_PASS": s5_pass,
     }
@@ -239,6 +245,7 @@ def main() -> None:
             "test_B_24": sum(rt["mask"][i] for i in idx_b),
             "test_mask": rt["mask"],
             "test_pass_ids": rt["pass_ids"],
+            "test_passing_solutions": rt["passing_solutions"],
         }
         if eval_all:
             rc = eval_tasks_batched(model, tok, device, bm["comp_2bug"], tmpdir, f"{tag}_c", brick_or_router=router, batch_size=args.batch_size)
@@ -249,6 +256,7 @@ def main() -> None:
             out.update({
                 "comp_16": rc["ok"],
                 "comp_mask": rc["mask"],
+                "comp_passing_solutions": rc["passing_solutions"],
                 "comp_both_bricks_coactivated": co_act,
                 "ood_6": ro["ok"],
                 "imm_20": ri["ok"],
@@ -275,8 +283,8 @@ def main() -> None:
             ids = tok(p, return_tensors="pt", add_special_tokens=False).input_ids.to(device)
             pre_l.append(model(input_ids=ids, use_cache=False).logits[0, -1, :].float().cpu())
     router.disable()
-    evict_page_cache(ba_path)
-    evict_page_cache(bb_path)
+    ev_a2 = evict_page_cache(ba_path)
+    ev_b2 = evict_page_cache(bb_path)
     ba2, sha_a2, sw_a2, _ = load_scaled_kfbrick(ba_path, model, expected_sha256=sha_a)
     bb2, sha_b2, sw_b2, _ = load_scaled_kfbrick(bb_path, model, expected_sha256=sha_b)
     router2 = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=ba2.mu_bg_dev.cpu(), top_k=2, second_margin_ratio=args.second_ratio)
@@ -360,7 +368,8 @@ def main() -> None:
         "NEGMEM_A_negB": cfg_neg_b,
         "mcnemar_fed_test_vs_gen0": mc_fed_t,
         "mcnemar_fed_comp_vs_gen0": mc_fed_c,
-        "cold_nvme_federated_reload": {"swap_a_ms": sw_a2, "swap_b_ms": sw_b2, "max_abs_logit_diff_16": max_nvme_diff},
+        "router_config": {"top_k": 2, "second_margin_ratio": args.second_ratio, "cross_brick_guard": True},
+        "cold_nvme_federated_reload": {"evicted_a": ev_a2, "evicted_b": ev_b2, "swap_a_ms": sw_a2, "swap_b_ms": sw_b2, "max_abs_logit_diff_16": max_nvme_diff},
         "s283_kflo2_3way_proof": kflo2_proof,
         "falsifiers": {"S1": s1, "S2": s2, "S3": s3, "S5": s5},
         "verdict": "PASS" if (s1 and s2 and s3 and s5) else "HONEST_FAIL",

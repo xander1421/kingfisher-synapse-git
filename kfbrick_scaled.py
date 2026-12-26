@@ -538,11 +538,12 @@ class ScaledMultiBrickRouter:
         self.batch_attention_mask = attention_mask
 
     def _recompute_eff_taus(self) -> None:
-        """Zero-parameter cross-brick Voronoi guard: no other mounted brick's keys may falsely trigger this brick."""
+        """Zero-parameter cross-brick Voronoi guard over ACTIVE (sign != 0) bricks only: dormant bricks never distort solo baselines."""
         self.eff_taus = {}
         for nm, br in self.bricks.items():
-            if self.cross_brick_guard and len(self.bricks) >= 2:
-                other_keys = torch.cat([o.keys_dev for onm, o in self.bricks.items() if onm != nm], dim=0)
+            other_active = [o.keys_dev for onm, o in self.bricks.items() if onm != nm and o.sign != 0.0]
+            if self.cross_brick_guard and br.sign != 0.0 and other_active:
+                other_keys = torch.cat(other_active, dim=0)
                 cross_max = (br.keys_dev @ other_keys.T).max(dim=1).values
                 self.eff_taus[nm] = torch.maximum(br.taus_dev, cross_max)
             else:
@@ -556,6 +557,7 @@ class ScaledMultiBrickRouter:
 
     def set_sign(self, name: str, sign: float) -> None:
         self.bricks[name].set_sign(sign)
+        self._recompute_eff_taus()
 
     def reset_history(self) -> None:
         self.route_history.clear()

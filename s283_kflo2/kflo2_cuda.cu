@@ -16,6 +16,30 @@
     } \
 } while (0)
 
+__global__ void k_normalize_q24(
+    const int32_t * __restrict__ u_q24,
+    const int32_t * __restrict__ mu_q24,
+    uint32_t H,
+    int32_t * __restrict__ z_out_q24
+) {
+    if (blockIdx.x == 0 && threadIdx.x == 0) {
+        normalize_q24_i32(u_q24, mu_q24, H, z_out_q24);
+    }
+}
+
+__global__ void k_eval_gate_q24(
+    const int32_t * __restrict__ z_q24,
+    const int32_t * __restrict__ keys_q24,
+    const int32_t * __restrict__ taus_q24,
+    uint32_t n_keys,
+    uint32_t H,
+    int32_t * __restrict__ margin_out
+) {
+    if (blockIdx.x == 0 && threadIdx.x == 0) {
+        *margin_out = eval_brick_gate_q24(z_q24, keys_q24, taus_q24, n_keys, H);
+    }
+}
+
 __global__ void k_lora_stage1(
     const int32_t * __restrict__ x_q24,
     const int32_t * __restrict__ A,
@@ -79,16 +103,11 @@ int main(int argc, char **argv) {
     }
     size_t flen = 0;
     uint8_t *raw = read_all(argv[1], &flen);
-    if (flen < sizeof(Kflo2Header)) { fprintf(stderr, "REFUSING: truncated header\n"); return 2; }
     Kflo2Header hdr;
-    memcpy(&hdr, raw, sizeof(hdr));
-    if (memcmp(hdr.magic, KFLO2_MAGIC, 4) != 0 || hdr.version != KFLO2_VERSION) {
-        fprintf(stderr, "REFUSING: bad magic/version\n"); return 2;
-    }
-    uint8_t dig[32];
-    sha256_bytes(raw + 64, flen - 64, dig);
-    if (memcmp(dig, hdr.sha256, 32) != 0) {
-        fprintf(stderr, "REFUSING: SHA-256 body hash mismatch (tamper detected)\n"); return 2;
+    int vrc = kflo2_verify_and_validate(raw, flen, &hdr);
+    if (vrc != 0) {
+        fprintf(stderr, "REFUSING: header/SHA-256/bounds validation failed (code=%d)\n", vrc);
+        return 2;
     }
     const Kflo2BrickDesc *descs = (const Kflo2BrickDesc *)(raw + 64);
     const uint8_t *body = raw + 64 + (size_t)hdr.n_bricks * sizeof(Kflo2BrickDesc);
@@ -113,11 +132,15 @@ int main(int argc, char **argv) {
     const int32_t *mu_q24 = u_q24 + H;
     const int32_t *x_q24  = mu_q24 + H;
 
-    int32_t *z_q24 = (int32_t *)malloc((size_t)H * sizeof(int32_t));
-    normalize_q24_i32(u_q24, mu_q24, H, z_q24);
-
+    int32_t *d_u = NULL, *d_mu = NULL, *d_z = NULL, *d_keys = NULL, *d_taus = NULL, *d_margin = NULL;
     int32_t *d_x = NULL, *d_A = NULL, *d_B = NULL, *d_out = NULL;
     int64_t *d_tmp_r = NULL, *d_accum = NULL;
+    CUDA_OK(cudaMalloc(&d_u, (size_t)H * sizeof(int32_t)));
+    CUDA_OK(cudaMalloc(&d_mu, (size_t)H * sizeof(int32_t)));
+    CUDA_OK(cudaMalloc(&d_z, (size_t)H * sizeof(int32_t)));
+    CUDA_OK(cudaMalloc(&d_keys, (size_t)KFLO2_MAX_KEYS * H * sizeof(int32_t)));
+    CUDA_OK(cudaMalloc(&d_taus, (size_t)KFLO2_MAX_KEYS * sizeof(int32_t)));
+    CUDA_OK(cudaMalloc(&d_margin, sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_x, (size_t)H * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_A, (size_t)H * R * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_B, (size_t)R * O * sizeof(int32_t)));
@@ -125,14 +148,19 @@ int main(int argc, char **argv) {
     CUDA_OK(cudaMalloc(&d_accum, (size_t)O * sizeof(int64_t)));
     CUDA_OK(cudaMalloc(&d_out, (size_t)O * sizeof(int32_t)));
 
+    CUDA_OK(cudaMemcpy(d_u, u_q24, (size_t)H * sizeof(int32_t), cudaMemcpyHostToDevice));
+    CUDA_OK(cudaMemcpy(d_mu, mu_q24, (size_t)H * sizeof(int32_t), cudaMemcpyHostToDevice));
     CUDA_OK(cudaMemcpy(d_x, x_q24, (size_t)H * sizeof(int32_t), cudaMemcpyHostToDevice));
     CUDA_OK(cudaMemset(d_accum, 0, (size_t)O * sizeof(int64_t)));
+    k_normalize_q24<<<1, 1>>>(d_u, d_mu, H, d_z);
 
     for (uint32_t b = 0; b < hdr.n_bricks; ++b) {
         const Kflo2BrickDesc *bd = &descs[b];
-        const int32_t *keys = (const int32_t *)(body + bd->off_keys);
-        const int32_t *taus = (const int32_t *)(body + bd->off_taus);
-        int32_t margin_q24 = eval_brick_gate_q24(z_q24, keys, taus, bd->n_keys, H);
+        CUDA_OK(cudaMemcpy(d_keys, body + bd->off_keys, (size_t)bd->n_keys * H * sizeof(int32_t), cudaMemcpyHostToDevice));
+        CUDA_OK(cudaMemcpy(d_taus, body + bd->off_taus, (size_t)bd->n_keys * sizeof(int32_t), cudaMemcpyHostToDevice));
+        k_eval_gate_q24<<<1, 1>>>(d_z, d_keys, d_taus, bd->n_keys, H, d_margin);
+        int32_t margin_q24 = INT32_MIN;
+        CUDA_OK(cudaMemcpy(&margin_q24, d_margin, sizeof(int32_t), cudaMemcpyDeviceToHost));
         int fired = (signs[b] != 0 && margin_q24 > 0);
         printf("  brick[%u] sign=%d margin_q24=%d fired=%d\n", b, signs[b], margin_q24, fired);
         if (!fired) continue;
@@ -162,7 +190,8 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 32; ++i) printf("%02x", out_dig[i]);
     printf(" out[0..3]=[%d,%d,%d,%d]\n", out_q24[0], out_q24[1], out_q24[2], out_q24[3]);
 
+    cudaFree(d_u); cudaFree(d_mu); cudaFree(d_z); cudaFree(d_keys); cudaFree(d_taus); cudaFree(d_margin);
     cudaFree(d_x); cudaFree(d_A); cudaFree(d_B); cudaFree(d_tmp_r); cudaFree(d_accum); cudaFree(d_out);
-    free(out_q24); free(z_q24); free(in_raw); free(raw);
+    free(out_q24); free(in_raw); free(raw);
     return 0;
 }

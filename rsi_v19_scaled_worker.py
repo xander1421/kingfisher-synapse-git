@@ -54,7 +54,7 @@ from rsi_tasks import (
 from rsi_tasks_v17_cycles123 import RAW_V17_CYCLES_1_TO_3
 from rsi_tasks_v17 import RAW_V17_COMPOSITIONAL_2BUG_16, RAW_V17_CYCLES_4_TO_5, RAW_V17_OOD_UNTRAINED
 from rsi_tasks_v9 import DEDICATED_V9_KL_RUST_SOURCES
-from sandbox_v2 import compile_and_run_verified_v2, extract_main_body_norm_v2, get_rustc_path
+from sandbox_v2 import compile_and_run_verified_v2, extract_fn_return_types_v2, extract_main_body_norm_v2, get_rustc_path
 from sleep_lora import RUST_KEEP_IDENTS, SYNTH_FNS, SYNTH_TYPES
 
 try:
@@ -266,6 +266,7 @@ def verify_raw_task_v2(raw: Dict, tmpdir: Path) -> Dict:
     req_main = extract_main_body_norm_v2(b_src)
     req_calls = extract_required_helper_calls(b_src)
     req_markers = extract_required_type_markers(b_src)
+    req_rets = extract_fn_return_types_v2(b_src)
     ok_b, st_b, err_b = compile_and_run_verified_v2(b_src, tmpdir, f"initb_{raw['id']}")
     assert (not ok_b) and st_b == "compile", f"{raw['id']} did not fail compile: {st_b} {err_b[:120]}"
     return {
@@ -278,6 +279,7 @@ def verify_raw_task_v2(raw: Dict, tmpdir: Path) -> Dict:
         "required_main_norm": req_main,
         "required_helper_calls": req_calls,
         "required_type_markers": req_markers,
+        "required_fn_returns": req_rets,
     }
 
 
@@ -353,6 +355,7 @@ def eval_tasks_batched(
             required_main_norm=t["required_main_norm"],
             required_helper_calls=t["required_helper_calls"],
             required_type_markers=t["required_type_markers"],
+            required_fn_returns=t.get("required_fn_returns"),
         )
         return (t["id"], ok, st, code if ok else "")
 
@@ -461,6 +464,7 @@ def discover_cycle_solutions(
                     required_main_norm=t["required_main_norm"],
                     required_helper_calls=t["required_helper_calls"],
                     required_type_markers=t["required_type_markers"],
+                    required_fn_returns=t.get("required_fn_returns"),
                 )
                 return (ok, st, err, code)
 
@@ -525,6 +529,7 @@ def discover_cycle_solutions(
                         required_main_norm=t["required_main_norm"],
                         required_helper_calls=t["required_helper_calls"],
                         required_type_markers=t["required_type_markers"],
+                        required_fn_returns=t.get("required_fn_returns"),
                     )
                     return (ok, cand_src)
 
@@ -581,6 +586,7 @@ def discover_cycle_solutions(
                     required_main_norm=t["required_main_norm"],
                     required_helper_calls=t["required_helper_calls"],
                     required_type_markers=t["required_type_markers"],
+                    required_fn_returns=t.get("required_fn_returns"),
                 )
                 return (ok, st, err, code)
 
@@ -661,6 +667,7 @@ def alpha_rename_verified_variants_v2(
             tmpdir,
             f"aug2_f_{task_id}_v{v_idx}",
             required_main_norm=extract_main_body_norm_v2(b_ren),
+            required_fn_returns=extract_fn_return_types_v2(b_ren),
         )
         if not ok_f:
             continue
