@@ -757,6 +757,8 @@ def train_online_ewc_scaled(
                     opt.step()
                     sched.step()
                     opt.zero_grad(set_to_none=True)
+                    if device.type == "mps":
+                        torch.mps.empty_cache()
                     opt_steps += 1
 
         if micro_step % grad_accum != 0:
