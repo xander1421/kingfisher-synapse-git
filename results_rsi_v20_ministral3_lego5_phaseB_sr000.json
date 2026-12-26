@@ -1,0 +1,247 @@
+{
+  "experiment": "RSI_v20_ministral3_composable_5brick_lego",
+  "model_id": "mistralai/Ministral-3-3B-Instruct-2512-BF16",
+  "wall_s": 656.6,
+  "admitted_bricks": 5,
+  "gen0": {
+    "test_40": 19,
+    "comp_16": 2,
+    "ood_6": 6,
+    "imm_20": 20,
+    "off_10": 10,
+    "test_pass_ids": [
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c1_f04_rotate_left_t2",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t1",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c2_f07_unwrap_else_t1",
+      "v17_c2_f08_as_bytes_t2",
+      "v17_c3_f09_path_ext_t1",
+      "v17_c3_f10_io_read_t1",
+      "v17_c3_f10_io_read_t2",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c3_f12_try_into_t1",
+      "v17_c3_f12_try_into_t2",
+      "v17_c4_f15_sort_by_t1",
+      "v17_c4_f15_sort_by_t2",
+      "v17_c5_f17_btree_range_t1",
+      "v17_c5_f17_btree_range_t2"
+    ]
+  },
+  "final": {
+    "test_40": 25,
+    "comp_16": 4,
+    "comp_multi_brick_coact": 3,
+    "ood_6": 6,
+    "imm_20": 20,
+    "imm_abstain": 20,
+    "off_10": 10,
+    "off_abstain": 10,
+    "test_pass_ids": [
+      "v17_c1_f02_chunks_odd_t1",
+      "v17_c1_f02_chunks_odd_t2",
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c1_f04_rotate_left_t2",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t1",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c2_f07_unwrap_else_t1",
+      "v17_c2_f08_as_bytes_t1",
+      "v17_c3_f09_path_ext_t1",
+      "v17_c3_f10_io_read_t1",
+      "v17_c3_f10_io_read_t2",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c3_f12_try_into_t1",
+      "v17_c3_f12_try_into_t2",
+      "v17_c4_f13_resize_gen_t1",
+      "v17_c4_f13_resize_gen_t2",
+      "v17_c4_f14_dedup_key_t1",
+      "v17_c4_f14_dedup_key_t2",
+      "v17_c4_f15_sort_by_t1",
+      "v17_c4_f15_sort_by_t2",
+      "v17_c5_f17_btree_range_t2",
+      "v17_c5_f19_rc_unwrap_t1"
+    ],
+    "comp_pass_ids": [
+      "v17_comp_04_c1_c3_rotate_nonzero",
+      "v17_comp_09_c2_c3_moveclos_tryinto",
+      "v17_comp_13_c3_c4_pathext_resizegen",
+      "v17_comp_14_c3_c5_nonzero_rcunwrap"
+    ]
+  },
+  "mcnemar_test": {
+    "b01": 8,
+    "b10": 2,
+    "p_two": 0.109375
+  },
+  "mcnemar_comp": {
+    "b01": 2,
+    "b10": 0,
+    "p_two": 0.5
+  },
+  "lifecycle": {
+    "dormant_exact": true,
+    "neg_mem_test_40": 0,
+    "cold_nvme_swaps": {
+      "c1": {
+        "evicted": true,
+        "swap_ms": 49.132,
+        "sha_ok": true
+      },
+      "c2": {
+        "evicted": true,
+        "swap_ms": 45.196,
+        "sha_ok": true
+      },
+      "c3": {
+        "evicted": true,
+        "swap_ms": 45.268,
+        "sha_ok": true
+      },
+      "c4": {
+        "evicted": true,
+        "swap_ms": 44.811,
+        "sha_ok": true
+      },
+      "c5": {
+        "evicted": true,
+        "swap_ms": 44.763,
+        "sha_ok": true
+      }
+    },
+    "cold_nvme_max_abs_logit_diff_16": 0.0
+  },
+  "bricks": [
+    {
+      "cycle": 1,
+      "admitted": true,
+      "gv_before": 3,
+      "gv_after": 3,
+      "discovered": 8,
+      "train_pairs": 16,
+      "path": "/home/alex/synapse-git/v20_ministral3_bricks/m3_lego_c1.kfbrick",
+      "sha256": "7135396ff6887239ff091112ac6952c55251752dad94dbb9de143870c29550d7",
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 16,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 12,
+        "lora_params": 3538944,
+        "ce_first": 0.0183,
+        "ce_last": 0.0063,
+        "kl_last": 0.06677,
+        "rust_kl_last": 0.02795,
+        "ewc_last": 0.0,
+        "wall_s": 12.41
+      }
+    },
+    {
+      "cycle": 2,
+      "admitted": true,
+      "gv_before": 6,
+      "gv_after": 7,
+      "discovered": 12,
+      "train_pairs": 24,
+      "path": "/home/alex/synapse-git/v20_ministral3_bricks/m3_lego_c2.kfbrick",
+      "sha256": "e23d44e56ed979b738967c6c1668be6571e0d2a3c54b0cadda18b59ce804659b",
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 24,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 18,
+        "lora_params": 3538944,
+        "ce_first": 0.0664,
+        "ce_last": 0.016,
+        "kl_last": 0.02656,
+        "rust_kl_last": 0.01282,
+        "ewc_last": 0.0,
+        "wall_s": 17.87
+      }
+    },
+    {
+      "cycle": 3,
+      "admitted": true,
+      "gv_before": 6,
+      "gv_after": 6,
+      "discovered": 12,
+      "train_pairs": 24,
+      "path": "/home/alex/synapse-git/v20_ministral3_bricks/m3_lego_c3.kfbrick",
+      "sha256": "3dcfc558cb459a2c686a6caf528575fe4dc6ead97a5c09e24d43babfa058460f",
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 24,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 18,
+        "lora_params": 3538944,
+        "ce_first": 0.0394,
+        "ce_last": 0.0019,
+        "kl_last": 0.02708,
+        "rust_kl_last": 0.01503,
+        "ewc_last": 0.0,
+        "wall_s": 17.95
+      }
+    },
+    {
+      "cycle": 4,
+      "admitted": true,
+      "gv_before": 2,
+      "gv_after": 6,
+      "discovered": 9,
+      "train_pairs": 18,
+      "path": "/home/alex/synapse-git/v20_ministral3_bricks/m3_lego_c4.kfbrick",
+      "sha256": "df5a0f0a5bb9b06d3bf432bdae0f517b0f07fc5fcf793d9e5b4ac6dea2f2c653",
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 18,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 14,
+        "lora_params": 3538944,
+        "ce_first": 0.0204,
+        "ce_last": 0.0082,
+        "kl_last": 0.05433,
+        "rust_kl_last": 0.00718,
+        "ewc_last": 0.0,
+        "wall_s": 14.86
+      }
+    },
+    {
+      "cycle": 5,
+      "admitted": true,
+      "gv_before": 3,
+      "gv_after": 5,
+      "discovered": 12,
+      "train_pairs": 24,
+      "path": "/home/alex/synapse-git/v20_ministral3_bricks/m3_lego_c5.kfbrick",
+      "sha256": "ff9745fa844200ba20f02d89b236504cf82267acc90158801aefb069437fd452",
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 24,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 18,
+        "lora_params": 3538944,
+        "ce_first": 0.0518,
+        "ce_last": 0.054,
+        "kl_last": 0.03283,
+        "rust_kl_last": 0.01023,
+        "ewc_last": 0.0,
+        "wall_s": 18.88
+      }
+    }
+  ],
+  "V4_PASS": false
+}
