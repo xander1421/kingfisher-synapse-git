@@ -371,7 +371,7 @@ def discover_cycle_solutions(
         if use_dormant:
             brick.disable()
         temp = 0.45 if rnd == 1 else (0.70 if rnd == 2 else 0.85)
-        n_samp = 4 if rnd == 1 else 6
+        n_samp = 6 if rnd == 1 else 8
         for t in list(unsolved):
             doc = get_doc_hint(t["buggy_src"], t["rustc_err"])
             prompt = build_task_prompt(tok, t["buggy_src"], t["rustc_err"], doc_hint=doc, prev_fail=prev_fb.get(t["id"], ""))
@@ -510,6 +510,7 @@ def main() -> None:
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--alpha", type=float, default=32.0)
     ap.add_argument("--abstain-w", type=float, default=0.78)
+    ap.add_argument("--min-gap", type=float, default=0.05)
     ap.add_argument("--rename-variants", type=int, default=1)
     args = ap.parse_args()
 
@@ -658,7 +659,7 @@ def main() -> None:
         ctrl.disable()
 
         # Per-cycle zero-replay key calibration (concatenated onto prior frozen keys; zero prior prompt replay!)
-        keys_c, taus_c = calibrate_unsupervised_keys(new_pos_states, neg_states, mu_bg, abstain_w=args.abstain_w)
+        keys_c, taus_c = calibrate_unsupervised_keys(new_pos_states, neg_states, mu_bg, abstain_w=args.abstain_w, min_gap=args.min_gap)
         if accum_keys is not None and accum_taus is not None:
             cand_keys = torch.cat([accum_keys, keys_c], dim=0)
             cand_taus = torch.cat([accum_taus, taus_c], dim=0)
