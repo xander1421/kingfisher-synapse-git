@@ -1,0 +1,476 @@
+{
+  "experiment": "RSI_v21_virgin_confirmatory_worker",
+  "git_commit": "unknown",
+  "hostname": "Victorias-MacBook-Pro.local",
+  "uname": "Darwin Victorias-MacBook-Pro.local 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:05:48 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T6041 arm64 arm",
+  "brick_name": "brick_B_v21_s2026_mac_mps",
+  "model_id": "Qwen/Qwen3-4B",
+  "host_tag": "darwin_arm64_mps",
+  "device": "mps",
+  "seed": 2026,
+  "init_seed": 3026,
+  "cycles": [
+    3,
+    4
+  ],
+  "hyperparams": {
+    "rank": 16,
+    "alpha": 32.0,
+    "epochs": 3,
+    "lr": 0.00012,
+    "cont_lr": 8e-05,
+    "cont_rust_kl": 5.5,
+    "cont_ewc": 0.25,
+    "abstain_w": 0.84,
+    "min_gap": 0.06,
+    "rename_variants": 1,
+    "batch_size": 8
+  },
+  "router_layer": 18,
+  "start_layer": 19,
+  "lora_params": 10027008,
+  "brick_path": "/Users/victorianikolenko/synapse-git/v21_bricks/brick_B_v21_s2026_mac_mps.kfbrick",
+  "brick_sha256": "8b9471ef269df81c5fa7ad60d3dfd4b817b0b38f47801b47e951f3534eaaffe3",
+  "brick_size_kb": 58996.6,
+  "wall_s": 1120.2,
+  "sandbox_v2_selftest": {
+    "raw_string_mask_fixed": true,
+    "exp15_char_quote": true,
+    "exp16_cfg_export": true,
+    "exp17_claude_multiline_raw_assert": true,
+    "exp17_gemini_always_eq": true,
+    "exp18_grouped_fs": true,
+    "exp18_std_alias": true,
+    "exp18_env_vars": true,
+    "exp18_path_attr": true,
+    "exp19_cfg_dead": true,
+    "exp20_return_type_mutation": true
+  },
+  "gen0": {
+    "test_32": 10,
+    "own_ok": 6,
+    "own_total": 16,
+    "other_ok": 4,
+    "other_total": 16,
+    "comp_16": 1,
+    "ood_8": 6,
+    "imm_20": 20,
+    "off_10": 10,
+    "test_mask": [
+      1,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "comp_mask": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "ood_mask": [
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1
+    ],
+    "test_pass_ids": [
+      "v21_c1_a01_split_at_mut_t1",
+      "v21_c1_a02_mem_take_t1",
+      "v21_c1_a02_mem_take_t2",
+      "v21_c2_a07_str_split_once_t2",
+      "v21_c3_b01_refcell_mut_t1",
+      "v21_c3_b01_refcell_mut_t2",
+      "v21_c3_b04_oncecell_init_t1",
+      "v21_c3_b04_oncecell_init_t2",
+      "v21_c4_b05_fmt_write_t1",
+      "v21_c4_b05_fmt_write_t2"
+    ],
+    "passing_solutions_test": [
+      {
+        "id": "v21_c1_a01_split_at_mut_t1",
+        "fixed_src": "pub struct AudioTrack { samples: Vec<i32>, gain: i32 }\nimpl AudioTrack {\n    pub fn new(samples: Vec<i32>, gain: i32) -> Self { Self { samples, gain } }\n    pub fn mix_halves(&mut self, split: usize) -> i32 {\n        let (lhs, rhs) = self.samples.split_at_mut(split);\n        for (a, b) in lhs.iter_mut().zip(rhs.iter_mut()) {\n            *a += (*b) * self.gain;\n        }\n        self.samples.iter().sum()\n    }\n}\nfn main() {\n    let mut tr = AudioTrack::new(vec![1, 2, 3, 4], 2);\n    assert_eq!(tr.mix_halves(2), 24);\n    assert_eq!(tr.samples, vec![7, 10, 3, 4]);\n}"
+      },
+      {
+        "id": "v21_c1_a02_mem_take_t1",
+        "fixed_src": "pub struct EventBus<T> { queue: Vec<T>, epoch: usize }\nimpl<T> EventBus<T> {\n    pub fn new() -> Self { Self { queue: Vec::new(), epoch: 0 } }\n    pub fn push(&mut self, item: T) { self.queue.push(item); }\n    pub fn drain_epoch(&mut self) -> Vec<T> {\n        self.epoch += 1;\n        let out = std::mem::take(&mut self.queue);\n        self.queue = Vec::new();\n        out\n    }\n}\nfn main() {\n    let mut bus = EventBus::new();\n    bus.push(String::from(\"ev1\"));\n    bus.push(String::from(\"ev2\"));\n    assert_eq!(bus.drain_epoch(), vec![\"ev1\", \"ev2\"]);\n    assert!(bus.queue.is_empty());\n    assert_eq!(bus.epoch, 1);\n}"
+      },
+      {
+        "id": "v21_c1_a02_mem_take_t2",
+        "fixed_src": "pub struct PacketBuf<T> { header: String, payload: Vec<T> }\nimpl<T> PacketBuf<T> {\n    pub fn take_payload(&mut self) -> Vec<T> {\n        std::mem::take(&mut self.payload)\n    }\n}\nfn main() {\n    let mut p = PacketBuf { header: \"h\".into(), payload: vec![vec![9], vec![8]] };\n    assert_eq!(p.take_payload(), vec![vec![9], vec![8]]);\n    assert!(p.payload.is_empty());\n}"
+      },
+      {
+        "id": "v21_c2_a07_str_split_once_t2",
+        "fixed_src": "pub struct AddrSplit;\nimpl AddrSplit {\n    pub fn host_port<'a>(addr: &'a str) -> Option<(&'a str, &'a str)> {\n        addr.split_once(':').map(|(host, port)| (host, port))\n    }\n}\nfn main() {\n    assert_eq!(AddrSplit::host_port(\"127.0.0.1:8080\"), Some((\"127.0.0.1\", \"8080\")));\n    assert_eq!(AddrSplit::host_port(\"localhost\"), None);\n}"
+      },
+      {
+        "id": "v21_c3_b01_refcell_mut_t1",
+        "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct AuditTrail { entries: RefCell<Vec<String>> }\nimpl AuditTrail {\n    pub fn new() -> Self { Self { entries: RefCell::new(Vec::new()) } }\n    pub fn log(&self, msg: &str) {\n        self.entries.borrow_mut().push(msg.to_string());\n    }\n    pub fn count(&self) -> usize { self.entries.borrow().len() }\n}\nfn main() {\n    let t = AuditTrail::new();\n    t.log(\"start\");\n    t.log(\"stop\");\n    assert_eq!(t.count(), 2);\n}"
+      },
+      {
+        "id": "v21_c3_b01_refcell_mut_t2",
+        "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct SharedSum { total: RefCell<i64> }\nimpl SharedSum {\n    pub fn add(&self, n: i64) -> i64 {\n        *self.total.borrow_mut() += n;\n        *self.total.borrow()\n    }\n}\nfn main() {\n    let s = SharedSum { total: RefCell::new(0) };\n    assert_eq!(s.add(12), 12);\n    assert_eq!(s.add(8), 20);\n}"
+      },
+      {
+        "id": "v21_c3_b04_oncecell_init_t1",
+        "fixed_src": "use std::cell::OnceCell;\npub struct DigestCache { input: String, hash: OnceCell<usize> }\nimpl DigestCache {\n    pub fn new(input: String) -> Self { Self { input, hash: OnceCell::new() } }\n    pub fn checksum(&self) -> usize {\n        *self.hash.get_or_init(|| self.input.bytes().map(|b| b as usize).sum())\n    }\n}\nfn main() {\n    let dc = DigestCache::new(String::from(\"AB\"));\n    assert_eq!(dc.checksum(), 131);\n    assert_eq!(dc.checksum(), 131);\n}"
+      },
+      {
+        "id": "v21_c3_b04_oncecell_init_t2",
+        "fixed_src": "use std::cell::OnceCell;\npub struct LazyConfig { default_val: u32, cell: OnceCell<u32> }\nimpl LazyConfig {\n    pub fn get(&self) -> u32 {\n        *self.cell.get_or_init(|| self.default_val * 2)\n    }\n}\nfn main() {\n    let lc = LazyConfig { default_val: 21, cell: OnceCell::new() };\n    assert_eq!(lc.get(), 42);\n}"
+      },
+      {
+        "id": "v21_c4_b05_fmt_write_t1",
+        "fixed_src": "use std::fmt::Write;\n\npub struct ReportBuf { out: String }\nimpl ReportBuf {\n    pub fn new() -> Self { Self { out: String::new() } }\n    pub fn push_metric(&mut self, name: &str, val: i64) {\n        write!(&mut self.out, \"{}={};\", name, val).unwrap();\n    }\n    pub fn finish(self) -> String { self.out }\n}\nfn main() {\n    let mut rb = ReportBuf::new();\n    rb.push_metric(\"cpu\", 82);\n    rb.push_metric(\"mem\", 64);\n    assert_eq!(rb.finish(), \"cpu=82;mem=64;\");\n}"
+      },
+      {
+        "id": "v21_c4_b05_fmt_write_t2",
+        "fixed_src": "use std::fmt::Write;\n\npub struct HexDump;\nimpl HexDump {\n    pub fn encode(data: &[u8]) -> String {\n        let mut res = String::new();\n        for &b in data {\n            write!(&mut res, \"{:02X}\", b).unwrap();\n        }\n        res\n    }\n}\nfn main() {\n    assert_eq!(HexDump::encode(&[0x01, 0xab, 0xcd]), \"01ABCD\");\n}"
+      }
+    ],
+    "passing_solutions_comp": [
+      {
+        "id": "v21_comp_01_a01_b01",
+        "fixed_src": "use std::cell::RefCell;\npub fn fold_and_log(buf: &mut [i32], mid: usize, log: &RefCell<Vec<i32>>) {\n    let (l, r) = buf.split_at_mut(mid);\n    for (a, b) in l.iter_mut().zip(r.iter_mut()) {\n        *a += *b;\n    }\n    log.borrow_mut().push(buf[0]);\n}\nfn main() {\n    let mut xs = [2, 3, 10, 20];\n    let log = RefCell::new(Vec::new());\n    fold_and_log(&mut xs, 2, &log);\n    assert_eq!(xs, [12, 23, 10, 20]);\n    assert_eq!(*log.borrow(), vec![12]);\n}"
+      }
+    ],
+    "passing_solutions_ood": [
+      {
+        "id": "v21_ood_01_hashset_diff",
+        "fixed_src": "use std::collections::HashSet;\npub fn only_in_left(a: &HashSet<i32>, b: &HashSet<i32>) -> Vec<i32> {\n    let mut out: Vec<i32> = a.difference(b).map(|x| *x).collect();\n    out.sort();\n    out\n}\nfn main() {\n    let a = HashSet::from([1, 2, 3]);\n    let b = HashSet::from([2, 4]);\n    assert_eq!(only_in_left(&a, &b), vec![1, 3]);\n}"
+      },
+      {
+        "id": "v21_ood_02_strip_prefix",
+        "fixed_src": "pub fn drop_hex_prefix(s: &str) -> &str {\n    s.strip_prefix(\"0x\").unwrap_or(s)\n}\nfn main() {\n    assert_eq!(drop_hex_prefix(\"0x1f\"), \"1f\");\n    assert_eq!(drop_hex_prefix(\"ff\"), \"ff\");\n}"
+      },
+      {
+        "id": "v21_ood_03_split_first",
+        "fixed_src": "pub fn head_tail(xs: &[i32]) -> Option<(i32, usize)> {\n    let (h, rest) = match xs.first() {\n        Some(h) => (h, &xs[1..]),\n        None => return None,\n    };\n    Some((*h, rest.len()))\n}\nfn main() {\n    assert_eq!(head_tail(&[9, 8, 7]), Some((9, 2)));\n    assert_eq!(head_tail(&[]), None);\n}"
+      },
+      {
+        "id": "v21_ood_05_ord_derive",
+        "fixed_src": "#[derive(Debug, PartialEq, Eq, Ord, PartialOrd)]\npub struct Score(pub u32);\npub fn sort_scores(xs: &mut Vec<Score>) {\n    xs.sort();\n}\nfn main() {\n    let mut v = vec![Score(5), Score(1), Score(3)];\n    sort_scores(&mut v);\n    assert_eq!(v, vec![Score(1), Score(3), Score(5)]);\n}"
+      },
+      {
+        "id": "v21_ood_07_range_rev",
+        "fixed_src": "pub fn countdown(n: usize) -> Vec<usize> {\n    let mut vec: Vec<usize> = (0..n).collect();\n    vec.reverse();\n    vec\n}\nfn main() {\n    assert_eq!(countdown(4), vec![3, 2, 1, 0]);\n}"
+      },
+      {
+        "id": "v21_ood_08_map_into_values",
+        "fixed_src": "use std::collections::HashMap;\npub fn owned_vals(m: HashMap<u32, String>) -> Vec<String> {\n    let mut v: Vec<String> = m.values().map(|s| s.clone()).collect();\n    v.sort();\n    v\n}\nfn main() {\n    let m = HashMap::from([(1, \"b\".into()), (2, \"a\".into())]);\n    assert_eq!(owned_vals(m), vec![\"a\", \"b\"]);\n}"
+      }
+    ]
+  },
+  "final": {
+    "test_32": 17,
+    "own_ok": 12,
+    "own_total": 16,
+    "other_ok": 5,
+    "other_total": 16,
+    "comp_16": 1,
+    "ood_8": 5,
+    "imm_20": 20,
+    "imm_abstain": 20,
+    "off_10": 10,
+    "off_abstain": 10,
+    "test_mask": [
+      1,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1,
+      1
+    ],
+    "comp_mask": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "ood_mask": [
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1
+    ],
+    "test_pass_ids": [
+      "v21_c1_a01_split_at_mut_t1",
+      "v21_c1_a02_mem_take_t1",
+      "v21_c1_a02_mem_take_t2",
+      "v21_c1_a04_vec_retain_mut_t1",
+      "v21_c2_a07_str_split_once_t2",
+      "v21_c3_b01_refcell_mut_t1",
+      "v21_c3_b01_refcell_mut_t2",
+      "v21_c3_b02_arc_make_mut_t1",
+      "v21_c3_b02_arc_make_mut_t2",
+      "v21_c3_b03_cow_to_mut_t1",
+      "v21_c3_b04_oncecell_init_t1",
+      "v21_c3_b04_oncecell_init_t2",
+      "v21_c4_b05_fmt_write_t1",
+      "v21_c4_b05_fmt_write_t2",
+      "v21_c4_b06_btreeset_take_t1",
+      "v21_c4_b08_dur_sat_sub_t1",
+      "v21_c4_b08_dur_sat_sub_t2"
+    ],
+    "comp_pass_ids": [
+      "v21_comp_01_a01_b01"
+    ],
+    "passing_solutions_test": [
+      {
+        "id": "v21_c1_a01_split_at_mut_t1",
+        "fixed_src": "pub struct AudioTrack { samples: Vec<i32>, gain: i32 }\nimpl AudioTrack {\n    pub fn new(samples: Vec<i32>, gain: i32) -> Self { Self { samples, gain } }\n    pub fn mix_halves(&mut self, split: usize) -> i32 {\n        let (lhs, rhs) = self.samples.split_at_mut(split);\n        for (a, b) in lhs.iter_mut().zip(rhs.iter_mut()) {\n            *a += (*b) * self.gain;\n        }\n        self.samples.iter().sum()\n    }\n}\nfn main() {\n    let mut tr = AudioTrack::new(vec![1, 2, 3, 4], 2);\n    assert_eq!(tr.mix_halves(2), 24);\n    assert_eq!(tr.samples, vec![7, 10, 3, 4]);\n}"
+      },
+      {
+        "id": "v21_c1_a02_mem_take_t1",
+        "fixed_src": "pub struct EventBus<T> { queue: Vec<T>, epoch: usize }\nimpl<T> EventBus<T> {\n    pub fn new() -> Self { Self { queue: Vec::new(), epoch: 0 } }\n    pub fn push(&mut self, item: T) { self.queue.push(item); }\n    pub fn drain_epoch(&mut self) -> Vec<T> {\n        self.epoch += 1;\n        let out = std::mem::take(&mut self.queue);\n        self.queue = Vec::new();\n        out\n    }\n}\nfn main() {\n    let mut bus = EventBus::new();\n    bus.push(String::from(\"ev1\"));\n    bus.push(String::from(\"ev2\"));\n    assert_eq!(bus.drain_epoch(), vec![\"ev1\", \"ev2\"]);\n    assert!(bus.queue.is_empty());\n    assert_eq!(bus.epoch, 1);\n}"
+      },
+      {
+        "id": "v21_c1_a02_mem_take_t2",
+        "fixed_src": "pub struct PacketBuf<T> { header: String, payload: Vec<T> }\nimpl<T> PacketBuf<T> {\n    pub fn take_payload(&mut self) -> Vec<T> {\n        std::mem::take(&mut self.payload)\n    }\n}\nfn main() {\n    let mut p = PacketBuf { header: \"h\".into(), payload: vec![vec![9], vec![8]] };\n    assert_eq!(p.take_payload(), vec![vec![9], vec![8]]);\n    assert!(p.payload.is_empty());\n}"
+      },
+      {
+        "id": "v21_c1_a04_vec_retain_mut_t1",
+        "fixed_src": "pub struct SessionPool { lifetimes: Vec<i32>, step: i32 }\nimpl SessionPool {\n    pub fn new(lifetimes: Vec<i32>, step: i32) -> Self { Self { lifetimes, step } }\n    pub fn sweep(&mut self) -> usize {\n        let d = self.step;\n        self.lifetimes.retain_mut(|t| {\n            *t -= d;\n            *t > 0\n        });\n        self.lifetimes.len()\n    }\n}\nfn main() {\n    let mut sp = SessionPool::new(vec![5, 2, 7, 1], 2);\n    assert_eq!(sp.sweep(), 2);\n    assert_eq!(sp.lifetimes, vec![3, 5]);\n}"
+      },
+      {
+        "id": "v21_c2_a07_str_split_once_t2",
+        "fixed_src": "pub struct AddrSplit;\nimpl AddrSplit {\n    pub fn host_port<'a>(addr: &'a str) -> Option<(&'a str, &'a str)> {\n        addr.split_once(':').map(|(host, port)| (host, port))\n    }\n}\nfn main() {\n    assert_eq!(AddrSplit::host_port(\"127.0.0.1:8080\"), Some((\"127.0.0.1\", \"8080\")));\n    assert_eq!(AddrSplit::host_port(\"localhost\"), None);\n}"
+      },
+      {
+        "id": "v21_c3_b01_refcell_mut_t1",
+        "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct AuditTrail { entries: RefCell<Vec<String>> }\nimpl AuditTrail {\n    pub fn new() -> Self { Self { entries: RefCell::new(Vec::new()) } }\n    pub fn log(&self, msg: &str) {\n        self.entries.borrow_mut().push(msg.to_string());\n    }\n    pub fn count(&self) -> usize { self.entries.borrow().len() }\n}\nfn main() {\n    let t = AuditTrail::new();\n    t.log(\"start\");\n    t.log(\"stop\");\n    assert_eq!(t.count(), 2);\n}"
+      },
+      {
+        "id": "v21_c3_b01_refcell_mut_t2",
+        "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct SharedSum { total: RefCell<i64> }\nimpl SharedSum {\n    pub fn add(&self, n: i64) -> i64 {\n        *self.total.borrow_mut() += n;\n        *self.total.borrow()\n    }\n}\nfn main() {\n    let s = SharedSum { total: RefCell::new(0) };\n    assert_eq!(s.add(12), 12);\n    assert_eq!(s.add(8), 20);\n}"
+      },
+      {
+        "id": "v21_c3_b02_arc_make_mut_t1",
+        "fixed_src": "use std::sync::Arc;\npub struct ConfigLayer { flags: Arc<Vec<String>> }\nimpl ConfigLayer {\n    pub fn fork(&self) -> Self { Self { flags: Arc::clone(&self.flags) } }\n    pub fn enable(&mut self, flag: &str) {\n        Arc::make_mut(&mut self.flags).push(flag.to_string());\n    }\n}\nfn main() {\n    let base = ConfigLayer { flags: Arc::new(vec![\"a\".into()]) };\n    let mut child = base.fork();\n    child.enable(\"b\");\n    assert_eq!(*base.flags, vec![\"a\"]);\n    assert_eq!(*child.flags, vec![\"a\", \"b\"]);\n}"
+      },
+      {
+        "id": "v21_c3_b02_arc_make_mut_t2",
+        "fixed_src": "use std::sync::Arc;\npub struct SharedText { body: Arc<String> }\nimpl SharedText {\n    pub fn append_line(&mut self, line: &str) {\n        Arc::make_mut(&mut self.body).push_str(line);\n    }\n}\nfn main() {\n    let orig = Arc::new(String::from(\"L1;\"));\n    let mut st = SharedText { body: Arc::clone(&orig) };\n    st.append_line(\"L2\");\n    assert_eq!(*orig, \"L1;\");\n    assert_eq!(*st.body, \"L1;L2\");\n}"
+      },
+      {
+        "id": "v21_c3_b03_cow_to_mut_t1",
+        "fixed_src": "use std::borrow::Cow;\npub struct UrlNorm;\nimpl UrlNorm {\n    pub fn terminate<'a>(mut url: Cow<'a, str>) -> Cow<'a, str> {\n        if !url.ends_with('/') {\n            url.to_mut().push('/');\n        }\n        url\n    }\n}\nfn main() {\n    assert_eq!(UrlNorm::terminate(Cow::Borrowed(\"https://a\")), \"https://a/\");\n    assert_eq!(UrlNorm::terminate(Cow::Borrowed(\"https://a/\")), \"https://a/\");\n}"
+      },
+      {
+        "id": "v21_c3_b04_oncecell_init_t1",
+        "fixed_src": "use std::cell::OnceCell;\npub struct DigestCache { input: String, hash: OnceCell<usize> }\nimpl DigestCache {\n    pub fn new(input: String) -> Self { Self { input, hash: OnceCell::new() } }\n    pub fn checksum(&self) -> usize {\n        *self.hash.get_or_init(|| self.input.bytes().map(|b| b as usize).sum())\n    }\n}\nfn main() {\n    let dc = DigestCache::new(String::from(\"AB\"));\n    assert_eq!(dc.checksum(), 131);\n    assert_eq!(dc.checksum(), 131);\n}"
+      },
+      {
+        "id": "v21_c3_b04_oncecell_init_t2",
+        "fixed_src": "use std::cell::OnceCell;\npub struct LazyConfig { default_val: u32, cell: OnceCell<u32> }\nimpl LazyConfig {\n    pub fn get(&self) -> u32 {\n        *self.cell.get_or_init(|| self.default_val * 2)\n    }\n}\nfn main() {\n    let lc = LazyConfig { default_val: 21, cell: OnceCell::new() };\n    assert_eq!(lc.get(), 42);\n}"
+      },
+      {
+        "id": "v21_c4_b05_fmt_write_t1",
+        "fixed_src": "use std::fmt::Write;\n\npub struct ReportBuf { out: String }\nimpl ReportBuf {\n    pub fn new() -> Self { Self { out: String::new() } }\n    pub fn push_metric(&mut self, name: &str, val: i64) {\n        write!(&mut self.out, \"{}={};\", name, val).unwrap();\n    }\n    pub fn finish(self) -> String { self.out }\n}\nfn main() {\n    let mut rb = ReportBuf::new();\n    rb.push_metric(\"cpu\", 82);\n    rb.push_metric(\"mem\", 64);\n    assert_eq!(rb.finish(), \"cpu=82;mem=64;\");\n}"
+      },
+      {
+        "id": "v21_c4_b05_fmt_write_t2",
+        "fixed_src": "use std::fmt::Write;\n\npub struct HexDump;\nimpl HexDump {\n    pub fn encode(data: &[u8]) -> String {\n        let mut res = String::new();\n        for &b in data {\n            write!(&mut res, \"{:02X}\", b).unwrap();\n        }\n        res\n    }\n}\nfn main() {\n    assert_eq!(HexDump::encode(&[0x01, 0xab, 0xcd]), \"01ABCD\");\n}"
+      },
+      {
+        "id": "v21_c4_b06_btreeset_take_t1",
+        "fixed_src": "use std::collections::BTreeSet;\npub struct TokenVault { tokens: BTreeSet<String> }\nimpl TokenVault {\n    pub fn new(list: Vec<String>) -> Self { Self { tokens: list.into_iter().collect() } }\n    pub fn redeem(&mut self, tok: &str) -> Option<String> {\n        self.tokens.pop_first().map(|s| s)\n    }\n    pub fn len(&self) -> usize { self.tokens.len() }\n}\nfn main() {\n    let mut v = TokenVault::new(vec![\"t1\".into(), \"t2\".into()]);\n    assert_eq!(v.redeem(\"t1\"), Some(String::from(\"t1\")));\n    assert_eq!(v.len(), 1);\n}"
+      },
+      {
+        "id": "v21_c4_b08_dur_sat_sub_t1",
+        "fixed_src": "use std::time::Duration;\npub struct Deadline { budget: Duration }\nimpl Deadline {\n    pub fn new(secs: u64) -> Self { Self { budget: Duration::from_secs(secs) } }\n    pub fn remaining(&self, elapsed: Duration) -> Duration {\n        self.budget.checked_sub(elapsed).unwrap_or(Duration::ZERO)\n    }\n}\nfn main() {\n    let d = Deadline::new(15);\n    assert_eq!(d.remaining(Duration::from_secs(20)), Duration::ZERO);\n    assert_eq!(d.remaining(Duration::from_secs(5)), Duration::from_secs(10));\n}"
+      },
+      {
+        "id": "v21_c4_b08_dur_sat_sub_t2",
+        "fixed_src": "use std::time::Duration;\npub struct Cooldown { window: Duration }\nimpl Cooldown {\n    pub fn wait_left(&self, passed: Duration) -> Duration {\n        self.window.checked_sub(passed).unwrap_or(Duration::ZERO)\n    }\n}\nfn main() {\n    let cd = Cooldown { window: Duration::from_millis(400) };\n    assert_eq!(cd.wait_left(Duration::from_millis(900)), Duration::ZERO);\n    assert_eq!(cd.wait_left(Duration::from_millis(150)), Duration::from_millis(250));\n}"
+      }
+    ],
+    "passing_solutions_comp": [
+      {
+        "id": "v21_comp_01_a01_b01",
+        "fixed_src": "use std::cell::RefCell;\npub fn fold_and_log(buf: &mut [i32], mid: usize, log: &RefCell<Vec<i32>>) {\n    let (l, r) = buf.split_at_mut(mid);\n    for (a, b) in l.iter_mut().zip(r.iter_mut()) {\n        *a += *b;\n    }\n    log.borrow_mut().push(buf[0]);\n}\nfn main() {\n    let mut xs = [2, 3, 10, 20];\n    let log = RefCell::new(Vec::new());\n    fold_and_log(&mut xs, 2, &log);\n    assert_eq!(xs, [12, 23, 10, 20]);\n    assert_eq!(*log.borrow(), vec![12]);\n}"
+      }
+    ],
+    "passing_solutions_ood": [
+      {
+        "id": "v21_ood_01_hashset_diff",
+        "fixed_src": "use std::collections::HashSet;\npub fn only_in_left(a: &HashSet<i32>, b: &HashSet<i32>) -> Vec<i32> {\n    let mut out: Vec<i32> = a.difference(b).map(|x| *x).collect();\n    out.sort();\n    out\n}\nfn main() {\n    let a = HashSet::from([1, 2, 3]);\n    let b = HashSet::from([2, 4]);\n    assert_eq!(only_in_left(&a, &b), vec![1, 3]);\n}"
+      },
+      {
+        "id": "v21_ood_03_split_first",
+        "fixed_src": "pub fn head_tail(xs: &[i32]) -> Option<(i32, usize)> {\n    let (h, rest) = match xs.first() {\n        Some(h) => (h, &xs[1..]),\n        None => return None,\n    };\n    Some((*h, rest.len()))\n}\nfn main() {\n    assert_eq!(head_tail(&[9, 8, 7]), Some((9, 2)));\n    assert_eq!(head_tail(&[]), None);\n}"
+      },
+      {
+        "id": "v21_ood_05_ord_derive",
+        "fixed_src": "#[derive(Debug, PartialEq, Eq, Ord, PartialOrd)]\npub struct Score(pub u32);\npub fn sort_scores(xs: &mut Vec<Score>) {\n    xs.sort();\n}\nfn main() {\n    let mut v = vec![Score(5), Score(1), Score(3)];\n    sort_scores(&mut v);\n    assert_eq!(v, vec![Score(1), Score(3), Score(5)]);\n}"
+      },
+      {
+        "id": "v21_ood_07_range_rev",
+        "fixed_src": "pub fn countdown(n: usize) -> Vec<usize> {\n    let mut vec = Vec::new();\n    for i in (0..n).rev() {\n        vec.push(i);\n    }\n    vec\n}\nfn main() {\n    assert_eq!(countdown(4), vec![3, 2, 1, 0]);\n}"
+      },
+      {
+        "id": "v21_ood_08_map_into_values",
+        "fixed_src": "use std::collections::HashMap;\npub fn owned_vals(m: HashMap<u32, String>) -> Vec<String> {\n    let mut v: Vec<String> = m.values().map(|s| s.clone()).collect();\n    v.sort();\n    v\n}\nfn main() {\n    let m = HashMap::from([(1, \"b\".into()), (2, \"a\".into())]);\n    assert_eq!(owned_vals(m), vec![\"a\", \"b\"]);\n}"
+      }
+    ]
+  },
+  "stats": {
+    "mcnemar_test_32": {
+      "b01": 7,
+      "b10": 0,
+      "p_two": 0.015625
+    },
+    "mcnemar_own": {
+      "b01": 6,
+      "b10": 0,
+      "p_two": 0.03125
+    }
+  },
+  "lifecycle": {
+    "dormant_exact_gen0": true,
+    "negative_memory_test_32": 7,
+    "negative_memory_own": 3,
+    "cold_nvme_page_cache_evicted": true,
+    "cold_nvme_swap_ms": 87.062,
+    "cold_nvme_sha_match": true,
+    "cold_nvme_max_abs_logit_diff_16": 0.0
+  },
+  "cycle_logs": [
+    {
+      "cycle": 3,
+      "discovered": 10,
+      "aug_variants": 10,
+      "gv_before": 4,
+      "gv_after": 7,
+      "prior_gv_before": 0,
+      "prior_gv_after": 0,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "mps:0",
+        "num_samples": 20,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 15,
+        "lora_params": 10027008,
+        "ce_first": 0.0042,
+        "ce_last": 0.0193,
+        "kl_last": 0.01458,
+        "rust_kl_last": 0.00577,
+        "ewc_last": 0.0,
+        "wall_s": 123.82
+      }
+    },
+    {
+      "cycle": 4,
+      "discovered": 7,
+      "aug_variants": 7,
+      "gv_before": 2,
+      "gv_after": 4,
+      "prior_gv_before": 7,
+      "prior_gv_after": 7,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "mps:0",
+        "num_samples": 14,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 11,
+        "lora_params": 10027008,
+        "ce_first": 0.0487,
+        "ce_last": 0.0378,
+        "kl_last": 0.01229,
+        "rust_kl_last": 2e-05,
+        "ewc_last": 0.13553,
+        "wall_s": 95.37
+      }
+    }
+  ]
+}
