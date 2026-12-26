@@ -26,7 +26,7 @@ typedef struct {
     uint32_t out_dim;        /* O (adapter output dim, e.g., MLP intermediate or hidden) */
     uint32_t rank;           /* R (LoRA rank, e.g., 16) */
     uint32_t scale_shift;    /* global fixed-point scale shift (e.g., 20) */
-    uint32_t reserved;
+    uint32_t in_dim;         /* I (adapter input dim: 0 => H; e.g. 9728 for down_proj) */
     uint8_t  sha256[32];     /* SHA-256 of header bytes [0..32) + payload bytes [64..EOF) */
 } Kflo2Header;               /* 64 bytes */
 
@@ -142,13 +142,13 @@ static int kflo2_verify_and_validate(const uint8_t *raw, size_t flen, Kflo2Heade
     if (64ull + table_bytes > (uint64_t)flen) return -6;
     uint64_t body_len = (uint64_t)flen - (64ull + table_bytes);
     const Kflo2BrickDesc *descs = (const Kflo2BrickDesc *)(raw + 64);
-    uint64_t H = hdr.hidden_dim, O = hdr.out_dim, R = hdr.rank;
+    uint64_t H = hdr.hidden_dim, I = (hdr.in_dim ? hdr.in_dim : hdr.hidden_dim), O = hdr.out_dim, R = hdr.rank;
     for (uint32_t b = 0; b < hdr.n_bricks; ++b) {
         const Kflo2BrickDesc *bd = &descs[b];
         if (bd->n_keys == 0 || bd->n_keys > KFLO2_MAX_KEYS) return -7;
         uint64_t sz_keys = (uint64_t)bd->n_keys * H * 4ull;
         uint64_t sz_taus = (uint64_t)bd->n_keys * 4ull;
-        uint64_t sz_a    = H * R * 4ull;
+        uint64_t sz_a    = I * R * 4ull;
         uint64_t sz_b    = R * O * 4ull;
         if (bd->off_keys > body_len || sz_keys > body_len - bd->off_keys) return -8;
         if (bd->off_taus > body_len || sz_taus > body_len - bd->off_taus) return -9;

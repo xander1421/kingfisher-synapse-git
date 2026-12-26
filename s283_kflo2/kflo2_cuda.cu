@@ -124,8 +124,8 @@ int main(int argc, char **argv) {
 
     size_t ilen = 0;
     uint8_t *in_raw = read_all(argv[2], &ilen);
-    uint32_t H = hdr.hidden_dim, O = hdr.out_dim, R = hdr.rank;
-    if (ilen != (size_t)3 * H * sizeof(int32_t)) {
+    uint32_t H = hdr.hidden_dim, I = (hdr.in_dim ? hdr.in_dim : hdr.hidden_dim), O = hdr.out_dim, R = hdr.rank;
+    if (ilen != (size_t)(2 * H + I) * sizeof(int32_t)) {
         fprintf(stderr, "REFUSING: input_state.bin size mismatch\n"); return 2;
     }
     const int32_t *u_q24  = (const int32_t *)in_raw;
@@ -141,8 +141,8 @@ int main(int argc, char **argv) {
     CUDA_OK(cudaMalloc(&d_keys, (size_t)KFLO2_MAX_KEYS * H * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_taus, (size_t)KFLO2_MAX_KEYS * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_margin, sizeof(int32_t)));
-    CUDA_OK(cudaMalloc(&d_x, (size_t)H * sizeof(int32_t)));
-    CUDA_OK(cudaMalloc(&d_A, (size_t)H * R * sizeof(int32_t)));
+    CUDA_OK(cudaMalloc(&d_x, (size_t)I * sizeof(int32_t)));
+    CUDA_OK(cudaMalloc(&d_A, (size_t)I * R * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_B, (size_t)R * O * sizeof(int32_t)));
     CUDA_OK(cudaMalloc(&d_tmp_r, (size_t)R * sizeof(int64_t)));
     CUDA_OK(cudaMalloc(&d_accum, (size_t)O * sizeof(int64_t)));
@@ -150,7 +150,7 @@ int main(int argc, char **argv) {
 
     CUDA_OK(cudaMemcpy(d_u, u_q24, (size_t)H * sizeof(int32_t), cudaMemcpyHostToDevice));
     CUDA_OK(cudaMemcpy(d_mu, mu_q24, (size_t)H * sizeof(int32_t), cudaMemcpyHostToDevice));
-    CUDA_OK(cudaMemcpy(d_x, x_q24, (size_t)H * sizeof(int32_t), cudaMemcpyHostToDevice));
+    CUDA_OK(cudaMemcpy(d_x, x_q24, (size_t)I * sizeof(int32_t), cudaMemcpyHostToDevice));
     CUDA_OK(cudaMemset(d_accum, 0, (size_t)O * sizeof(int64_t)));
     k_normalize_q24<<<1, 1>>>(d_u, d_mu, H, d_z);
 
@@ -165,9 +165,9 @@ int main(int argc, char **argv) {
         printf("  brick[%u] sign=%d margin_q24=%d fired=%d\n", b, signs[b], margin_q24, fired);
         if (!fired) continue;
 
-        CUDA_OK(cudaMemcpy(d_A, body + bd->off_a, (size_t)H * R * sizeof(int32_t), cudaMemcpyHostToDevice));
+        CUDA_OK(cudaMemcpy(d_A, body + bd->off_a, (size_t)I * R * sizeof(int32_t), cudaMemcpyHostToDevice));
         CUDA_OK(cudaMemcpy(d_B, body + bd->off_b, (size_t)R * O * sizeof(int32_t), cudaMemcpyHostToDevice));
-        k_lora_stage1<<<(R + 63) / 64, 64>>>(d_x, d_A, d_tmp_r, H, R, bd->qa);
+        k_lora_stage1<<<(R + 63) / 64, 64>>>(d_x, d_A, d_tmp_r, I, R, bd->qa);
         k_lora_stage2_accum<<<(O + 255) / 256, 256>>>(
             d_tmp_r, d_B, d_accum, R, O, bd->scale_num, signs[b], bd->qb + (int)hdr.scale_shift
         );

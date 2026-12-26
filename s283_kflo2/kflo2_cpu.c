@@ -61,9 +61,9 @@ int main(int argc, char **argv) {
 
     size_t ilen = 0;
     uint8_t *in_raw = read_all(argv[2], &ilen);
-    uint32_t H = hdr.hidden_dim, O = hdr.out_dim, R = hdr.rank;
-    if (ilen != (size_t)3 * H * sizeof(int32_t)) {
-        fprintf(stderr, "REFUSING: input_state.bin size %zu != expected %zu\n", ilen, (size_t)3 * H * sizeof(int32_t));
+    uint32_t H = hdr.hidden_dim, I = (hdr.in_dim ? hdr.in_dim : hdr.hidden_dim), O = hdr.out_dim, R = hdr.rank;
+    if (ilen != (size_t)(2 * H + I) * sizeof(int32_t)) {
+        fprintf(stderr, "REFUSING: input_state.bin size %zu != expected %zu\n", ilen, (size_t)(2 * H + I) * sizeof(int32_t));
         return 2;
     }
     const int32_t *u_q24  = (const int32_t *)in_raw;
@@ -85,11 +85,11 @@ int main(int argc, char **argv) {
         printf("  brick[%u] sign=%d margin_q24=%d fired=%d\n", b, signs[b], margin_q24, fired);
         if (!fired) continue;
 
-        const int32_t *A = (const int32_t *)(body + bd->off_a); /* [H, R] */
+        const int32_t *A = (const int32_t *)(body + bd->off_a); /* [I, R] */
         const int32_t *B = (const int32_t *)(body + bd->off_b); /* [R, O] */
         for (uint32_t r = 0; r < R; ++r) {
             __int128 acc = 0;
-            for (uint32_t i = 0; i < H; ++i) {
+            for (uint32_t i = 0; i < I; ++i) {
                 acc += (__int128)x_q24[i] * (__int128)A[(size_t)i * R + r];
             }
             /* Keep Q24 precision after dividing out qa */

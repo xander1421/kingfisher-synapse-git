@@ -446,14 +446,22 @@ def load_scaled_kfbrick(
     expected_sha256: Optional[str] = None,
     sign: float = 1.0,
     gate_enabled: bool = True,
+    nocache: bool = False,
 ) -> Tuple[ScaledDomainBrick, str, float, Dict]:
     """Cold-load portable `.kfbrick` v3 from NVMe with SHA-256 verification and timing."""
+    import io
     t0 = time.perf_counter()
-    raw = path.read_bytes()
+    if nocache and platform.system() == "Darwin":
+        import fcntl
+        with open(path, "rb") as f:
+            fcntl.fcntl(f.fileno(), 48, 1)  # macOS F_NOCACHE: bypass unified buffer cache
+            raw = f.read()
+    else:
+        raw = path.read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
     if expected_sha256 is not None:
         assert sha == expected_sha256, f"SHA-256 mismatch on {path}: {sha} != {expected_sha256}"
-    payload = torch.load(path, map_location="cpu", weights_only=True)
+    payload = torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
     tp = tuple((a, b) for a, b in payload["target_projs"])
     ctrl = ScaledLoRAController(
         model,

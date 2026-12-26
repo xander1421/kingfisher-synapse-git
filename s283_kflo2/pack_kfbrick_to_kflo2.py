@@ -38,14 +38,14 @@ def to_q24_i32(t: torch.Tensor) -> np.ndarray:
 def pack_bricks(out_path: Path, layer_proj_key: str, brick_paths: list[Path]) -> None:
     descs = []
     body = bytearray()
-    H = O = R = None
+    H = I = O = R = None
 
     loaded = [torch.load(bp, map_location="cpu", weights_only=True) for bp in brick_paths]
     all_keys = [pl["keys"].double() for pl in loaded]
 
     for idx, pl in enumerate(loaded):
         sd = pl["state_dict"]
-        A = sd[f"{layer_proj_key}.A"].double()  # [H, R]
+        A = sd[f"{layer_proj_key}.A"].double()  # [I, R]
         B = sd[f"{layer_proj_key}.B"].double()  # [R, O]
         keys = all_keys[idx]                    # [K, H]
         taus = pl["taus"].double()              # [K]
@@ -58,11 +58,11 @@ def pack_bricks(out_path: Path, layer_proj_key: str, brick_paths: list[Path]) ->
         scale_num = int(round(scale * (1 << SCALE_SHIFT)))
 
         if H is None:
-            H, R = int(A.shape[0]), int(A.shape[1])
+            H = int(keys.shape[1])
+            I, R = int(A.shape[0]), int(A.shape[1])
             O = int(B.shape[1])
         else:
-            assert (int(A.shape[0]), int(A.shape[1]), int(B.shape[1])) == (H, R, O), "shape mismatch"
-        assert int(keys.shape[1]) == H, f"keys dim {keys.shape[1]} != H {H}"
+            assert (int(keys.shape[1]), int(A.shape[0]), int(A.shape[1]), int(B.shape[1])) == (H, I, R, O), "shape mismatch"
 
         qa, qb = qexp(A), qexp(B)
         Ai = np.clip(np.rint(A.numpy() * (2.0 ** qa)), -(1 << 31), (1 << 31) - 1).astype("<i4")
@@ -78,14 +78,14 @@ def pack_bricks(out_path: Path, layer_proj_key: str, brick_paths: list[Path]) ->
 
     table = b"".join(struct.pack("<IiqiiQQQQ", *d) for d in descs)
     payload = table + bytes(body)
-    hdr_prefix = struct.pack("<4sIIIIIII", b"KFL2", 2, len(descs), H, O, R, SCALE_SHIFT, 0)
+    hdr_prefix = struct.pack("<4sIIIIIII", b"KFL2", 2, len(descs), H, O, R, SCALE_SHIFT, I)
     assert len(hdr_prefix) == 32
     dig = hashlib.sha256(hdr_prefix + payload).digest()
     hdr = hdr_prefix + dig
     assert len(hdr) == 64
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(hdr + payload)
-    print(f"Packed {out_path}: bricks={len(descs)} H={H} O={O} R={R} key={layer_proj_key} size={len(hdr)+len(payload)}B sha256={dig.hex()[:16]}...")
+    print(f"Packed {out_path}: bricks={len(descs)} H={H} I={I} O={O} R={R} key={layer_proj_key} size={len(hdr)+len(payload)}B sha256={dig.hex()[:16]}...")
 
 
 if __name__ == "__main__":
