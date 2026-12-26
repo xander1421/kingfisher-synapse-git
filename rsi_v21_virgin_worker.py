@@ -269,7 +269,7 @@ def main() -> None:
             epochs=args.epochs, lr=(args.cont_lr if is_cont else args.lr),
             lambda_kl=5.0, lambda_rust_kl=(args.cont_rust_kl if is_cont else 4.0),
             lambda_ewc=(args.cont_ewc if is_cont else 0.0),
-            anchor_sd=anchor_sd, fisher_diag=fisher_accum, seed=args.seed + cyc,
+            anchor_sd=anchor_sd, fisher_prev=fisher_accum, seed=args.seed + cyc,
         )
         ctrl.disable()
 
