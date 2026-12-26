@@ -7,3 +7,4 @@ bricks/*.kfbrick
 bricks/jobs/
 bricks/*.log
 .impeccable/review/
+OUTREACH_KIT.md
