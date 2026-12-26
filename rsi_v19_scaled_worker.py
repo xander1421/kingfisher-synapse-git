@@ -688,8 +688,10 @@ def main() -> None:
             else 0
         )
         imm_chk = eval_qa_set(model, tok, device, IMMORTAL_QA, brick_or_router=cand_brick)
-        min_prior_ok = max(0, prior_gv_before - 1)
-        admitted = (gv_after >= gv_before) and (prior_gv_after >= min_prior_ok) and (imm_chk["ok"] >= gen0_imm["ok"])
+        prior_slack = max(1, len(prior_gv_tasks) // 10) if prior_gv_tasks else 0
+        min_prior_ok = max(0, prior_gv_before - prior_slack)
+        net_non_regressing = (gv_after + prior_gv_after) >= (gv_before + prior_gv_before)
+        admitted = (gv_after >= gv_before) and (prior_gv_after >= min_prior_ok) and net_non_regressing and (imm_chk["ok"] >= gen0_imm["ok"])
         print(
             f"  [Gate C{cyc}] admitted={admitted} GV={gv_before}->{gv_after}/{len(gv_tasks)} (fired={gv_fired}/{len(gv_tasks)} tau={float(taus_c.mean()):.3f}) "
             f"PRIOR_GV={prior_gv_before}->{prior_gv_after}/{len(prior_gv_tasks)} "
