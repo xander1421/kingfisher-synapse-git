@@ -55,6 +55,7 @@ from rsi_tasks_v17_cycles123 import RAW_V17_CYCLES_1_TO_3
 from rsi_tasks_v17 import RAW_V17_COMPOSITIONAL_2BUG_16, RAW_V17_CYCLES_4_TO_5, RAW_V17_OOD_UNTRAINED
 from rsi_tasks_v9 import DEDICATED_V9_KL_RUST_SOURCES
 from sandbox_v2 import compile_and_run_verified_v2, extract_main_body_norm_v2, get_rustc_path
+from sleep_lora import RUST_KEEP_IDENTS, SYNTH_FNS, SYNTH_TYPES
 
 try:
     from rust_doc_tool import lookup_local_rust_docs
@@ -423,6 +424,72 @@ def discover_cycle_solutions(
     return list(found.values())
 
 
+def alpha_rename_verified_variants_v2(
+    buggy_src: str,
+    fixed_src: str,
+    orig_codes: List[str],
+    tmpdir: Path,
+    task_id: str,
+    num_variants: int = 2,
+) -> List[Tuple[str, str, str]]:
+    """Generate `sandbox_v2`-verified alpha-renamed `(buggy, concise_err, fixed)` variants strictly from one DISCOVER pair."""
+    type_decls = list(
+        dict.fromkeys(
+            m.group(2)
+            for m in re.finditer(r"\b(struct|enum|trait)\s+([A-Z][A-Za-z0-9_]*)\b", buggy_src)
+            if m.group(2) not in RUST_KEEP_IDENTS
+        )
+    )
+    fn_decls = list(
+        dict.fromkeys(
+            m.group(1)
+            for m in re.finditer(r"\bfn\s+([a-z_][a-zA-Z0-9_]*)\b", buggy_src)
+            if m.group(1) not in RUST_KEEP_IDENTS
+        )
+    )
+    if not type_decls and not fn_decls:
+        return []
+
+    variants: List[Tuple[str, str, str]] = []
+    for v_idx in range(min(num_variants, len(SYNTH_TYPES))):
+        mapping: Dict[str, str] = {}
+        t_pool = SYNTH_TYPES[v_idx]
+        f_pool = SYNTH_FNS[v_idx]
+        for i, td in enumerate(type_decls[: len(t_pool)]):
+            mapping[td] = f"{t_pool[i]}{v_idx}"
+        for i, fd in enumerate(fn_decls[: len(f_pool)]):
+            mapping[fd] = f"{f_pool[i]}_{v_idx}"
+        if not mapping:
+            continue
+
+        def _apply_map(src: str) -> str:
+            parts = re.split(r'("(?:\\.|[^"\\])*")', src)
+            for idx in range(0, len(parts), 2):
+                seg = parts[idx]
+                for old, new in mapping.items():
+                    seg = re.sub(rf"\b{re.escape(old)}\b", new, seg)
+                parts[idx] = seg
+            return "".join(parts)
+
+        b_ren = _apply_map(buggy_src)
+        f_ren = _apply_map(fixed_src)
+        if b_ren == buggy_src or f_ren == fixed_src:
+            continue
+        ok_b, st_b, err_b = compile_and_run_verified_v2(b_ren, tmpdir, f"aug2_b_{task_id}_v{v_idx}")
+        if ok_b or st_b != "compile" or extract_error_codes(err_b) != orig_codes:
+            continue
+        ok_f, _, _ = compile_and_run_verified_v2(
+            f_ren,
+            tmpdir,
+            f"aug2_f_{task_id}_v{v_idx}",
+            required_main_norm=extract_main_body_norm_v2(b_ren),
+        )
+        if not ok_f:
+            continue
+        variants.append((b_ren, concise_rustc_diag(err_b), f_ren))
+    return variants
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model-path", required=True)
@@ -435,10 +502,11 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--epochs", type=int, default=4)
-    ap.add_argument("--lr", type=float, default=1.8e-4)
+    ap.add_argument("--lr", type=float, default=2.2e-4)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--alpha", type=float, default=32.0)
-    ap.add_argument("--abstain-w", type=float, default=0.60)
+    ap.add_argument("--abstain-w", type=float, default=0.78)
+    ap.add_argument("--rename-variants", type=int, default=2)
     args = ap.parse_args()
 
     t_start = time.perf_counter()
@@ -475,9 +543,22 @@ def main() -> None:
     bg_states = [extract_router_state(model, tok, p, router_layer) for p in bg_prompts]
     rust_kl_states = [extract_router_state(model, tok, p, router_layer) for p in rust_kl_prompts]
     neg_states = bg_states + rust_kl_states
-    # Exact V17 geometry: center unit sphere on generic Rust repair manifold so shared system-prompt
-    # template direction cancels out (prevents s_neg -> 0.96 / tau > 1.0 gate lock!).
-    mu_bg = F.normalize(torch.stack(rust_kl_states, dim=0).mean(dim=0), dim=-1)
+    # Exact V17 geometry (`lego_moe_router.py:81`): unnormalized mean of unit vectors on generic Rust repair manifold
+    # so `u - mu_bg` cleanly cancels shared system-prompt template direction on the tangent hyperplane.
+    mu_bg = torch.stack(rust_kl_states, dim=0).mean(dim=0)
+
+    # Exact V17 Completion-Token Rust Self-KL (`rsi_v10_kfbrick_real.py:553`): generate Gen 0's own greedy Rust
+    # completions on the 12 dedicated unlabeled generic Rust prompts ONCE at startup (batched, ~3s CUDA / ~7s MPS).
+    rust_self_kl: List[Tuple[str, str]] = []
+    with torch.no_grad():
+        for i0 in range(0, len(rust_kl_prompts), args.batch_size):
+            chunk_p = rust_kl_prompts[i0 : i0 + args.batch_size]
+            enc_k = tok(chunk_p, return_tensors="pt", padding=True).to(device)
+            gen_k = model.generate(**enc_k, max_new_tokens=128, do_sample=False, pad_token_id=tok.pad_token_id)
+            in_k = enc_k.input_ids.shape[1]
+            for j, p_txt in enumerate(chunk_p):
+                rust_self_kl.append((p_txt, tok.decode(gen_k[j, in_k:], skip_special_tokens=True)))
+    print(f"   Calibrated {len(bg_prompts)} EN + {len(rust_self_kl)} completion-token Rust Self-KL seqs | mu_bg norm={float(mu_bg.norm()):.3f}", flush=True)
 
     # 4. Evaluate Gen 0 baseline
     gen0_test = eval_tasks_batched(model, tok, device, bm["all_test"], tmpdir, "gen0_t", batch_size=args.batch_size)
@@ -495,9 +576,10 @@ def main() -> None:
         flush=True,
     )
 
-    # 5. Continual zero-replay Dual-KL + Online-EWC cycles (exact V17 recipe: lam_en=4..5, lam_rust=3.5..4.0, kl_from_current=True on C>=2!)
+    # 5. Continual zero-replay Dual-KL + Online-EWC cycles (exact V17 recipe: completion Rust Self-KL + verified alpha-rename + per-cycle key concat!)
     ctrl = ScaledLoRAController(model, start_layer=start_layer, rank=args.rank, alpha=args.alpha, seed=args.seed, target_projs=WC89_MLP_PROJS)
-    pos_key_states: List[torch.Tensor] = []
+    accum_keys: Optional[torch.Tensor] = None
+    accum_taus: Optional[torch.Tensor] = None
     anchor_sd: Optional[Dict[str, torch.Tensor]] = None
     fisher_prev: Optional[Dict[str, torch.Tensor]] = None
     brick: Optional[ScaledDomainBrick] = None
@@ -527,6 +609,22 @@ def main() -> None:
             train_pairs.append((bare_p, comp_str))
             new_pos_states.append(extract_router_state(model, tok, bare_p, router_layer))
 
+        # Verified alpha-renaming strictly from Cycle `cyc`'s own discoveries (parallel sandbox_v2 verification -> 2-3x idiom diversity!)
+        aug_count = 0
+        if args.rename_variants > 0 and discovered:
+            def _aug_one(item):
+                t, fixed_src, _how = item
+                return alpha_rename_verified_variants_v2(
+                    t["buggy_src"], fixed_src, t["error_codes"], tmpdir, f"c{cyc}_{t['id']}", num_variants=args.rename_variants
+                )
+
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                for v_list in ex.map(_aug_one, discovered):
+                    for vb, verr, vf in v_list:
+                        train_pairs.append((build_task_prompt(tok, vb, verr), f"```rust\n{vf.strip()}\n```"))
+                        aug_count += 1
+            print(f"   [C{cyc} AUGMENT]    +{aug_count} sandbox_v2-verified alpha-renamed variants -> {len(train_pairs)} train pairs", flush=True)
+
         if not train_pairs:
             cycle_logs.append({"cycle": cyc, "admitted": False, "reason": "zero_discoveries"})
             continue
@@ -542,21 +640,27 @@ def main() -> None:
             ctrl,
             train_pairs,
             bg_prompts,
-            rust_kl_prompts=rust_kl_prompts,
+            rust_self_kl=rust_self_kl,
             kl_from_current=is_continual,
             anchor_sd=anchor_sd,
             fisher_prev=fisher_prev,
             epochs=3 if is_continual else args.epochs,
-            lr=1.4e-4 if is_continual else args.lr,
+            lr=1.5e-4 if is_continual else args.lr,
             lambda_kl=5.0 if is_continual else 4.0,
-            lambda_rust_kl=4.5 if is_continual else 3.5,
+            lambda_rust_kl=4.0 if is_continual else 3.0,
             lambda_ewc=0.10 if is_continual else 0.0,
             seed=args.seed + cyc,
         )
         ctrl.disable()
 
-        cand_pos_states = pos_key_states + new_pos_states
-        cand_keys, cand_taus = calibrate_unsupervised_keys(cand_pos_states, neg_states, mu_bg, abstain_w=args.abstain_w)
+        # Per-cycle zero-replay key calibration (concatenated onto prior frozen keys; zero prior prompt replay!)
+        keys_c, taus_c = calibrate_unsupervised_keys(new_pos_states, neg_states, mu_bg, abstain_w=args.abstain_w)
+        if accum_keys is not None and accum_taus is not None:
+            cand_keys = torch.cat([accum_keys, keys_c], dim=0)
+            cand_taus = torch.cat([accum_taus, taus_c], dim=0)
+        else:
+            cand_keys = keys_c
+            cand_taus = taus_c
         cand_brick = ScaledDomainBrick(
             model=model,
             ctrl=ctrl,
@@ -582,13 +686,14 @@ def main() -> None:
         min_prior_ok = max(0, prior_gv_before - 1)
         admitted = (gv_after >= gv_before) and (prior_gv_after >= min_prior_ok) and (imm_chk["ok"] >= gen0_imm["ok"])
         print(
-            f"  [Gate C{cyc}] admitted={admitted} GV={gv_before}->{gv_after}/{len(gv_tasks)} (fired={gv_fired}/{len(gv_tasks)} tau={float(cand_taus.mean()):.3f}) "
+            f"  [Gate C{cyc}] admitted={admitted} GV={gv_before}->{gv_after}/{len(gv_tasks)} (fired={gv_fired}/{len(gv_tasks)} tau={float(taus_c.mean()):.3f}) "
             f"PRIOR_GV={prior_gv_before}->{prior_gv_after}/{len(prior_gv_tasks)} "
-            f"IMM={imm_chk['ok']}/20 (abstain={imm_chk['abstain']}/20) train_wall={t_stats['wall_s']}s rkl={t_stats['rust_kl_last']} keys={len(cand_pos_states)}",
+            f"IMM={imm_chk['ok']}/20 (abstain={imm_chk['abstain']}/20) train_wall={t_stats['wall_s']}s rkl={t_stats['rust_kl_last']} keys={int(cand_keys.shape[0])}",
             flush=True,
         )
         if admitted:
-            pos_key_states = cand_pos_states
+            accum_keys = cand_keys
+            accum_taus = cand_taus
             anchor_sd = {k: v.detach().cpu().clone() for k, v in ctrl.adapters.state_dict().items()}
             fisher_prev = f_new
             brick = cand_brick
@@ -601,6 +706,7 @@ def main() -> None:
         cycle_logs.append({
             "cycle": cyc,
             "discovered": len(discovered),
+            "aug_variants": aug_count,
             "gv_before": gv_before,
             "gv_after": gv_after,
             "prior_gv_before": prior_gv_before,

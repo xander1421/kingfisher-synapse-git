@@ -290,10 +290,24 @@ def main() -> None:
     router2.disable()
 
     # 3. Run S283 KFLO v2 3-Way Cross-ISA Integer Bit-Exact Proof on REAL Federated Bricks A + B!
+    # Pick a comp_2bug prompt where BOTH Brick A and Brick B co-activate so every KFLO2 mode is non-vacuous!
+    router.enable()
+    router.set_sign("A_linux_cuda", +1.0)
+    router.set_sign("B_mac_mps", +1.0)
+    kflo_prompt = probe_prompts[0]
+    with torch.no_grad():
+        for p in probe_prompts:
+            router.reset_history()
+            ids = tok(p, return_tensors="pt").input_ids.to(device)
+            _ = model(input_ids=ids, use_cache=False)
+            if router.route_history and len(router.route_history[-1][0]) == 2:
+                kflo_prompt = p
+                break
+    router.disable()
     print("\n=== S283 KFLO v2 3-WAY CROSS-ISA PROOF (Linux x86-64 == RTX 4070 Ti CUDA == Mac M4 Pro ARM64) ===", flush=True)
     kflo2_proof = run_s283_kflo2_3way_proof(
         ba_path, bb_path, model, tok, device, router_layer, start_layer,
-        brick_a.mu_bg_dev.cpu(), probe_prompts[0], tmpdir,
+        brick_a.mu_bg_dev.cpu(), kflo_prompt, tmpdir,
     )
 
     g0_a = sum(g0_t["mask"][i] for i in idx_a)

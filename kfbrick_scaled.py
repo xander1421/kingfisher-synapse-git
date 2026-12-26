@@ -653,27 +653,32 @@ def train_online_ewc_scaled(
     controller: ScaledLoRAController,
     prompt_completion_pairs: Sequence[Tuple[str, str]],
     bg_kl_prompts: Sequence[str],
-    rust_kl_prompts: Optional[Sequence[str]] = None,
+    rust_self_kl: Optional[Sequence[Tuple[str, str]]] = None,
     kl_from_current: bool = False,
     anchor_sd: Optional[Dict[str, torch.Tensor]] = None,
     fisher_prev: Optional[Dict[str, torch.Tensor]] = None,
     epochs: int = 4,
-    lr: float = 1.8e-4,
+    lr: float = 2.2e-4,
     lambda_kl: float = 4.0,
-    lambda_rust_kl: float = 3.5,
+    lambda_rust_kl: float = 3.0,
     lambda_ewc: float = 0.10,
     ewc_gamma: float = 0.90,
     grad_accum: int = 4,
     seed: int = 42,
+    lm_chunk: int = 32,
 ) -> Tuple[Dict, Dict[str, torch.Tensor]]:
-    """Zero-replay Dual-KL + Online-EWC sleep consolidation (works identically on CUDA and Apple Silicon MPS).
+    """Zero-replay Dual-KL (English + completion-token Rust Self-KL) + Online-EWC sleep consolidation.
 
-    When `kl_from_current=True`, precomputes reference logits WITH the current pre-cycle adapter enabled on
-    unlabeled generic Rust repair prompts (`rust_kl_prompts`), preserving both base general Rust and prior
-    admitted cycles without replaying any prior training example.
+    Uses chunked `lm_head` backward (`lm_chunk=32`) via `model.model(...)[0]` + `model.lm_head(...)`,
+    keeping peak vocab projection memory < 40 MiB even on 248k-vocab Qwen3.5-4B across BOTH CUDA and MPS.
+    When `kl_from_current=True`, precomputes Rust completion reference logits WITH the pre-cycle adapter
+    enabled on unlabeled generic Rust repair completions (`rust_self_kl`), preserving both base general
+    Rust and prior admitted cycles without replaying any prior training example.
     """
     t0 = time.perf_counter()
     device = controller.device
+    backbone = model.model
+    lm_head = model.lm_head
 
     # 1. Precompute English KL reference logits from frozen Gen 0 (adapter disabled)
     controller.disable()
@@ -681,23 +686,33 @@ def train_online_ewc_scaled(
     with torch.no_grad():
         for txt in bg_kl_prompts:
             ids = tok(txt, return_tensors="pt").input_ids.to(device)
-            t_win = min(16, ids.shape[1])
-            logits = model(input_ids=ids, use_cache=False).logits[:, -t_win:, :].float()
+            t_win = min(32, ids.shape[1])
+            h_e = backbone(input_ids=ids, use_cache=False)[0][:, -t_win:, :]
+            logits = lm_head(h_e).float()
             probs = F.softmax(logits.reshape(-1, logits.shape[-1]), dim=-1).detach().cpu()
             bg_refs.append((ids.cpu(), probs, t_win))
+            del ids, h_e, logits
 
-    # 2. Precompute Generic-Rust Self-KL reference logits (frozen Gen 0 on C1; pre-cycle adapter on C>=2!)
-    rust_refs: List[Tuple[torch.Tensor, torch.Tensor, int]] = []
-    if rust_kl_prompts and lambda_rust_kl > 0.0:
+    # 2. Precompute Generic-Rust COMPLETION Self-KL reference logits (frozen Gen 0 on C1; pre-cycle adapter on C>=2!)
+    rust_refs: List[Tuple[torch.Tensor, int, torch.Tensor]] = []
+    if rust_self_kl and lambda_rust_kl > 0.0:
         if kl_from_current:
             controller.enable()
         with torch.no_grad():
-            for txt in rust_kl_prompts:
-                ids = tok(txt, return_tensors="pt").input_ids.to(device)
-                t_win = min(16, ids.shape[1])
-                logits = model(input_ids=ids, use_cache=False).logits[:, -t_win:, :].float()
-                probs = F.softmax(logits.reshape(-1, logits.shape[-1]), dim=-1).detach().cpu()
-                rust_refs.append((ids.cpu(), probs, t_win))
+            for p_txt, gen_txt in rust_self_kl:
+                p_ids = tok.encode(p_txt, add_special_tokens=False)
+                g_ids = tok.encode(gen_txt, add_special_tokens=False)
+                if len(g_ids) < 3:
+                    continue
+                f_t = torch.tensor([p_ids + g_ids], dtype=torch.long, device=device)
+                h_r = backbone(input_ids=f_t, use_cache=False)[0][:, len(p_ids) - 1 : -1, :]
+                p_chunks: List[torch.Tensor] = []
+                for s0 in range(0, h_r.shape[1], lm_chunk):
+                    lg_c = lm_head(h_r[:, s0 : s0 + lm_chunk, :]).float()
+                    p_chunks.append(F.softmax(lg_c.reshape(-1, lg_c.shape[-1]), dim=-1).detach().cpu())
+                    del lg_c
+                rust_refs.append((f_t.cpu(), len(p_ids), torch.cat(p_chunks, dim=0)))
+                del f_t, h_r, p_chunks
         controller.disable()
     empty_device_cache(device)
 
@@ -708,19 +723,48 @@ def train_online_ewc_scaled(
         c_ids = tok.encode(completion + eos_s, add_special_tokens=False)
         if not c_ids:
             continue
-        full = torch.tensor([p_ids + c_ids], dtype=torch.long, device=device)
+        full = torch.tensor([p_ids + c_ids], dtype=torch.long)
         samples.append((full, len(p_ids)))
 
     if not samples:
         return {"trained": False, "reason": "no_samples"}, fisher_prev or {}
 
-    def _completion_ce_loss(full_ids: torch.Tensor, p_len: int) -> torch.Tensor:
-        """Compute exact completion-only CE without materializing full-seq FP32 vocab logits (saves ~1.5 GB on 248k vocab)."""
-        out_logits = model(input_ids=full_ids, use_cache=False).logits
-        start = max(0, p_len - 1)
-        shift_logits = out_logits[0, start:-1, :].float()
-        shift_targets = full_ids[0, start + 1 :]
-        return F.cross_entropy(shift_logits, shift_targets)
+    def _chunked_ce_backward(h_slice: torch.Tensor, targets: torch.Tensor, scale: float) -> float:
+        """Exact completion-only CE with chunked `lm_head` backward (< 40 MiB peak on 248k vocab)."""
+        t_len = int(targets.shape[0])
+        h_det = h_slice.detach()
+        h_grad = torch.zeros_like(h_det)
+        total_loss = 0.0
+        for s0 in range(0, t_len, lm_chunk):
+            s1 = min(t_len, s0 + lm_chunk)
+            hc = h_det[:, s0:s1, :].detach().requires_grad_(True)
+            lg = lm_head(hc).float()
+            loss_c = F.cross_entropy(lg.reshape(-1, lg.shape[-1]), targets[s0:s1], reduction="sum") / float(t_len)
+            total_loss += float(loss_c.item())
+            (loss_c * scale).backward()
+            h_grad[:, s0:s1, :] = hc.grad
+            del hc, lg, loss_c
+        h_slice.backward(h_grad)
+        return total_loss
+
+    def _chunked_kl_backward(h_slice: torch.Tensor, ref_probs_cpu: torch.Tensor, scale: float) -> float:
+        """Exact batchmean KL with chunked `lm_head` backward (< 40 MiB peak on 248k vocab)."""
+        t_len = int(h_slice.shape[1])
+        h_det = h_slice.detach()
+        h_grad = torch.zeros_like(h_det)
+        total_kl = 0.0
+        for s0 in range(0, t_len, lm_chunk):
+            s1 = min(t_len, s0 + lm_chunk)
+            hc = h_det[:, s0:s1, :].detach().requires_grad_(True)
+            lg = lm_head(hc).float()
+            ref_c = ref_probs_cpu[s0:s1].to(device)
+            kl_c = F.kl_div(F.log_softmax(lg.reshape(-1, lg.shape[-1]), dim=-1), ref_c, reduction="sum") / float(t_len)
+            total_kl += float(kl_c.item())
+            (kl_c * scale).backward()
+            h_grad[:, s0:s1, :] = hc.grad
+            del hc, lg, ref_c, kl_c
+        h_slice.backward(h_grad)
+        return total_kl
 
     anchor_dev = (
         {k: v.detach().float().to(device) for k, v in anchor_sd.items()} if anchor_sd is not None else None
@@ -749,30 +793,23 @@ def train_online_ewc_scaled(
             order = list(range(len(samples)))
             rng.shuffle(order)
             for idx in order:
-                full_ids, p_len = samples[idx]
-                # Split backward (CE -> English KL -> Rust KL + EWC): graphs NEVER coexist in VRAM!
-                ce_loss = _completion_ce_loss(full_ids, p_len)
-                ce_val = float(ce_loss.item())
-                (ce_loss / grad_accum).backward()
-                del ce_loss
+                full_ids_c, p_len = samples[idx]
+                full_ids = full_ids_c.to(device)
+                h_f = backbone(input_ids=full_ids, use_cache=False)[0][:, max(0, p_len - 1) : -1, :]
+                ce_val = _chunked_ce_backward(h_f, full_ids[0, max(0, p_len - 1) + 1 :], scale=1.0 / float(grad_accum))
+                del full_ids, h_f
 
                 bg_ids_c, bg_p0_c, t_win = bg_refs[micro_step % len(bg_refs)]
-                bg_logits = model(input_ids=bg_ids_c.to(device), use_cache=False).logits[:, -t_win:, :].float()
-                log_p = F.log_softmax(bg_logits.reshape(-1, bg_logits.shape[-1]), dim=-1)
-                kl_loss = F.kl_div(log_p, bg_p0_c.to(device), reduction="batchmean")
-                kl_val = float(kl_loss.item())
-                ((lambda_kl * kl_loss) / grad_accum).backward()
-                del bg_logits, log_p, kl_loss
+                h_e = backbone(input_ids=bg_ids_c.to(device), use_cache=False)[0][:, -t_win:, :]
+                kl_val = _chunked_kl_backward(h_e, bg_p0_c, scale=float(lambda_kl) / float(grad_accum))
+                del h_e
 
                 rkl_val = 0.0
                 if rust_refs and lambda_rust_kl > 0.0:
-                    r_ids_c, r_p0_c, r_win = rust_refs[micro_step % len(rust_refs)]
-                    r_logits = model(input_ids=r_ids_c.to(device), use_cache=False).logits[:, -r_win:, :].float()
-                    r_log_p = F.log_softmax(r_logits.reshape(-1, r_logits.shape[-1]), dim=-1)
-                    rkl_loss = F.kl_div(r_log_p, r_p0_c.to(device), reduction="batchmean")
-                    rkl_val = float(rkl_loss.item())
-                    ((lambda_rust_kl * rkl_loss) / grad_accum).backward()
-                    del r_logits, r_log_p, rkl_loss
+                    r_ids_c, r_plen, r_p0_c = rust_refs[micro_step % len(rust_refs)]
+                    h_r = backbone(input_ids=r_ids_c.to(device), use_cache=False)[0][:, r_plen - 1 : -1, :]
+                    rkl_val = _chunked_kl_backward(h_r, r_p0_c, scale=float(lambda_rust_kl) / float(grad_accum))
+                    del h_r
 
                 ewc_val = 0.0
                 if anchor_dev is not None and fisher_dev is not None and lambda_ewc > 0.0:
@@ -807,11 +844,12 @@ def train_online_ewc_scaled(
 
         # Diagonal empirical Fisher update on current cycle's samples ONLY (0 replay!)
         f_cur = {k: torch.zeros_like(p, dtype=torch.float32) for k, p in named_params.items()}
-        for full_ids, p_len in samples:
+        for full_ids_c, p_len in samples:
             opt.zero_grad(set_to_none=True)
-            loss_f = _completion_ce_loss(full_ids, p_len)
-            loss_f.backward()
-            del loss_f
+            full_ids = full_ids_c.to(device)
+            h_f = backbone(input_ids=full_ids, use_cache=False)[0][:, max(0, p_len - 1) : -1, :]
+            _chunked_ce_backward(h_f, full_ids[0, max(0, p_len - 1) + 1 :], scale=1.0)
+            del full_ids, h_f
             for k, p in named_params.items():
                 if p.grad is not None:
                     f_cur[k].add_(p.grad.detach().float() ** 2)
@@ -829,11 +867,13 @@ def train_online_ewc_scaled(
             else:
                 f_new[k] = f_cur[k].detach().cpu()
 
+    empty_device_cache(device)
     sync_device(device)
     stats = {
         "trained": True,
         "device": str(device),
         "num_samples": len(samples),
+        "num_rust_kl_seqs": len(rust_refs),
         "epochs": epochs,
         "opt_steps": opt_steps,
         "lora_params": controller.num_params(),
