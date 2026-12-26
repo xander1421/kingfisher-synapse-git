@@ -1,0 +1,454 @@
+{
+  "experiment": "RSI_v19_scaled_worker",
+  "brick_name": "ministral3_3b",
+  "model_id": "mistralai/Ministral-3-3B-Instruct-2512-BF16",
+  "host_tag": "linux_x86_64_cuda",
+  "device": "cuda",
+  "cycles": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "router_layer": 13,
+  "start_layer": 14,
+  "lora_params": 7077888,
+  "brick_path": "/home/alex/synapse-git/ministral3_3b.kfbrick",
+  "brick_sha256": "e3b70448201d96619519a85a1d9def215edeead6c2d5a0fdfbd80f119d5cd557",
+  "brick_size_kb": 42080.0,
+  "wall_s": 723.1,
+  "sandbox_v2_exploits_15_16_blocked": true,
+  "gen0": {
+    "test_40": 15,
+    "own_ok": 15,
+    "own_total": 40,
+    "other_ok": 0,
+    "other_total": 0,
+    "comp_16": 1,
+    "ood_6": 6,
+    "imm_20": 19,
+    "off_10": 10,
+    "test_mask": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "comp_mask": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "test_pass_ids": [
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t1",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c2_f07_unwrap_else_t1",
+      "v17_c2_f08_as_bytes_t2",
+      "v17_c3_f09_path_ext_t1",
+      "v17_c3_f10_io_read_t1",
+      "v17_c3_f10_io_read_t2",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c3_f12_try_into_t2",
+      "v17_c5_f17_btree_range_t1",
+      "v17_c5_f17_btree_range_t2"
+    ]
+  },
+  "final": {
+    "test_40": 20,
+    "own_ok": 20,
+    "own_total": 40,
+    "other_ok": 0,
+    "other_total": 0,
+    "comp_16": 7,
+    "ood_6": 1,
+    "imm_20": 19,
+    "imm_abstain": 20,
+    "off_10": 10,
+    "off_abstain": 10,
+    "test_mask": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "comp_mask": [
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "test_pass_ids": [
+      "v17_c1_f03_split_off_t1",
+      "v17_c1_f03_split_off_t2",
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c1_f04_rotate_left_t2",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c2_f07_unwrap_else_t1",
+      "v17_c2_f07_unwrap_else_t2",
+      "v17_c2_f08_as_bytes_t2",
+      "v17_c3_f09_path_ext_t2",
+      "v17_c3_f10_io_read_t1",
+      "v17_c3_f10_io_read_t2",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c4_f14_dedup_key_t2",
+      "v17_c4_f15_sort_by_t2",
+      "v17_c5_f17_btree_range_t1",
+      "v17_c5_f17_btree_range_t2",
+      "v17_c5_f20_get_or_insert_t2"
+    ],
+    "comp_pass_ids": [
+      "v17_comp_03_c1_c3_splitoff_pathext",
+      "v17_comp_04_c1_c3_rotate_nonzero",
+      "v17_comp_07_c1_c5_splitoff_btreerange",
+      "v17_comp_12_c2_c5_unwrapelse_getorinsert",
+      "v17_comp_13_c3_c4_pathext_resizegen",
+      "v17_comp_14_c3_c5_nonzero_rcunwrap",
+      "v17_comp_15_c3_c5_tryinto_btreerange"
+    ],
+    "passing_solutions_test": [
+      {
+        "id": "v17_c1_f03_split_off_t1",
+        "fixed_src": "mod part_vec {\n    pub struct Bucket { vals: Vec<i32> }\n    impl Bucket {\n        pub fn new(vals: Vec<i32>) -> Self {\n            Self { vals }\n        }\n        pub fn split_tail(&mut self, cut: usize) -> Vec<i32> {\n            let rhs: Vec<i32> = self.vals.drain(cut..).collect();\n            rhs\n        }\n        pub fn rem(&self) -> &[i32] {\n            &self.vals\n        }\n    }\n}\nfn main() {\n    let mut b = part_vec::Bucket::new(vec![5, 6, 7, 8, 9]);\n    assert_eq!(b.split_tail(3), vec![8, 9]);\n    assert_eq!(b.rem(), &[5, 6, 7]);\n    assert_eq!(b.split_tail(1), vec![6, 7]);\n    assert_eq!(b.rem(), &[5]);\n}"
+      },
+      {
+        "id": "v17_c1_f03_split_off_t2",
+        "fixed_src": "struct TaskQueue { jobs: Vec<String> }\nimpl TaskQueue {\n    fn offload_at(&mut self, idx: usize) -> (Vec<String>, usize) {\n        let extra: Vec<String> = self.jobs.drain(idx..).collect();\n        (extra, idx)\n    }\n}\nfn main() { let mut q = TaskQueue { jobs: vec![\"a\".into(), \"b\".into(), \"c\".into(), \"d\".into()] }; assert_eq!(q.offload_at(2), (vec![\"c\".into(), \"d\".into()], 2)); assert_eq!(q.offload_at(1), (vec![\"b\".into()], 1)); }"
+      },
+      {
+        "id": "v17_c1_f04_rotate_left_t1",
+        "fixed_src": "mod spin_ring {\n    pub struct Ring { nums: Vec<u32>, steps: usize }\n    impl Ring {\n        pub fn new(nums: Vec<u32>) -> Self {\n            Self { nums, steps: 0 }\n        }\n        pub fn turn(&mut self, k: usize) {\n            self.nums.rotate_left(k);\n            self.steps += k;\n        }\n        pub fn state(&self) -> (u32, usize) {\n            (self.nums[0], self.steps)\n        }\n    }\n}\nfn main() {\n    let mut r = spin_ring::Ring::new(vec![10, 20, 30, 40]);\n    r.turn(1);\n    assert_eq!(r.state(), (20, 1));\n    r.turn(2);\n    assert_eq!(r.state(), (40, 3));\n}"
+      },
+      {
+        "id": "v17_c1_f04_rotate_left_t2",
+        "fixed_src": "struct Carousel { vals: Vec<i32>\n}\nimpl Carousel {\n    fn advance_and_ends(&mut self, k: usize) -> (i32, i32) {\n        self.vals.rotate_left(k);\n        (self.vals[0], *self.vals.last().unwrap())\n    }\n}\nfn main() {\n    let mut c = Carousel { vals: vec![3, 6, 9, 12] };\n    assert_eq!(c.advance_and_ends(1), (6, 3));\n    assert_eq!(c.advance_and_ends(2), (12, 9));\n}"
+      },
+      {
+        "id": "v17_c2_f05_move_clos_t1",
+        "fixed_src": "mod clos_factory {\n    pub fn make_shift(delta: i32) -> impl Fn(i32) -> i32 {\n        move |x| x + delta\n    }\n}\nfn main() { let f = clos_factory::make_shift(12); assert_eq!(f(5), 17); assert_eq!(f(-4), 8); }"
+      },
+      {
+        "id": "v17_c2_f05_move_clos_t2",
+        "fixed_src": "struct PrefixFactory { pfx: String }\nimpl PrefixFactory {\n    fn build(self) -> Box<dyn Fn(&str) -> String> {\n        let p = self.pfx;\n        Box::new(move |s| format!(\"{}/{}\", p, s))\n    }\n}\nfn main() { let f = PrefixFactory { pfx: \"api\".into() }.build(); assert_eq!(f(\"v1\"), \"api/v1\"); assert_eq!(f(\"v2\"), \"api/v2\"); }"
+      },
+      {
+        "id": "v17_c2_f06_slice_join_t2",
+        "fixed_src": "struct TagBuilder<'a> {\n    parts: Vec<&'a str>,\n    pfx: &'a str,\n}\nimpl<'a> TagBuilder<'a> {\n    fn assemble(&self, sep: &str) -> String {\n        format!(\"{}{}\", self.pfx, self.parts.join(sep))\n    }\n}\nfn main() {\n    let t = TagBuilder { parts: vec![\"core\", \"net\", \"v2\"], pfx: \"#\" };\n    assert_eq!(t.assemble(\".\"), \"#core.net.v2\");\n    assert_eq!(t.assemble(\"_\"), \"#core_net_v2\");\n}"
+      },
+      {
+        "id": "v17_c2_f07_unwrap_else_t1",
+        "fixed_src": "mod safe_num {\n    pub struct Reader { mul: usize }\n    impl Reader {\n        pub fn new(mul: usize) -> Self {\n            Self { mul }\n        }\n        pub fn parse(&self, s: &str) -> usize {\n            s.parse::<usize>().unwrap_or_else(|_| s.len() * self.mul)\n        }\n    }\n}\nfn main() {\n    let r = safe_num::Reader::new(4);\n    assert_eq!(r.parse(\"15\"), 15);\n    assert_eq!(r.parse(\"ab\"), 8);\n    assert_eq!(r.parse(\"xyz\"), 12);\n}"
+      },
+      {
+        "id": "v17_c2_f07_unwrap_else_t2",
+        "fixed_src": "struct CodeMap { extra: i32, scale: i32 }\nimpl CodeMap {\n    fn unwrap_val(&self, res: Result<i32, i32>) -> i32 {\n        res.unwrap_or_else(|e| e.abs() * self.scale + self.extra)\n    }\n}\nfn main() {\n    let c = CodeMap { extra: 3, scale: 2 };\n    assert_eq!(c.unwrap_val(Ok(7)), 7);\n    assert_eq!(c.unwrap_val(Err(-5)), 13);\n    assert_eq!(c.unwrap_val(Err(-9)), 21);\n}"
+      },
+      {
+        "id": "v17_c2_f08_as_bytes_t2",
+        "fixed_src": "struct TextCheck<'a> {\n    buf: &'a str,\n}\nimpl<'a> TextCheck<'a> {\n    fn edge_sum(&self) -> u16 {\n        let n = self.buf.len();\n        self.buf.as_bytes()[0] as u16 + self.buf.as_bytes()[n - 1] as u16\n    }\n}\nfn main() {\n    assert_eq!(TextCheck { buf: \"AB\" }.edge_sum(), 131);\n    assert_eq!(TextCheck { buf: \"09\" }.edge_sum(), 105);\n}"
+      },
+      {
+        "id": "v17_c3_f09_path_ext_t2",
+        "fixed_src": "use std::path::{PathBuf};\n\nstruct DocConvert { path: PathBuf, target_ext: &'static str, tag: &'static str }\nimpl DocConvert {\n    fn output_file(&self) -> String {\n        let p = self.path.with_extension(self.target_ext);\n        format!(\"{}:{}\", self.tag, p.to_string_lossy())\n    }\n}\nfn main() {\n    let d1 = DocConvert { path: PathBuf::from(\"notes.txt\"), target_ext: \"pdf\", tag: \"doc\" };\n    let d2 = DocConvert { path: PathBuf::from(\"notes.txt\"), target_ext: \"md\", tag: \"raw\" };\n    assert_eq!(d1.output_file(), \"doc:notes.pdf\");\n    assert_eq!(d2.output_file(), \"raw:notes.md\");\n}"
+      },
+      {
+        "id": "v17_c3_f10_io_read_t1",
+        "fixed_src": "mod wire_io {\n    use std::io::{Cursor, Read};\n    pub struct StreamDec<'a> { cur: Cursor<&'a [u8]>, reads: usize }\n    impl<'a> StreamDec<'a> {\n        pub fn new(b: &'a [u8]) -> Self {\n            Self { cur: Cursor::new(b), reads: 0 }\n        }\n        pub fn next_pair(&mut self) -> ([u8; 2], usize) {\n            let mut out = [0u8; 2];\n            self.cur.read_exact(&mut out).unwrap();\n            self.reads += 1;\n            (out, self.reads)\n        }\n    }\n}\nfn main() {\n    let mut d = wire_io::StreamDec::new(&[11, 22, 33, 44]);\n    assert_eq!(d.next_pair(), ([11, 22], 1));\n    assert_eq!(d.next_pair(), ([33, 44], 2));\n}"
+      },
+      {
+        "id": "v17_c3_f10_io_read_t2",
+        "fixed_src": "use std::io::{Cursor, Read};\nuse std::any::Any;\n\nstruct ByteSum<'a> { raw: &'a [u8], bias: u32 }\nimpl<'a> ByteSum<'a> {\n    fn total(&self) -> u32 {\n        let mut c = Cursor::new(self.raw);\n        let mut buf = Vec::new();\n        c.read_to_end(&mut buf).unwrap();\n        self.bias + buf.iter().map(|&b| b as u32).sum::<u32>()\n    }\n}\nfn main() {\n    assert_eq!(ByteSum { raw: &[3, 4, 5], bias: 1 }.total(), 13);\n    assert_eq!(ByteSum { raw: &[10, 20], bias: 5 }.total(), 35);\n}"
+      },
+      {
+        "id": "v17_c3_f11_nonzero_t1",
+        "fixed_src": "mod nz_mod {\n    use std::num::NonZeroU32;\n\n    pub struct Rate { denom: NonZeroU32, scale: u32 }\n    impl Rate {\n        pub fn new(d: u32, scale: u32) -> Self {\n            Self { denom: NonZeroU32::new(d).unwrap(), scale }\n        }\n        pub fn per_unit(&self, total: u32) -> u32 {\n            (total * self.scale) / self.denom.get()\n        }\n    }\n}\nfn main() {\n    assert_eq!(nz_mod::Rate::new(4, 2).per_unit(18), 9);\n    assert_eq!(nz_mod::Rate::new(5, 1).per_unit(35), 7);\n}"
+      },
+      {
+        "id": "v17_c3_f11_nonzero_t2",
+        "fixed_src": "use std::num::NonZeroUsize;\n\nstruct PageCfg { size: NonZeroUsize }\nimpl PageCfg {\n    fn build(sz: usize) -> Self {\n        Self { size: NonZeroUsize::new(sz).unwrap() }\n    }\n    fn pages(&self, bytes: usize) -> usize { (bytes + self.size.get() - 1) / self.size.get() }\n}\nfn main() {\n    assert_eq!(PageCfg::build(4).pages(10), 3);\n    assert_eq!(PageCfg::build(8).pages(16), 2);\n}"
+      },
+      {
+        "id": "v17_c4_f14_dedup_key_t2",
+        "fixed_src": "struct BinCollapse { vals: Vec<i32>, div: i32 }\nimpl BinCollapse {\n    fn reduce(&mut self) -> (Vec<i32>, usize) {\n        let d = self.div;\n        self.vals.dedup_by_key(|v| *v / d);\n        (self.vals.clone(), self.vals.len())\n    }\n}\nfn main() {\n    let mut b1 = BinCollapse { vals: vec![10, 12, 21, 24, 30], div: 10 };\n    assert_eq!(b1.reduce(), (vec![10, 21, 30], 3));\n    let mut b2 = BinCollapse { vals: vec![4, 5, 8, 9], div: 4 };\n    assert_eq!(b2.reduce(), (vec![4, 8], 2));\n}"
+      },
+      {
+        "id": "v17_c4_f15_sort_by_t2",
+        "fixed_src": "struct Task { id: u8, cost: u32 }\nstruct Plan { tasks: Vec<Task> }\nimpl Plan {\n    fn cheapest_pair(&mut self) -> (u8, u32) {\n        self.tasks.sort_by(|a, b| a.cost.cmp(&b.cost));\n        (self.tasks[0].id, self.tasks[0].cost)\n    }\n}\nfn main() {\n    let mut p1 = Plan { tasks: vec![Task { id: 1, cost: 50 }, Task { id: 2, cost: 10 }, Task { id: 3, cost: 30 }] };\n    assert_eq!(p1.cheapest_pair(), (2, 10));\n    let mut p2 = Plan { tasks: vec![Task { id: 7, cost: 9 }, Task { id: 8, cost: 2 }] };\n    assert_eq!(p2.cheapest_pair(), (8, 2));\n}"
+      },
+      {
+        "id": "v17_c5_f17_btree_range_t1",
+        "fixed_src": "mod band_idx {\n    use std::collections::{BTreeMap};\n\n    pub struct Quotes { map: BTreeMap<u32, i32> }\n    impl Quotes {\n        pub fn new(map: BTreeMap<u32, i32>) -> Self {\n            Self { map }\n        }\n        pub fn sum_and_count(&self, lo: u32, hi: u32) -> (i32, usize) {\n            let mut s = 0;\n            let mut c = 0;\n            for (_, &v) in self.map.range(lo..=hi) {\n                s += v;\n                c += 1;\n            }\n            (s, c)\n        }\n    }\n}\nfn main() {\n    let q = band_idx::Quotes::new(std::collections::BTreeMap::from([(10, 3), (20, 7), (30, 11), (40, 2)]));\n    assert_eq!(q.sum_and_count(15, 35), (18, 2));\n    assert_eq!(q.sum_and_count(10, 20), (10, 2));\n}"
+      },
+      {
+        "id": "v17_c5_f17_btree_range_t2",
+        "fixed_src": "use std::collections::{BTreeMap};\n\nstruct Telemetry { vals: BTreeMap<i32, i32>, scale: i32, bias: i32 }\nimpl Telemetry {\n    fn scaled(&self, lo: i32, hi: i32) -> Vec<i32> {\n        let mut out = Vec::new();\n        for (_, &v) in self.vals.range(lo..hi) {\n            out.push(v * self.scale + self.bias);\n        }\n        out\n    }\n}\nfn main() {\n    let t = Telemetry { vals: BTreeMap::from([(1, 2), (2, 4), (3, 6), (4, 8)]), scale: 3, bias: 1 };\n    assert_eq!(t.scaled(1, 3), vec![7, 13]);\n    assert_eq!(t.scaled(2, 5), vec![13, 19, 25]);\n}"
+      },
+      {
+        "id": "v17_c5_f20_get_or_insert_t2",
+        "fixed_src": "struct TextSlot { text: Option<String>, pfx: &'static str, sep: char }\nimpl TextSlot {\n    fn push_tok(&mut self, tok: &str) -> &str {\n        let s = self.text.get_or_insert_with(|| self.pfx.to_string());\n        s.push(self.sep);\n        s.push_str(tok);\n        s\n    }\n}\nfn main() {\n    let mut t = TextSlot { text: None, pfx: \"id\", sep: ':' };\n    assert_eq!(t.push_tok(\"a\"), \"id:a\");\n    assert_eq!(t.push_tok(\"b\"), \"id:a:b\");\n    let mut u = TextSlot { text: Some(\"pre\".into()), pfx: \"id\", sep: '-' };\n    assert_eq!(u.push_tok(\"x\"), \"pre-x\");\n}"
+      }
+    ],
+    "passing_solutions_comp": [
+      {
+        "id": "v17_comp_03_c1_c3_splitoff_pathext",
+        "fixed_src": "use std::path::{Path, PathBuf};\n\nfn cut_tail(v: &mut Vec<i32>, at: usize) -> Vec<i32> {\n    v.drain(at..).collect()\n}\n\nfn re_ext(p: &Path, e: &str) -> PathBuf {\n    p.with_extension(e)\n}\n\nfn main() {\n    let mut v = vec![1, 2, 3, 4];\n    assert_eq!(cut_tail(&mut v, 2), vec![3, 4]);\n    assert_eq!(v, vec![1, 2]);\n    assert_eq!(re_ext(Path::new(\"a.in\"), \"out\"), PathBuf::from(\"a.out\"));\n    assert_eq!(re_ext(Path::new(\"b.in\"), \"log\"), PathBuf::from(\"b.log\"));\n}"
+      },
+      {
+        "id": "v17_comp_04_c1_c3_rotate_nonzero",
+        "fixed_src": "use std::num::NonZeroU32;\n\nfn roll(xs: &mut [i32], k: usize) {\n    xs.rotate_left(k);\n}\n\nfn nz(x: u32) -> NonZeroU32 {\n    NonZeroU32::new(x).unwrap()\n}\n\nfn main() {\n    let mut a = [1, 2, 3, 4];\n    roll(&mut a, 1);\n    assert_eq!(a, [2, 3, 4, 1]);\n    roll(&mut a, 2);\n    assert_eq!(a, [4, 1, 2, 3]);\n    assert_eq!(nz(5).get(), 5);\n    assert_eq!(nz(9).get(), 9);\n}"
+      },
+      {
+        "id": "v17_comp_07_c1_c5_splitoff_btreerange",
+        "fixed_src": "use std::collections::{BTreeMap};\n\nfn cut_back(xs: &mut Vec<i32>, k: usize) -> Vec<i32> {\n    xs.drain(k..).collect()\n}\n\nfn span_sum(m: &BTreeMap<i32, i32>, lo: i32, hi: i32) -> i32 {\n    m.range(lo..=hi).map(|(_, &v)| v).sum()\n}\n\nfn main() {\n    let mut v = vec![10, 20, 30];\n    assert_eq!(cut_back(&mut v, 1), vec![20, 30]);\n    assert_eq!(v, vec![10]);\n    let m = BTreeMap::from([(1, 4), (3, 6), (7, 9)]);\n    assert_eq!(span_sum(&m, 1, 5), 10);\n    assert_eq!(span_sum(&m, 3, 7), 15);\n}"
+      },
+      {
+        "id": "v17_comp_12_c2_c5_unwrapelse_getorinsert",
+        "fixed_src": "fn parse_fb(s: &str) -> usize {\n    s.parse::<usize>().unwrap_or_else(|_| s.len() * 2)\n}\nfn inc_opt(o: &mut Option<i32>, init: i32, d: i32) {\n    let r = o.get_or_insert_with(|| init);\n    *r += d;\n}\nfn main() { assert_eq!(parse_fb(\"7\"), 7); assert_eq!(parse_fb(\"ab\"), 4); assert_eq!(parse_fb(\"wxyz\"), 8); let mut o = None; inc_opt(&mut o, 10, 4); inc_opt(&mut o, 99, 3); assert_eq!(o, Some(17)); }"
+      },
+      {
+        "id": "v17_comp_13_c3_c4_pathext_resizegen",
+        "fixed_src": "use std::path::{Path, PathBuf};\n\nfn ext_to(p: &Path, e: &str) -> PathBuf {\n    p.with_extension(e)\n}\n\nfn pad<T, F: FnMut() -> T>(v: &mut Vec<T>, n: usize, mut f: F) {\n    while v.len() < n {\n        v.push(f());\n    }\n}\n\nfn main() {\n    assert_eq!(ext_to(Path::new(\"a.c\"), \"o\"), PathBuf::from(\"a.o\"));\n    assert_eq!(ext_to(Path::new(\"b.c\"), \"s\"), PathBuf::from(\"b.s\"));\n    struct Cell(i32); let mut cs = Vec::new(); pad(&mut cs, 3, || Cell(4));\n    assert_eq!(cs.len(), 3);\n    assert_eq!(cs[2].0, 4);\n}"
+      },
+      {
+        "id": "v17_comp_14_c3_c5_nonzero_rcunwrap",
+        "fixed_src": "use std::num::NonZeroU32;\nuse std::rc::Rc;\n\nfn make_nz(x: u32) -> NonZeroU32 {\n    NonZeroU32::new(x).unwrap()\n}\n\nfn take_rc<T>(r: Rc<T>) -> T {\n    Rc::into_inner(r).unwrap()\n}\n\nfn main() {\n    struct Tok(u32);\n    assert_eq!(make_nz(6).get(), 6);\n    assert_eq!(make_nz(11).get(), 11);\n    assert_eq!(take_rc(Rc::new(Tok(7))).0, 7);\n    assert_eq!(take_rc(Rc::new(Tok(15))).0, 15);\n}"
+      },
+      {
+        "id": "v17_comp_15_c3_c5_tryinto_btreerange",
+        "fixed_src": "use std::collections::{BTreeMap};\n\nfn to_pair(s: &[u8]) -> [u8; 2] {\n    let mut a = [0u8; 2];\n    a.copy_from_slice(&s[..2]);\n    a\n}\n\nfn count_span(m: &BTreeMap<i32, i32>, a: i32, b: i32) -> usize {\n    m.range(a..=b).count()\n}\n\nfn main() {\n    assert_eq!(to_pair(&[3, 4]), [3, 4]);\n    assert_eq!(to_pair(&[8, 9]), [8, 9]);\n    let m = BTreeMap::from([(1, 1), (4, 4), (7, 7)]);\n    assert_eq!(count_span(&m, 1, 5), 2);\n    assert_eq!(count_span(&m, 4, 7), 2);\n}"
+      }
+    ]
+  },
+  "stats": {
+    "mcnemar_test_40": {
+      "b01": 8,
+      "b10": 3,
+      "p_two": 0.2265625
+    },
+    "mcnemar_own": {
+      "b01": 8,
+      "b10": 3,
+      "p_two": 0.2265625
+    },
+    "mcnemar_comp_16": {
+      "b01": 6,
+      "b10": 0,
+      "p_two": 0.03125
+    }
+  },
+  "lifecycle": {
+    "dormant_exact_gen0": true,
+    "negative_memory_test_40": 0,
+    "negative_memory_own": 0,
+    "cold_nvme_page_cache_evicted": true,
+    "cold_nvme_swap_ms": 86.462,
+    "cold_nvme_sha_match": true,
+    "cold_nvme_max_abs_logit_diff_16": 0.0
+  },
+  "cycle_logs": [
+    {
+      "cycle": 1,
+      "discovered": 7,
+      "gv_before": 2,
+      "gv_after": 4,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 7,
+        "epochs": 4,
+        "opt_steps": 7,
+        "lora_params": 7077888,
+        "ce_first": 0.0281,
+        "ce_last": 0.0241,
+        "kl_last": 0.16707,
+        "ewc_last": 0.0,
+        "wall_s": 4.7
+      }
+    },
+    {
+      "cycle": 2,
+      "discovered": 12,
+      "gv_before": 0,
+      "gv_after": 7,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 12,
+        "epochs": 4,
+        "opt_steps": 12,
+        "lora_params": 7077888,
+        "ce_first": 0.332,
+        "ce_last": 0.005,
+        "kl_last": 0.07628,
+        "ewc_last": 0.67312,
+        "wall_s": 8.4
+      }
+    },
+    {
+      "cycle": 3,
+      "discovered": 12,
+      "gv_before": 0,
+      "gv_after": 7,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 12,
+        "epochs": 4,
+        "opt_steps": 12,
+        "lora_params": 7077888,
+        "ce_first": 0.0852,
+        "ce_last": 0.0034,
+        "kl_last": 0.02557,
+        "ewc_last": 1.13733,
+        "wall_s": 7.95
+      }
+    },
+    {
+      "cycle": 4,
+      "discovered": 8,
+      "gv_before": 0,
+      "gv_after": 6,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 8,
+        "epochs": 4,
+        "opt_steps": 8,
+        "lora_params": 7077888,
+        "ce_first": 0.1676,
+        "ce_last": 0.0036,
+        "kl_last": 0.07336,
+        "ewc_last": 1.06432,
+        "wall_s": 6.17
+      }
+    },
+    {
+      "cycle": 5,
+      "discovered": 7,
+      "gv_before": 1,
+      "gv_after": 4,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 7,
+        "epochs": 4,
+        "opt_steps": 7,
+        "lora_params": 7077888,
+        "ce_first": 0.1628,
+        "ce_last": 0.0056,
+        "kl_last": 0.0362,
+        "ewc_last": 1.51924,
+        "wall_s": 5.31
+      }
+    }
+  ]
+}

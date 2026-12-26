@@ -653,19 +653,29 @@ def train_online_ewc_scaled(
     controller: ScaledLoRAController,
     prompt_completion_pairs: Sequence[Tuple[str, str]],
     bg_kl_prompts: Sequence[str],
+    rust_kl_prompts: Optional[Sequence[str]] = None,
+    kl_from_current: bool = False,
     anchor_sd: Optional[Dict[str, torch.Tensor]] = None,
     fisher_prev: Optional[Dict[str, torch.Tensor]] = None,
     epochs: int = 4,
-    lr: float = 2.0e-4,
-    lambda_kl: float = 0.35,
+    lr: float = 1.8e-4,
+    lambda_kl: float = 4.0,
+    lambda_rust_kl: float = 3.5,
     lambda_ewc: float = 0.10,
     ewc_gamma: float = 0.90,
     grad_accum: int = 4,
     seed: int = 42,
 ) -> Tuple[Dict, Dict[str, torch.Tensor]]:
-    """Zero-replay Online-EWC sleep consolidation (works identically on CUDA and Apple Silicon MPS)."""
+    """Zero-replay Dual-KL + Online-EWC sleep consolidation (works identically on CUDA and Apple Silicon MPS).
+
+    When `kl_from_current=True`, precomputes reference logits WITH the current pre-cycle adapter enabled on
+    unlabeled generic Rust repair prompts (`rust_kl_prompts`), preserving both base general Rust and prior
+    admitted cycles without replaying any prior training example.
+    """
     t0 = time.perf_counter()
     device = controller.device
+
+    # 1. Precompute English KL reference logits from frozen Gen 0 (adapter disabled)
     controller.disable()
     bg_refs: List[Tuple[torch.Tensor, torch.Tensor, int]] = []
     with torch.no_grad():
@@ -673,8 +683,23 @@ def train_online_ewc_scaled(
             ids = tok(txt, return_tensors="pt").input_ids.to(device)
             t_win = min(16, ids.shape[1])
             logits = model(input_ids=ids, use_cache=False).logits[:, -t_win:, :].float()
-            probs = F.softmax(logits.reshape(-1, logits.shape[-1]), dim=-1).detach()
-            bg_refs.append((ids, probs, t_win))
+            probs = F.softmax(logits.reshape(-1, logits.shape[-1]), dim=-1).detach().cpu()
+            bg_refs.append((ids.cpu(), probs, t_win))
+
+    # 2. Precompute Generic-Rust Self-KL reference logits (frozen Gen 0 on C1; pre-cycle adapter on C>=2!)
+    rust_refs: List[Tuple[torch.Tensor, torch.Tensor, int]] = []
+    if rust_kl_prompts and lambda_rust_kl > 0.0:
+        if kl_from_current:
+            controller.enable()
+        with torch.no_grad():
+            for txt in rust_kl_prompts:
+                ids = tok(txt, return_tensors="pt").input_ids.to(device)
+                t_win = min(16, ids.shape[1])
+                logits = model(input_ids=ids, use_cache=False).logits[:, -t_win:, :].float()
+                probs = F.softmax(logits.reshape(-1, logits.shape[-1]), dim=-1).detach().cpu()
+                rust_refs.append((ids.cpu(), probs, t_win))
+        controller.disable()
+    empty_device_cache(device)
 
     eos_s = tok.eos_token or ""
     samples: List[Tuple[torch.Tensor, int]] = []
@@ -713,6 +738,7 @@ def train_online_ewc_scaled(
     rng = random.Random(seed)
     ce_hist: List[float] = []
     kl_hist: List[float] = []
+    rkl_hist: List[float] = []
     ewc_hist: List[float] = []
     micro_step = 0
     opt_steps = 0
@@ -724,31 +750,43 @@ def train_online_ewc_scaled(
             rng.shuffle(order)
             for idx in order:
                 full_ids, p_len = samples[idx]
-                # Split backward (CE graph freed BEFORE KL graph is built -> saves ~2 GB peak VRAM, exact same gradients!)
+                # Split backward (CE -> English KL -> Rust KL + EWC): graphs NEVER coexist in VRAM!
                 ce_loss = _completion_ce_loss(full_ids, p_len)
                 ce_val = float(ce_loss.item())
                 (ce_loss / grad_accum).backward()
                 del ce_loss
 
-                bg_ids, bg_p0, t_win = bg_refs[micro_step % len(bg_refs)]
-                bg_logits = model(input_ids=bg_ids, use_cache=False).logits[:, -t_win:, :].float()
+                bg_ids_c, bg_p0_c, t_win = bg_refs[micro_step % len(bg_refs)]
+                bg_logits = model(input_ids=bg_ids_c.to(device), use_cache=False).logits[:, -t_win:, :].float()
                 log_p = F.log_softmax(bg_logits.reshape(-1, bg_logits.shape[-1]), dim=-1)
-                kl_loss = F.kl_div(log_p, bg_p0, reduction="batchmean")
+                kl_loss = F.kl_div(log_p, bg_p0_c.to(device), reduction="batchmean")
                 kl_val = float(kl_loss.item())
+                ((lambda_kl * kl_loss) / grad_accum).backward()
+                del bg_logits, log_p, kl_loss
 
-                ewc_loss = torch.zeros((), device=device, dtype=torch.float32)
+                rkl_val = 0.0
+                if rust_refs and lambda_rust_kl > 0.0:
+                    r_ids_c, r_p0_c, r_win = rust_refs[micro_step % len(rust_refs)]
+                    r_logits = model(input_ids=r_ids_c.to(device), use_cache=False).logits[:, -r_win:, :].float()
+                    r_log_p = F.log_softmax(r_logits.reshape(-1, r_logits.shape[-1]), dim=-1)
+                    rkl_loss = F.kl_div(r_log_p, r_p0_c.to(device), reduction="batchmean")
+                    rkl_val = float(rkl_loss.item())
+                    ((lambda_rust_kl * rkl_loss) / grad_accum).backward()
+                    del r_logits, r_log_p, rkl_loss
+
+                ewc_val = 0.0
                 if anchor_dev is not None and fisher_dev is not None and lambda_ewc > 0.0:
+                    ewc_loss = torch.zeros((), device=device, dtype=torch.float32)
                     for k, p in named_params.items():
                         diff = p - anchor_dev[k]
                         ewc_loss = ewc_loss + (fisher_dev[k] * diff * diff).sum()
-                ewc_val = float(ewc_loss.item())
-
-                reg_loss = (lambda_kl * kl_loss + lambda_ewc * ewc_loss) / grad_accum
-                reg_loss.backward()
-                del bg_logits, log_p, kl_loss, ewc_loss, reg_loss
+                    ewc_val = float(ewc_loss.item())
+                    ((lambda_ewc * ewc_loss) / grad_accum).backward()
+                    del ewc_loss
 
                 ce_hist.append(ce_val)
                 kl_hist.append(kl_val)
+                rkl_hist.append(rkl_val)
                 ewc_hist.append(ewc_val)
                 micro_step += 1
 
@@ -802,6 +840,7 @@ def train_online_ewc_scaled(
         "ce_first": round(ce_hist[0], 4),
         "ce_last": round(ce_hist[-1], 4),
         "kl_last": round(kl_hist[-1], 5),
+        "rust_kl_last": round(rkl_hist[-1], 5),
         "ewc_last": round(ewc_hist[-1], 5),
         "wall_s": round(time.perf_counter() - t0, 2),
     }

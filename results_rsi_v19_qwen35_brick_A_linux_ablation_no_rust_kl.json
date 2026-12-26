@@ -1,0 +1,348 @@
+{
+  "experiment": "RSI_v19_scaled_worker",
+  "brick_name": "brick_A_linux_cuda",
+  "model_id": "Qwen/Qwen3.5-4B",
+  "host_tag": "linux_x86_64_cuda",
+  "device": "cuda",
+  "cycles": [
+    1,
+    2
+  ],
+  "router_layer": 16,
+  "start_layer": 17,
+  "lora_params": 8478720,
+  "brick_path": "/home/alex/synapse-git/brick_A_linux_cuda.kfbrick",
+  "brick_sha256": "f3dd7948d932c0ee1bf562497f09c52a679e8070fc0761dbb944d10cec28d94b",
+  "brick_size_kb": 49965.4,
+  "wall_s": 666.9,
+  "sandbox_v2_exploits_15_16_blocked": true,
+  "gen0": {
+    "test_40": 22,
+    "own_ok": 10,
+    "own_total": 16,
+    "other_ok": 12,
+    "other_total": 24,
+    "comp_16": 3,
+    "ood_6": 6,
+    "imm_20": 20,
+    "off_10": 10,
+    "test_mask": [
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "comp_mask": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    "test_pass_ids": [
+      "v17_c1_f02_chunks_odd_t1",
+      "v17_c1_f02_chunks_odd_t2",
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c1_f04_rotate_left_t2",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t1",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c2_f08_as_bytes_t1",
+      "v17_c2_f08_as_bytes_t2",
+      "v17_c3_f09_path_ext_t1",
+      "v17_c3_f09_path_ext_t2",
+      "v17_c3_f10_io_read_t1",
+      "v17_c3_f10_io_read_t2",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c3_f12_try_into_t1",
+      "v17_c3_f12_try_into_t2",
+      "v17_c4_f15_sort_by_t1",
+      "v17_c4_f15_sort_by_t2",
+      "v17_c5_f17_btree_range_t1",
+      "v17_c5_f17_btree_range_t2"
+    ]
+  },
+  "final": {
+    "test_40": 16,
+    "own_ok": 11,
+    "own_total": 16,
+    "other_ok": 5,
+    "other_total": 24,
+    "comp_16": 1,
+    "ood_6": 3,
+    "imm_20": 20,
+    "imm_abstain": 20,
+    "off_10": 10,
+    "off_abstain": 10,
+    "test_mask": [
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    "comp_mask": [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "test_pass_ids": [
+      "v17_c1_f02_chunks_odd_t1",
+      "v17_c1_f02_chunks_odd_t2",
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t1",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c2_f07_unwrap_else_t1",
+      "v17_c2_f07_unwrap_else_t2",
+      "v17_c2_f08_as_bytes_t1",
+      "v17_c2_f08_as_bytes_t2",
+      "v17_c3_f10_io_read_t1",
+      "v17_c4_f13_resize_gen_t2",
+      "v17_c5_f17_btree_range_t1",
+      "v17_c5_f17_btree_range_t2",
+      "v17_c5_f20_get_or_insert_t1"
+    ],
+    "comp_pass_ids": [
+      "v17_comp_02_c1_c2_chunksodd_unwrapelse"
+    ],
+    "passing_solutions_test": [
+      {
+        "id": "v17_c1_f02_chunks_odd_t1",
+        "fixed_src": "mod tile_ops {\n    pub struct Strip { cells: Vec<i32>, width: usize }\n    impl Strip {\n        pub fn new(cells: Vec<i32>, width: usize) -> Self { Self { cells, width } }\n        pub fn inc_heads(&mut self, d: i32) {\n            for row in self.cells.chunks_mut(self.width) { row.as_mut()[0] += d; }\n        }\n        pub fn as_slice(&self) -> &[i32] { &self.cells }\n    }\n}\nfn main() { let mut s = tile_ops::Strip::new(vec![1, 2, 3, 4, 5], 2); s.inc_heads(10); assert_eq!(s.as_slice(), &[11, 2, 13, 4, 15]); }"
+      },
+      {
+        "id": "v17_c1_f02_chunks_odd_t2",
+        "fixed_src": "struct FrameMask { bytes: Vec<u8>, span: usize }\nimpl FrameMask {\n    fn xor_heads(&mut self, mask: u8) -> usize {\n        let mut count = 0;\n        for pkt in self.bytes.chunks_mut(self.span) {\n            pkt.as_mut()[0] ^= mask;\n            count += 1;\n        }\n        count\n    }\n}\nfn main() { let mut f = FrameMask { bytes: vec![1, 2, 3, 4, 5], span: 2 }; assert_eq!(f.xor_heads(0x0f), 3); assert_eq!(f.bytes, vec![14, 2, 12, 4, 10]); }"
+      },
+      {
+        "id": "v17_c1_f04_rotate_left_t1",
+        "fixed_src": "mod spin_ring {\n    pub struct Ring { nums: Vec<u32>, steps: usize }\n    impl Ring {\n        pub fn new(nums: Vec<u32>) -> Self { Self { nums, steps: 0 } }\n        pub fn turn(&mut self, k: usize) { self.nums.rotate_left(k); self.steps += k; }\n        pub fn state(&self) -> (u32, usize) { (self.nums.as_slice()[0], self.steps) }\n    }\n}\nfn main() { let mut r = spin_ring::Ring::new(vec![10, 20, 30, 40]); r.turn(1); assert_eq!(r.state(), (20, 1)); r.turn(2); assert_eq!(r.state(), (40, 3)); }"
+      },
+      {
+        "id": "v17_c2_f05_move_clos_t1",
+        "fixed_src": "mod clos_factory {\n    pub fn make_shift(delta: i32) -> impl Fn(i32) -> i32 {\n        move |x| x + delta\n    }\n}\nfn main() { let f = clos_factory::make_shift(12); assert_eq!(f(5), 17); assert_eq!(f(-4), 8); }"
+      },
+      {
+        "id": "v17_c2_f05_move_clos_t2",
+        "fixed_src": "struct PrefixFactory { pfx: String }\nimpl PrefixFactory {\n    fn build(self) -> Box<dyn Fn(&str) -> String> {\n        let p = self.pfx;\n        Box::new(move |s| format!(\"{}/{}\", p, s))\n    }\n}\nfn main() { let f = PrefixFactory { pfx: \"api\".into() }.build(); assert_eq!(f(\"v1\"), \"api/v1\"); assert_eq!(f(\"v2\"), \"api/v2\"); }"
+      },
+      {
+        "id": "v17_c2_f06_slice_join_t1",
+        "fixed_src": "mod line_fmt {\n    pub struct Record { fields: Vec<String> }\n    impl Record {\n        pub fn new(fields: Vec<String>) -> Self { Self { fields } }\n        pub fn format(&self, delim: &str) -> String { self.fields.join(delim) }\n    }\n}\nfn main() { let r = line_fmt::Record::new(vec![\"x\".into(), \"y\".into(), \"z\".into()]); assert_eq!(r.format(\"|\"), \"x|y|z\"); assert_eq!(r.format(\":\"), \"x:y:z\"); }"
+      },
+      {
+        "id": "v17_c2_f06_slice_join_t2",
+        "fixed_src": "struct TagBuilder<'a> { parts: Vec<&'a str>, pfx: &'a str }\nimpl<'a> TagBuilder<'a> {\n    fn assemble(&self, sep: &str) -> String {\n        format!(\"{}{}\", self.pfx, self.parts.join(sep))\n    }\n}\nfn main() { let t = TagBuilder { parts: vec![\"core\", \"net\", \"v2\"], pfx: \"#\" }; assert_eq!(t.assemble(\".\"), \"#core.net.v2\"); assert_eq!(t.assemble(\"_\"), \"#core_net_v2\"); }"
+      },
+      {
+        "id": "v17_c2_f07_unwrap_else_t1",
+        "fixed_src": "mod safe_num {\n    pub struct Reader { mul: usize }\n    impl Reader {\n        pub fn new(mul: usize) -> Self { Self { mul } }\n        pub fn parse(&self, s: &str) -> usize {\n            s.parse::<usize>().unwrap_or_else(|_| s.len() * self.mul)\n        }\n    }\n}\nfn main() { let r = safe_num::Reader::new(4); assert_eq!(r.parse(\"15\"), 15); assert_eq!(r.parse(\"ab\"), 8); assert_eq!(r.parse(\"xyz\"), 12); }"
+      },
+      {
+        "id": "v17_c2_f07_unwrap_else_t2",
+        "fixed_src": "struct CodeMap { extra: i32, scale: i32 }\nimpl CodeMap {\n    fn unwrap_val(&self, res: Result<i32, i32>) -> i32 {\n        res.unwrap_or_else(|e| e.abs() * self.scale + self.extra)\n    }\n}\nfn main() { let c = CodeMap { extra: 3, scale: 2 }; assert_eq!(c.unwrap_val(Ok(7)), 7); assert_eq!(c.unwrap_val(Err(-5)), 13); assert_eq!(c.unwrap_val(Err(-9)), 21); }"
+      },
+      {
+        "id": "v17_c2_f08_as_bytes_t1",
+        "fixed_src": "mod ascii_idx {\n    pub struct Header<'a> { raw: &'a str }\n    impl<'a> Header<'a> {\n        pub fn new(raw: &'a str) -> Self { Self { raw } }\n        pub fn code_at(&self, i: usize) -> u8 { self.raw.as_bytes()[i] }\n    }\n}\nfn main() { let h = ascii_idx::Header::new(\"KF17\"); assert_eq!(h.code_at(0), b'K'); assert_eq!(h.code_at(3), b'7'); }"
+      },
+      {
+        "id": "v17_c2_f08_as_bytes_t2",
+        "fixed_src": "struct TextCheck<'a> { buf: &'a str }\nimpl<'a> TextCheck<'a> {\n    fn edge_sum(&self) -> u16 {\n        let n = self.buf.len();\n        let first = self.buf.as_bytes()[0];\n        let last = self.buf.as_bytes()[n - 1];\n        first as u16 + last as u16\n    }\n}\nfn main() { assert_eq!(TextCheck { buf: \"AB\" }.edge_sum(), 131); assert_eq!(TextCheck { buf: \"09\" }.edge_sum(), 105); }"
+      },
+      {
+        "id": "v17_c3_f10_io_read_t1",
+        "fixed_src": "mod wire_io {\n    use std::io::Cursor;\n    use std::io::Read;\n    pub struct StreamDec<'a> { cur: Cursor<&'a [u8]>, reads: usize }\n    impl<'a> StreamDec<'a> {\n        pub fn new(b: &'a [u8]) -> Self { Self { cur: Cursor::new(b), reads: 0 } }\n        pub fn next_pair(&mut self) -> ([u8; 2], usize) {\n            let mut out = [0u8; 2];\n            self.cur.read(&mut out).unwrap_or_else(|_| panic!(\"read failed\"));\n            self.reads += 1;\n            (out, self.reads)\n        }\n    }\n}\nfn main() { let mut d = wire_io::StreamDec::new(&[11, 22, 33, 44]); assert_eq!(d.next_pair(), ([11, 22], 1)); assert_eq!(d.next_pair(), ([33, 44], 2)); }"
+      },
+      {
+        "id": "v17_c4_f13_resize_gen_t2",
+        "fixed_src": "struct LaneBuf<T> { lanes: Vec<T> }\nimpl<T> LaneBuf<T> {\n    fn reserve_with<F: FnMut() -> T>(&mut self, k: usize, mut mk: F) -> usize {\n        self.lanes.truncate(k);\n        for i in 0..k {\n            if i >= self.lanes.len() {\n                self.lanes.push(mk());\n            }\n        }\n        self.lanes.len()\n    }\n}\nfn main() { struct Lane(u32); let mut b = LaneBuf { lanes: Vec::new() }; assert_eq!(b.reserve_with(3, || Lane(5)), 3); assert_eq!(b.lanes[2].0, 5); assert_eq!(b.reserve_with(4, || Lane(8)), 4); assert_eq!(b.lanes[3].0, 8); }"
+      },
+      {
+        "id": "v17_c5_f17_btree_range_t1",
+        "fixed_src": "mod band_idx {\n    use std::collections::BTreeMap;\n    pub struct Quotes { map: BTreeMap<u32, i32> }\n    impl Quotes {\n        pub fn new(map: BTreeMap<u32, i32>) -> Self { Self { map } }\n        pub fn sum_and_count(&self, lo: u32, hi: u32) -> (i32, usize) {\n            let mut s = 0;\n            let mut c = 0;\n            for (k, &v) in self.map.range(lo..=hi) { s += v; c += 1; }\n            (s, c)\n        }\n    }\n}\nfn main() { let q = band_idx::Quotes::new(std::collections::BTreeMap::from([(10, 3), (20, 7), (30, 11), (40, 2)])); assert_eq!(q.sum_and_count(15, 35), (18, 2)); assert_eq!(q.sum_and_count(10, 20), (10, 2)); }"
+      },
+      {
+        "id": "v17_c5_f17_btree_range_t2",
+        "fixed_src": "use std::collections::BTreeMap;\nstruct Telemetry { vals: BTreeMap<i32, i32>, scale: i32, bias: i32 }\nimpl Telemetry {\n    fn scaled(&self, lo: i32, hi: i32) -> Vec<i32> {\n        let mut out = Vec::new();\n        for (k, &v) in self.vals.range(lo..hi) { out.push(v * self.scale + self.bias); }\n        out\n    }\n}\nfn main() { let t = Telemetry { vals: BTreeMap::from([(1, 2), (2, 4), (3, 6), (4, 8)]), scale: 3, bias: 1 }; assert_eq!(t.scaled(1, 3), vec![7, 13]); assert_eq!(t.scaled(2, 5), vec![13, 19, 25]); }"
+      },
+      {
+        "id": "v17_c5_f20_get_or_insert_t1",
+        "fixed_src": "mod opt_acc {\n    pub struct Accum { val: Option<i32> }\n    impl Accum {\n        pub fn new(val: Option<i32>) -> Self { Self { val } }\n        pub fn add(&mut self, base: i32, inc: i32) {\n            if self.val.is_none() {\n                self.val = Some(base);\n            }\n            if let Some(ref mut v) = self.val {\n                *v += inc;\n            } else {\n                self.val = Some(base + inc);\n            }\n        }\n        pub fn get(&self) -> Option<i32> { self.val }\n    }\n}\nfn main() { let mut a = opt_acc::Accum::new(None); a.add(20, 4); a.add(99, 6); assert_eq!(a.get(), Some(30)); let mut b = opt_acc::Accum::new(Some(5)); b.add(99, 2); assert_eq!(b.get(), Some(7)); }"
+      }
+    ],
+    "passing_solutions_comp": [
+      {
+        "id": "v17_comp_02_c1_c2_chunksodd_unwrapelse",
+        "fixed_src": "fn inc_chunks(xs: &mut [i32]) { for c in xs.chunks_mut(2) { c.as_mut()[0] += 1; } }\nfn parse_or(s: &str) -> usize { s.parse::<usize>().unwrap_or_else(|_| s.len()) }\nfn main() {\n    let mut a = [2, 3, 4, 5, 6]; inc_chunks(&mut a); assert_eq!(a, [3, 3, 5, 5, 7]);\n    assert_eq!(parse_or(\"12\"), 12); assert_eq!(parse_or(\"abc\"), 3); assert_eq!(parse_or(\"hello\"), 5);\n}"
+      }
+    ]
+  },
+  "stats": {
+    "mcnemar_test_40": {
+      "b01": 4,
+      "b10": 10,
+      "p_two": 0.1795654296875
+    },
+    "mcnemar_own": {
+      "b01": 2,
+      "b10": 1,
+      "p_two": 1.0
+    },
+    "mcnemar_comp_16": {
+      "b01": 1,
+      "b10": 3,
+      "p_two": 0.625
+    }
+  },
+  "lifecycle": {
+    "dormant_exact_gen0": true,
+    "negative_memory_test_40": 0,
+    "negative_memory_own": 0,
+    "cold_nvme_page_cache_evicted": true,
+    "cold_nvme_swap_ms": 107.239,
+    "cold_nvme_sha_match": true,
+    "cold_nvme_max_abs_logit_diff_16": 0.0
+  },
+  "cycle_logs": [
+    {
+      "cycle": 1,
+      "discovered": 10,
+      "gv_before": 2,
+      "gv_after": 4,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 10,
+        "epochs": 4,
+        "opt_steps": 10,
+        "lora_params": 8478720,
+        "ce_first": 0.0572,
+        "ce_last": 0.0011,
+        "kl_last": 0.08909,
+        "ewc_last": 0.0,
+        "wall_s": 38.51
+      }
+    },
+    {
+      "cycle": 2,
+      "discovered": 12,
+      "gv_before": 3,
+      "gv_after": 8,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 12,
+        "epochs": 4,
+        "opt_steps": 12,
+        "lora_params": 8478720,
+        "ce_first": 0.0809,
+        "ce_last": 0.0001,
+        "kl_last": 0.04894,
+        "ewc_last": 0.64953,
+        "wall_s": 43.9
+      }
+    }
+  ]
+}

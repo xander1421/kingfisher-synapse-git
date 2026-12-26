@@ -53,6 +53,7 @@ from rsi_tasks import (
 )
 from rsi_tasks_v17_cycles123 import RAW_V17_CYCLES_1_TO_3
 from rsi_tasks_v17 import RAW_V17_COMPOSITIONAL_2BUG_16, RAW_V17_CYCLES_4_TO_5, RAW_V17_OOD_UNTRAINED
+from rsi_tasks_v9 import DEDICATED_V9_KL_RUST_SOURCES
 from sandbox_v2 import compile_and_run_verified_v2, extract_main_body_norm_v2, get_rustc_path
 
 try:
@@ -464,11 +465,16 @@ def main() -> None:
     host_tag = f"{platform.system().lower()}_{platform.machine().lower()}_{device.type}"
     print(f"2. Loaded {type(model).__name__} on {device} ({host_tag}) | L={len(layers)} router=L{router_layer} adapt=L{start_layer}..L{len(layers)-1}", flush=True)
 
-    # 3. Calibrate shared frozen anchor background centroid `mu_bg` + generic negative states (ZERO test/immortal peeking!)
+    # 3. Calibrate shared frozen anchor background centroid `mu_bg` + generic English & generic Rust repair KL prompts (ZERO test/immortal/ood peeking!)
     bg_prompts = [build_chat_prompt(tok, "Answer concisely.", txt) for txt in BG_CALIB_TEXTS]
-    neg_rust_prompts = [build_chat_prompt(tok, "Explain this Rust snippet briefly.", src) for src in GENERIC_RUST_NEG]
+    rust_kl_prompts: List[str] = []
+    for ki, ksrc in enumerate(DEDICATED_V9_KL_RUST_SOURCES):
+        ok_k, st_k, err_k = compile_and_run_verified_v2(ksrc, tmpdir, f"v19_kl_{ki}")
+        assert (not ok_k) and st_k == "compile", f"KL calib {ki} must fail compile"
+        rust_kl_prompts.append(build_task_prompt(tok, ksrc, concise_rustc_diag(err_k, max_lines=12)))
     bg_states = [extract_router_state(model, tok, p, router_layer) for p in bg_prompts]
-    neg_states = bg_states + [extract_router_state(model, tok, p, router_layer) for p in neg_rust_prompts]
+    rust_kl_states = [extract_router_state(model, tok, p, router_layer) for p in rust_kl_prompts]
+    neg_states = bg_states + rust_kl_states
     mu_bg = F.normalize(torch.stack(bg_states, dim=0).mean(dim=0), dim=-1)
 
     # 4. Evaluate Gen 0 baseline
@@ -487,19 +493,26 @@ def main() -> None:
         flush=True,
     )
 
-    # 5. Continual zero-replay Online-EWC cycles
+    # 5. Continual zero-replay Dual-KL + Online-EWC cycles (exact V17 recipe: lam_en=4..5, lam_rust=3.5..4.0, kl_from_current=True on C>=2!)
     ctrl = ScaledLoRAController(model, start_layer=start_layer, rank=args.rank, alpha=args.alpha, seed=args.seed, target_projs=WC89_MLP_PROJS)
     pos_key_states: List[torch.Tensor] = []
     anchor_sd: Optional[Dict[str, torch.Tensor]] = None
     fisher_prev: Optional[Dict[str, torch.Tensor]] = None
     brick: Optional[ScaledDomainBrick] = None
+    admitted_cycles: List[int] = []
     cycle_logs: List[Dict] = []
 
     for cyc in args.cycles:
-        print(f"\n=== [{args.brick_name}] CYCLE {cyc} (Zero Replay -> Online-EWC) ===", flush=True)
+        print(f"\n=== [{args.brick_name}] CYCLE {cyc} (Zero Replay -> Dual-KL + Online-EWC) ===", flush=True)
         disc_tasks = bm["cycles"][cyc]["discover"]
         gv_tasks = bm["cycles"][cyc]["gate_val"]
         gv_before = eval_tasks_batched(model, tok, device, gv_tasks, tmpdir, f"gvb_c{cyc}", brick_or_router=brick, batch_size=args.batch_size)["ok"]
+        prior_gv_tasks = [t for pc in admitted_cycles for t in bm["cycles"][pc]["gate_val"]]
+        prior_gv_before = (
+            eval_tasks_batched(model, tok, device, prior_gv_tasks, tmpdir, f"pgvb_c{cyc}", brick_or_router=brick, batch_size=args.batch_size)["ok"]
+            if prior_gv_tasks
+            else 0
+        )
 
         discovered = discover_cycle_solutions(
             model, tok, device, disc_tasks, tmpdir, cyc, args.seed, brick=brick, batch_size=args.batch_size
@@ -520,18 +533,22 @@ def main() -> None:
         prev_sd = {k: v.detach().cpu().clone() for k, v in ctrl.adapters.state_dict().items()}
         if brick is not None:
             brick.disable()
+        is_continual = anchor_sd is not None
         t_stats, f_new = train_online_ewc_scaled(
             model,
             tok,
             ctrl,
             train_pairs,
             bg_prompts,
+            rust_kl_prompts=rust_kl_prompts,
+            kl_from_current=is_continual,
             anchor_sd=anchor_sd,
             fisher_prev=fisher_prev,
-            epochs=args.epochs,
-            lr=args.lr,
-            lambda_kl=0.35,
-            lambda_ewc=0.10 if anchor_sd is not None else 0.0,
+            epochs=3 if is_continual else args.epochs,
+            lr=1.4e-4 if is_continual else args.lr,
+            lambda_kl=5.0 if is_continual else 4.0,
+            lambda_rust_kl=4.5 if is_continual else 3.5,
+            lambda_ewc=0.10 if is_continual else 0.0,
             seed=args.seed + cyc,
         )
         ctrl.disable()
@@ -552,11 +569,18 @@ def main() -> None:
         )
         cand_brick.enable()
         gv_after = eval_tasks_batched(model, tok, device, gv_tasks, tmpdir, f"gva_c{cyc}", brick_or_router=cand_brick, batch_size=args.batch_size)["ok"]
+        prior_gv_after = (
+            eval_tasks_batched(model, tok, device, prior_gv_tasks, tmpdir, f"pgva_c{cyc}", brick_or_router=cand_brick, batch_size=args.batch_size)["ok"]
+            if prior_gv_tasks
+            else 0
+        )
         imm_chk = eval_qa_set(model, tok, device, IMMORTAL_QA, brick_or_router=cand_brick)
-        admitted = (gv_after >= gv_before) and (imm_chk["ok"] >= gen0_imm["ok"])
+        min_prior_ok = max(0, prior_gv_before - 1)
+        admitted = (gv_after >= gv_before) and (prior_gv_after >= min_prior_ok) and (imm_chk["ok"] >= gen0_imm["ok"])
         print(
             f"  [Gate C{cyc}] admitted={admitted} GV={gv_before}->{gv_after}/{len(gv_tasks)} "
-            f"IMM={imm_chk['ok']}/20 (abstain={imm_chk['abstain']}/20) train_wall={t_stats['wall_s']}s keys={len(cand_pos_states)}",
+            f"PRIOR_GV={prior_gv_before}->{prior_gv_after}/{len(prior_gv_tasks)} "
+            f"IMM={imm_chk['ok']}/20 (abstain={imm_chk['abstain']}/20) train_wall={t_stats['wall_s']}s rkl={t_stats['rust_kl_last']} keys={len(cand_pos_states)}",
             flush=True,
         )
         if admitted:
@@ -564,6 +588,7 @@ def main() -> None:
             anchor_sd = {k: v.detach().cpu().clone() for k, v in ctrl.adapters.state_dict().items()}
             fisher_prev = f_new
             brick = cand_brick
+            admitted_cycles.append(cyc)
         else:
             cand_brick.disable()
             ctrl.adapters.load_state_dict({k: v.to(device) for k, v in prev_sd.items()})
@@ -574,6 +599,8 @@ def main() -> None:
             "discovered": len(discovered),
             "gv_before": gv_before,
             "gv_after": gv_after,
+            "prior_gv_before": prior_gv_before,
+            "prior_gv_after": prior_gv_after,
             "admitted": admitted,
             "train_stats": t_stats,
         })
