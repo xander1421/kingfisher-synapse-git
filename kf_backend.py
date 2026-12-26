@@ -28,6 +28,7 @@ from kfbrick_scaled import (
     ScaledMultiBrickRouter,
     build_chat_prompt,
     default_layer_split,
+    find_user_turn_start,
     get_decoder_layers,
     load_scaled_kfbrick,
     load_scaled_model,
@@ -186,6 +187,7 @@ class KfBackend:
                     "rank": int(br.ctrl.rank),
                     "n_keys": int(br.keys_dev.shape[0]),
                     "source_host": br.source_host,
+                    "router_user_only": bool(br.router_user_only),
                     "size_bytes": info.get("size_bytes", 0),
                     "last_margin": self.router.last_margins.get(nm, None),
                 })
@@ -200,7 +202,7 @@ class KfBackend:
             "bricks": bricks_out,
         }
 
-    @torch.no_grad()
+    @torch.inference_mode()
     def cmd_generate(self, req: Dict[str, Any]) -> Dict[str, Any]:
         if self.model is None or self.tok is None or self.device is None:
             return {"ok": False, "error": "anchor not initialized"}
@@ -208,6 +210,20 @@ class KfBackend:
         system_msg = str(req.get("system") or "You are a concise, precise assistant.")
         max_new_tokens = max(1, min(2048, int(req.get("max_new_tokens") or 256)))
         temperature = float(req.get("temperature") or 0.0)
+        raw_force = req.get("force_bricks")
+        forced_list: Optional[List[str]] = None
+        if raw_force is not None:
+            if not isinstance(raw_force, list):
+                return {"ok": False, "error": "force_bricks must be a list of brick names"}
+            if self.router is None:
+                return {"ok": False, "error": "no bricks mounted"}
+            if "*" in raw_force:
+                forced_list = sorted(self.router.bricks.keys())
+            else:
+                forced_list = [str(x) for x in raw_force if str(x).strip()]
+                missing = [x for x in forced_list if x not in self.router.bricks]
+                if missing:
+                    return {"ok": False, "error": f"unknown force_bricks: {missing}"}
 
         formatted = build_chat_prompt(self.tok, system_msg, prompt_text)
         enc = self.tok(formatted, return_tensors="pt", add_special_tokens=False)
@@ -216,23 +232,29 @@ class KfBackend:
         if self.router is not None:
             self.router.reset_history()
             self.router.set_batch_mask(attention_mask)
+            self.router.set_prompt_prefix_strip(find_user_turn_start(self.tok, system_msg, prompt_text))
+            self.router.set_forced_bricks(forced_list)
 
-        sync_device(self.device)
-        t0 = time.perf_counter()
-        gen_kwargs: Dict[str, Any] = {
-            "input_ids": input_ids,
-            "attention_mask": attention_mask,
-            "max_new_tokens": max_new_tokens,
-            "pad_token_id": self.tok.pad_token_id,
-        }
-        if temperature > 0.0:
-            gen_kwargs["do_sample"] = True
-            gen_kwargs["temperature"] = temperature
-        else:
-            gen_kwargs["do_sample"] = False
-        out_ids = self.model.generate(**gen_kwargs)
-        sync_device(self.device)
-        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        try:
+            sync_device(self.device)
+            t0 = time.perf_counter()
+            gen_kwargs: Dict[str, Any] = {
+                "input_ids": input_ids,
+                "attention_mask": attention_mask,
+                "max_new_tokens": max_new_tokens,
+                "pad_token_id": self.tok.pad_token_id,
+            }
+            if temperature > 0.0:
+                gen_kwargs["do_sample"] = True
+                gen_kwargs["temperature"] = temperature
+            else:
+                gen_kwargs["do_sample"] = False
+            out_ids = self.model.generate(**gen_kwargs)
+            sync_device(self.device)
+            elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        finally:
+            if self.router is not None:
+                self.router.set_forced_bricks(None)
 
         gen_toks = out_ids[0, input_ids.shape[1] :]
         text = self.tok.decode(gen_toks, skip_special_tokens=True)
@@ -244,6 +266,7 @@ class KfBackend:
             "ok": True,
             "text": text,
             "active_bricks": active,
+            "gate_mode_used": "forced" if forced_list else "auto",
             "margins": margins,
             "prompt_tokens": int(input_ids.shape[1]),
             "tokens_generated": n_gen,
@@ -283,11 +306,15 @@ class KfBackend:
         cap_u: List[torch.Tensor] = []
         cap_x: List[torch.Tensor] = []
 
+        use_user_only = any(br.router_user_only for br in self.router.bricks.values())
+        pref = find_user_turn_start(self.tok, system_msg, prompt_text) if use_user_only else 0
+
         def _hk_u(_m, _inp, out):
             h = out[0] if isinstance(out, tuple) else out
             if h.shape[1] > 1:
-                u_end = max(1, h.shape[1] - self.router.tail_strip)
-                cap_u.append(F.normalize(h[0, :u_end].float().mean(dim=0), dim=-1).detach().cpu())
+                st = min(max(0, pref), max(0, h.shape[1] - 1))
+                u_end = max(st + 1, h.shape[1] - self.router.tail_strip)
+                cap_u.append(F.normalize(h[0, st:u_end].float().mean(dim=0), dim=-1).detach().cpu())
             return out
 
         def _hk_x(_m, inp, _out):

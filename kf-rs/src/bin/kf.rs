@@ -15,9 +15,16 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 struct BackendProc {
-    _child: Child,
+    child: Child,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
+}
+
+impl Drop for BackendProc {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
 }
 
 impl BackendProc {
@@ -32,7 +39,7 @@ impl BackendProc {
             .map_err(|e| format!("spawn backend ({python_bin} {}): {e}", script_path.display()))?;
         let stdin = child.stdin.take().ok_or("no backend stdin")?;
         let stdout = BufReader::new(child.stdout.take().ok_or("no backend stdout")?);
-        Ok(Self { _child: child, stdin, stdout })
+        Ok(Self { child, stdin, stdout })
     }
 
     fn call(&mut self, req: &Json) -> Result<Json, String> {
@@ -96,7 +103,7 @@ USAGE:
   kf mount <name> <path.kfbrick> [--sha256 HEX] [--sign -1|0|1] [--nocache] [--url URL]
   kf set-sign <name> <-1|0|1> [--url URL]
   kf unmount <name> [--url URL]
-  kf generate <prompt> [--system MSG] [--max-tokens N] [--temperature F] [--url URL]
+  kf generate <prompt> [--system MSG] [--max-tokens N] [--temperature F] [--force-brick NAME]... [--url URL]
   kf train [args...]   (CLI-only passthrough to rsi_v21_virgin_worker.py)"
     );
 }
@@ -393,12 +400,15 @@ fn handle_http(
         }
         ("POST", "/generate") => {
             let mut pairs = vec![("op", Json::Str("generate".into()))];
-            for k in ["prompt", "system", "max_new_tokens", "temperature"] {
+            for k in ["prompt", "system", "max_new_tokens", "temperature", "force_bricks"] {
                 if let Some(v) = req_j.get(k) { pairs.push((k, v.clone())); }
             }
             let mut b = backend.lock().unwrap();
             match b.call(&Json::obj(pairs)) {
-                Ok(r) => (200, "OK", r),
+                Ok(r) => {
+                    let st = if r.get("ok").and_then(|v| v.as_bool()) == Some(true) { (200, "OK") } else { (400, "Bad Request") };
+                    (st.0, st.1, r)
+                }
                 Err(e) => (500, "Error", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(e))])),
             }
         }
@@ -418,14 +428,18 @@ fn handle_http(
             }
             let max_tok = req_j.get("max_tokens").and_then(|v| v.as_i64()).unwrap_or(256);
             let temp = req_j.get("temperature").cloned().unwrap_or(Json::Float(0.0));
-            let mut b = backend.lock().unwrap();
-            match b.call(&Json::obj(vec![
+            let mut gen_pairs = vec![
                 ("op", Json::Str("generate".into())),
                 ("system", Json::Str(system)),
                 ("prompt", Json::Str(prompt)),
                 ("max_new_tokens", Json::Int(max_tok)),
                 ("temperature", temp),
-            ])) {
+            ];
+            if let Some(fb) = req_j.get("force_bricks") {
+                gen_pairs.push(("force_bricks", fb.clone()));
+            }
+            let mut b = backend.lock().unwrap();
+            match b.call(&Json::obj(gen_pairs)) {
                 Ok(r) => {
                     let text = r.get("text").and_then(|v| v.as_str()).unwrap_or("").to_string();
                     let resp = Json::obj(vec![
@@ -571,15 +585,20 @@ fn main() {
             if rest.is_empty() { usage(); 2 } else {
                 let url = extract_url(rest);
                 let mut pairs = vec![("prompt", Json::Str(rest[0].clone()))];
+                let mut forced: Vec<Json> = Vec::new();
                 let mut i = 1;
                 while i < rest.len() {
                     match rest[i].as_str() {
                         "--system" if i + 1 < rest.len() => { pairs.push(("system", Json::Str(rest[i + 1].clone()))); i += 2; }
                         "--max-tokens" if i + 1 < rest.len() => { pairs.push(("max_new_tokens", Json::Int(rest[i + 1].parse().unwrap_or(256)))); i += 2; }
                         "--temperature" if i + 1 < rest.len() => { pairs.push(("temperature", Json::Float(rest[i + 1].parse().unwrap_or(0.0)))); i += 2; }
+                        "--force-brick" if i + 1 < rest.len() => { forced.push(Json::Str(rest[i + 1].clone())); i += 2; }
                         "--url" => { i += 2; }
                         _ => { i += 1; }
                     }
+                }
+                if !forced.is_empty() {
+                    pairs.push(("force_bricks", Json::Arr(forced)));
                 }
                 cli_http(&url, "POST", "/generate", Some(Json::obj(pairs)))
             }

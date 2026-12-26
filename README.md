@@ -81,6 +81,7 @@ sign = 1
 ```bash
 kf serve --config kf.toml --port 8765
 kf list
+kf generate "Fix this Rust borrow bug..." --force-brick domain_a_linux
 kf set-sign domain_a_linux -1     # instant negative memory
 kf set-sign domain_a_linux 0      # dormant (exact base revert)
 kf set-sign domain_a_linux 1      # active

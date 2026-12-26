@@ -75,12 +75,17 @@ fn tools_list_result() -> Json {
         ),
         tool_schema(
             "kf_generate",
-            "Run single-pass neural-gated generation through the frozen anchor and currently mounted bricks.",
+            "Run single-pass neural-gated generation through the frozen anchor and currently mounted bricks. Pass optional force_bricks (e.g. [\"domain_a_linux\"] or [\"*\"]) to bypass the L18 gate when the caller already knows the domain.",
             vec![
                 ("prompt", prop("string", "User prompt text")),
                 ("system", prop("string", "Optional system instruction")),
                 ("max_new_tokens", prop("integer", "Maximum tokens to generate (default 256, max 2048)")),
                 ("temperature", prop("number", "Sampling temperature (0.0 = greedy deterministic)")),
+                ("force_bricks", Json::obj(vec![
+                    ("type", Json::Str("array".into())),
+                    ("items", Json::obj(vec![("type", Json::Str("string".into()))])),
+                    ("description", Json::Str("Optional list of mounted brick names (or [\"*\"]) to force-activate regardless of L18 gate margin (still respects sign==0 and reports real margins).".into())),
+                ])),
             ],
             vec!["prompt"],
         ),

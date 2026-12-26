@@ -124,6 +124,19 @@ def build_chat_prompt(tok, system_msg: str, user_msg: str) -> str:
     return f"System: {system_msg}\n\nUser:\n{user_msg}\n\nAssistant:\n"
 
 
+def find_user_turn_start(tok, system_msg: str, user_msg: str) -> int:
+    """Return exact token index where user content starts (strips system prompt prefix cleanly across chat templates)."""
+    p_full = build_chat_prompt(tok, system_msg, user_msg)
+    p_empty = build_chat_prompt(tok, system_msg, "")
+    a = tok(p_full, add_special_tokens=False).input_ids
+    b = tok(p_empty, add_special_tokens=False).input_ids
+    pref = 0
+    lim = min(len(a), len(b))
+    while pref < lim and a[pref] == b[pref]:
+        pref += 1
+    return pref
+
+
 @torch.no_grad()
 def extract_router_state(
     model: nn.Module,
@@ -131,6 +144,7 @@ def extract_router_state(
     prompt: str,
     router_layer: int,
     tail_strip: int = DEFAULT_PROMPT_TAIL_STRIP,
+    prefix_strip: int = 0,
 ) -> torch.Tensor:
     """Extract L2-normalized mean hidden state at `router_layer` (single prefill, CPU float32)."""
     device = next(model.parameters()).device
@@ -140,8 +154,9 @@ def extract_router_state(
     def _hk(_m, _inp, out):
         h = out[0] if isinstance(out, tuple) else out
         if h.shape[1] > 1:
-            u_end = max(1, h.shape[1] - tail_strip)
-            u = F.normalize(h[0, :u_end].float().mean(dim=0), dim=-1)
+            st = min(max(0, int(prefix_strip)), max(0, h.shape[1] - 1))
+            u_end = max(st + 1, h.shape[1] - tail_strip)
+            u = F.normalize(h[0, st:u_end].float().mean(dim=0), dim=-1)
             cap.append(u.detach().cpu())
         return out
 
@@ -183,6 +198,7 @@ def extract_router_window_states(
     tail_strip: int = DEFAULT_PROMPT_TAIL_STRIP,
     window_size: int = 48,
     window_stride: int = 24,
+    prefix_strip: int = 0,
 ) -> List[torch.Tensor]:
     """Extract L2-normalized full + sliding-window hidden states at `router_layer` (CPU float32)."""
     device = next(model.parameters()).device
@@ -192,8 +208,9 @@ def extract_router_window_states(
     def _hk(_m, _inp, out):
         h = out[0] if isinstance(out, tuple) else out
         if h.shape[1] > 1:
-            u_end = max(1, h.shape[1] - tail_strip)
-            h_f = h[0, :u_end].float()
+            st = min(max(0, int(prefix_strip)), max(0, h.shape[1] - 1))
+            u_end = max(st + 1, h.shape[1] - tail_strip)
+            h_f = h[0, st:u_end].float()
             t_len = h_f.shape[0]
             cap.append(F.normalize(h_f.mean(dim=0), dim=-1).detach().cpu())
             if window_size > 0 and t_len > window_size:
@@ -344,6 +361,7 @@ class ScaledDomainBrick:
         sign: float = 1.0,
         gate_enabled: bool = True,
         tail_strip: int = DEFAULT_PROMPT_TAIL_STRIP,
+        router_user_only: bool = False,
         fisher_diag: Optional[Dict[str, torch.Tensor]] = None,
     ) -> None:
         self.model = model
@@ -362,9 +380,12 @@ class ScaledDomainBrick:
         self.sign = float(sign)
         self.gate_enabled = bool(gate_enabled)
         self.tail_strip = int(tail_strip)
+        self.router_user_only = bool(router_user_only)
         self.fisher_diag = (
             {k: v.detach().cpu().float() for k, v in fisher_diag.items()} if fisher_diag is not None else None
         )
+        self._fast_dtype: Optional[torch.dtype] = None
+        self._fast_ab: Dict[str, Tuple[torch.Tensor, torch.Tensor]] = {}
         self.handles: List = []
         self.enabled: bool = False
         self.gate_fired: bool = False
@@ -372,6 +393,16 @@ class ScaledDomainBrick:
         self.batch_attention_mask: Optional[torch.Tensor] = None
         self.last_margin: float = -999.0
         self.gate_history: List[Tuple[bool, float]] = []
+
+    def get_fast_ab(self, key_nm: str, dtype: torch.dtype) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Cache target-dtype (A, B) views on device so decode hooks avoid 102 bf16<->fp32 casts/tok."""
+        if self._fast_dtype != dtype or key_nm not in self._fast_ab:
+            if self._fast_dtype != dtype:
+                self._fast_ab.clear()
+                self._fast_dtype = dtype
+            mod = self.ctrl.adapters[key_nm]
+            self._fast_ab[key_nm] = (mod.A.detach().to(dtype), mod.B.detach().to(dtype))
+        return self._fast_ab[key_nm]
 
     def set_batch_mask(self, attention_mask: Optional[torch.Tensor]) -> None:
         self.batch_attention_mask = attention_mask
@@ -500,6 +531,7 @@ def save_scaled_kfbrick(
         "alpha": float(brick.ctrl.alpha),
         "target_projs": [list(x) for x in brick.ctrl.target_projs],
         "tail_strip": int(brick.tail_strip),
+        "router_user_only": bool(brick.router_user_only),
         "abstain_w": float(abstain_w),
         "mu_bg": brick.mu_bg_dev.detach().cpu().float(),
         "keys": brick.keys_dev.detach().cpu().float(),
@@ -561,6 +593,7 @@ def load_scaled_kfbrick(
         sign=sign,
         gate_enabled=gate_enabled,
         tail_strip=int(payload.get("tail_strip", DEFAULT_PROMPT_TAIL_STRIP)),
+        router_user_only=bool(payload.get("router_user_only", False)),
         fisher_diag=fd_fp32,
     )
     swap_ms = round((time.perf_counter() - t0) * 1000.0, 3)
@@ -604,8 +637,17 @@ class ScaledMultiBrickRouter:
         self.active_names: List[str] = []
         self.active_masks_by_name: Dict[str, torch.Tensor] = {}
         self.batch_attention_mask: Optional[torch.Tensor] = None
+        self.prompt_prefix_strip: int = 0
+        self.forced_names: Optional[List[str]] = None
         self.last_margins: Dict[str, float] = {}
         self.route_history: List[Tuple[List[str], Dict[str, float]]] = []
+
+    def set_prompt_prefix_strip(self, prefix_strip: int) -> None:
+        self.prompt_prefix_strip = max(0, int(prefix_strip))
+
+    def set_forced_bricks(self, names: Optional[Sequence[str]]) -> None:
+        """Force specific mounted bricks for the next call (still computes honest L18 margins and respects sign==0)."""
+        self.forced_names = list(names) if names else None
 
     def _select_active(self, scored: List[Tuple[float, str]]) -> List[str]:
         """Relative-margin Top-K MoE brick selection: prevents 3-5x collision on 1-bug prompts while allowing 2-bug co-activation."""
@@ -665,7 +707,10 @@ class ScaledMultiBrickRouter:
                 bsz, seq_len, _ = h.shape
                 if bsz == 1:
                     u_end = max(1, seq_len - self.tail_strip)
-                    z_mat = _windowed_unit_z(h[0, :u_end], self.mu_bg_dev, self.window_size, self.window_stride)
+                    z_full = _windowed_unit_z(h[0, :u_end], self.mu_bg_dev, self.window_size, self.window_stride)
+                    z_user = None
+                    if self.prompt_prefix_strip > 0 and self.prompt_prefix_strip < u_end:
+                        z_user = _windowed_unit_z(h[0, self.prompt_prefix_strip : u_end], self.mu_bg_dev, self.window_size, self.window_stride)
                     scored: List[Tuple[float, str]] = []
                     mgs: Dict[str, float] = {}
                     for nm, br in sorted(self.bricks.items()):
@@ -676,12 +721,19 @@ class ScaledMultiBrickRouter:
                             scored.append((999.0, nm))
                             mgs[nm] = 999.0
                             continue
+                        z_use = z_user if (br.router_user_only and z_user is not None) else z_full
                         taus_nm = self.eff_taus.get(nm, br.taus_dev)
-                        mg = float(((z_mat @ br.keys_dev.T) - taus_nm.unsqueeze(0)).max().item())
+                        mg = float(((z_use @ br.keys_dev.T) - taus_nm.unsqueeze(0)).max().item())
                         mgs[nm] = round(mg, 4)
                         if mg > 0.0:
                             scored.append((mg, nm))
-                    act = self._select_active(scored)
+                    if self.forced_names is not None:
+                        act = sorted(
+                            nm for nm in self.forced_names
+                            if nm in self.bricks and self.bricks[nm].sign != 0.0
+                        )
+                    else:
+                        act = self._select_active(scored)
                     self.active_names = act
                     self.active_masks_by_name = {}
                     self.last_margins = mgs
@@ -740,23 +792,25 @@ class ScaledMultiBrickRouter:
                     def _hk(_m, inp, out):
                         if not self.active_names:
                             return out
-                        x_f = inp[0].float()
+                        x = inp[0]
+                        dt = out.dtype
                         total_delta = None
                         for nm in self.active_names:
                             br = self.bricks.get(nm)
                             if br is None or br.sign == 0.0:
                                 continue
-                            mod = br.ctrl.adapters[key_nm]
-                            d = (x_f @ mod.A) @ (mod.B * (br.ctrl.scale * br.sign))
+                            # Fast bottleneck multiply in model dtype: avoids [R, O] alloc and 2x fp32 casts per layer
+                            a_d, b_d = br.get_fast_ab(key_nm, dt)
+                            d = ((x @ a_d) * (br.ctrl.scale * br.sign)) @ b_d
                             mv = self.active_masks_by_name.get(nm)
                             if mv is not None:
-                                if x_f.shape[0] != mv.shape[0] and x_f.shape[0] % mv.shape[0] == 0:
-                                    mv = mv.repeat_interleave(x_f.shape[0] // mv.shape[0], dim=0)
-                                d = d * mv
+                                if x.shape[0] != mv.shape[0] and x.shape[0] % mv.shape[0] == 0:
+                                    mv = mv.repeat_interleave(x.shape[0] // mv.shape[0], dim=0)
+                                d = d * mv.to(dt)
                             total_delta = d if total_delta is None else (total_delta + d)
                         if total_delta is None:
                             return out
-                        return out + total_delta.to(out.dtype)
+                        return out + total_delta
 
                     return _hk
 
