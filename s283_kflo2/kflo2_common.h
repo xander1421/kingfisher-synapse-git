@@ -1,0 +1,199 @@
+/* Kingfisher S283 KFLO v2: Zero-Float, Zero-libm, Cross-ISA Bit-Exact Multi-Brick Engine.
+ *
+ * Bridges Synapse-Git `.kfbrick` (L_router neural gate + multi-brick additive WC89 MLP adapters +
+ * odd-symmetric negative memory sign in {-1, 0, +1}) directly into Kingfisher S283 integer-only
+ * fixed-point arithmetic (identical on Linux x86-64 CPU, Linux CUDA GPU, and macOS Apple Silicon ARM64).
+ *
+ * ZERO floats (`float` / `double` / `libm`) appear anywhere in gate or matmul paths.
+ */
+#ifndef KFLO2_COMMON_H
+#define KFLO2_COMMON_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+#define KFLO2_MAGIC      "KFL2"
+#define KFLO2_VERSION    2u
+#define KFLO2_MAX_BRICKS 16
+#define KFLO2_MAX_KEYS   64
+#define KFLO2_Q24_SHIFT  24
+
+typedef struct {
+    char     magic[4];       /* "KFL2" */
+    uint32_t version;        /* 2 */
+    uint32_t n_bricks;
+    uint32_t hidden_dim;     /* H (router state dim & adapter in/out base) */
+    uint32_t out_dim;        /* O (adapter output dim, e.g., MLP intermediate or hidden) */
+    uint32_t rank;           /* R (LoRA rank, e.g., 16) */
+    uint32_t scale_shift;    /* global fixed-point scale shift (e.g., 20) */
+    uint32_t reserved;
+    uint8_t  sha256[32];     /* SHA-256 of everything from offset 64 to EOF */
+} Kflo2Header;               /* 64 bytes */
+
+typedef struct {
+    uint32_t n_keys;         /* number of L_router centroid keys for this brick */
+    int32_t  sign;           /* +1 = active, 0 = dormant, -1 = negative memory */
+    int64_t  scale_num;      /* scale = scale_num / 2^scale_shift */
+    int32_t  qa;             /* power-of-two quantization exponent for A (int32) */
+    int32_t  qb;             /* power-of-two quantization exponent for B (int32) */
+    uint64_t off_keys;       /* offset in body to int32[n_keys * H] (Q24 unit keys) */
+    uint64_t off_taus;       /* offset in body to int32[n_keys] (Q24 thresholds) */
+    uint64_t off_a;          /* offset in body to int32[H * R] */
+    uint64_t off_b;          /* offset in body to int32[R * O] */
+} Kflo2BrickDesc;            /* 56 bytes */
+
+/* Pure-C SHA-256 (FIPS 180-4) — zero external dependencies across Linux/macOS/CUDA */
+typedef struct {
+    uint32_t state[8];
+    uint64_t bitlen;
+    uint8_t  data[64];
+    size_t   datalen;
+} Sha256Ctx;
+
+static inline uint32_t sha256_rotr(uint32_t x, uint32_t n) { return (x >> n) | (x << (32 - n)); }
+
+static void sha256_transform(Sha256Ctx *ctx, const uint8_t d[64]) {
+    static const uint32_t k[64] = {
+        0x428a2f98u,0x71374491u,0xb5c0fbcfu,0xe9b5dba5u,0x3956c25bu,0x59f111f1u,0x923f82a4u,0xab1c5ed5u,
+        0xd807aa98u,0x12835b01u,0x243185beu,0x550c7dc3u,0x72be5d74u,0x80deb1feu,0x9bdc06a7u,0xc19bf174u,
+        0xe49b69c1u,0xefbe4786u,0x0fc19dc6u,0x240ca1ccu,0x2de92c6fu,0x4a7484aau,0x5cb0a9dcu,0x76f988dau,
+        0x983e5152u,0xa831c66du,0xb00327c8u,0xbf597fc7u,0xc6e00bf3u,0xd5a79147u,0x06ca6351u,0x14292967u,
+        0x27b70a85u,0x2e1b2138u,0x4d2c6dfcu,0x53380d13u,0x650a7354u,0x766a0abbu,0x81c2c92eu,0x92722c85u,
+        0xa2bfe8a1u,0xa81a664bu,0xc24b8b70u,0xc76c51a3u,0xd192e819u,0xd6990624u,0xf40e3585u,0x106aa070u,
+        0x19a4c116u,0x1e376c08u,0x2748774cu,0x34b0bcb5u,0x391c0cb3u,0x4ed8aa4au,0x5b9cca4fu,0x682e6ff3u,
+        0x748f82eeu,0x78a5636fu,0x84c87814u,0x8cc70208u,0x90beffafu,0xa4506cebu,0xbef9a3f7u,0xc67178f2u
+    };
+    uint32_t m[64];
+    for (int i = 0; i < 16; ++i)
+        m[i] = ((uint32_t)d[i*4] << 24) | ((uint32_t)d[i*4+1] << 16) | ((uint32_t)d[i*4+2] << 8) | d[i*4+3];
+    for (int i = 16; i < 64; ++i) {
+        uint32_t s0 = sha256_rotr(m[i-15], 7) ^ sha256_rotr(m[i-15], 18) ^ (m[i-15] >> 3);
+        uint32_t s1 = sha256_rotr(m[i-2], 17) ^ sha256_rotr(m[i-2], 19) ^ (m[i-2] >> 10);
+        m[i] = m[i-16] + s0 + m[i-7] + s1;
+    }
+    uint32_t a=ctx->state[0], b=ctx->state[1], c=ctx->state[2], dd=ctx->state[3];
+    uint32_t e=ctx->state[4], f=ctx->state[5], g=ctx->state[6], h=ctx->state[7];
+    for (int i = 0; i < 64; ++i) {
+        uint32_t S1 = sha256_rotr(e, 6) ^ sha256_rotr(e, 11) ^ sha256_rotr(e, 25);
+        uint32_t ch = (e & f) ^ ((~e) & g);
+        uint32_t t1 = h + S1 + ch + k[i] + m[i];
+        uint32_t S0 = sha256_rotr(a, 2) ^ sha256_rotr(a, 13) ^ sha256_rotr(a, 22);
+        uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+        uint32_t t2 = S0 + maj;
+        h=g; g=f; f=e; e=dd+t1; dd=c; c=b; b=a; a=t1+t2;
+    }
+    ctx->state[0]+=a; ctx->state[1]+=b; ctx->state[2]+=c; ctx->state[3]+=dd;
+    ctx->state[4]+=e; ctx->state[5]+=f; ctx->state[6]+=g; ctx->state[7]+=h;
+}
+
+static void sha256_bytes(const uint8_t *buf, size_t len, uint8_t out[32]) {
+    Sha256Ctx ctx;
+    ctx.datalen = 0; ctx.bitlen = 0;
+    ctx.state[0]=0x6a09e667u; ctx.state[1]=0xbb67ae85u; ctx.state[2]=0x3c6ef372u; ctx.state[3]=0xa54ff53au;
+    ctx.state[4]=0x510e527fu; ctx.state[5]=0x9b05688cu; ctx.state[6]=0x1f83d9abu; ctx.state[7]=0x5be0cd19u;
+    for (size_t i = 0; i < len; ++i) {
+        ctx.data[ctx.datalen++] = buf[i];
+        if (ctx.datalen == 64) { sha256_transform(&ctx, ctx.data); ctx.bitlen += 512; ctx.datalen = 0; }
+    }
+    size_t i = ctx.datalen;
+    ctx.data[i++] = 0x80;
+    if (i > 56) { while (i < 64) ctx.data[i++] = 0; sha256_transform(&ctx, ctx.data); i = 0; }
+    while (i < 56) ctx.data[i++] = 0;
+    ctx.bitlen += (uint64_t)ctx.datalen * 8ull;
+    for (int j = 7; j >= 0; --j) ctx.data[56 + (7 - j)] = (uint8_t)(ctx.bitlen >> (j * 8));
+    sha256_transform(&ctx, ctx.data);
+    for (int j = 0; j < 8; ++j) {
+        out[j*4+0]=(uint8_t)(ctx.state[j]>>24); out[j*4+1]=(uint8_t)(ctx.state[j]>>16);
+        out[j*4+2]=(uint8_t)(ctx.state[j]>>8);  out[j*4+3]=(uint8_t)(ctx.state[j]);
+    }
+}
+
+/* Exact deterministic integer square root (floor(sqrt(x))) — ZERO float, ZERO libm */
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline uint64_t isqrt_u128(unsigned __int128 x) {
+    if (x == 0) return 0;
+    unsigned __int128 r = 0;
+    unsigned __int128 bit = (unsigned __int128)1 << 126;
+    while (bit > x) bit >>= 2;
+    while (bit != 0) {
+        if (x >= r + bit) { x -= r + bit; r = (r >> 1) + bit; }
+        else { r >>= 1; }
+        bit >>= 2;
+    }
+    return (uint64_t)r;
+}
+
+/* Odd-symmetric round-to-nearest-ties-away-from-zero right shift on signed 128-bit integer.
+ * Guarantees exact negative memory symmetry: shift(-v) == -shift(v) bit-for-bit!
+ */
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline int64_t rshift_odd_i128(__int128 v, int sh) {
+    if (sh <= 0) {
+        int lsh = -sh;
+        if (lsh >= 63) return (v >= 0) ? INT64_MAX : INT64_MIN;
+        return (int64_t)(v << lsh);
+    }
+    if (sh >= 126) return 0;
+    int neg = (v < 0);
+    unsigned __int128 mag = neg ? (unsigned __int128)(-v) : (unsigned __int128)v;
+    unsigned __int128 half = (unsigned __int128)1 << (sh - 1);
+    unsigned __int128 q = (mag + half) >> sh;
+    return neg ? -(int64_t)q : (int64_t)q;
+}
+
+/* Integer Q24 L_router neural gate check:
+ * Given centered router activation z_q24 (int32[H], already centered & Q24 unit-normalized via integer isqrt),
+ * evaluates margin_q24 = max_k (round((z_q24 · key_k_q24) / 2^24) - tau_k_q24).
+ */
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline void normalize_q24_i32(const int32_t *u_q24, const int32_t *mu_q24, uint32_t H, int32_t *z_out_q24) {
+    unsigned __int128 norm_sq = 0;
+    for (uint32_t i = 0; i < H; ++i) {
+        int64_t d = (int64_t)u_q24[i] - (int64_t)mu_q24[i];
+        norm_sq += (unsigned __int128)(d * d);
+    }
+    uint64_t norm = isqrt_u128(norm_sq);
+    if (norm == 0) {
+        for (uint32_t i = 0; i < H; ++i) z_out_q24[i] = 0;
+        return;
+    }
+    for (uint32_t i = 0; i < H; ++i) {
+        int64_t d = (int64_t)u_q24[i] - (int64_t)mu_q24[i];
+        int neg = (d < 0);
+        unsigned __int128 num = (unsigned __int128)(neg ? -d : d) << KFLO2_Q24_SHIFT;
+        uint64_t q = (uint64_t)((num + (norm >> 1)) / norm);
+        z_out_q24[i] = neg ? -(int32_t)q : (int32_t)q;
+    }
+}
+
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline int32_t eval_brick_gate_q24(
+    const int32_t *z_q24,
+    const int32_t *keys_q24,
+    const int32_t *taus_q24,
+    uint32_t n_keys,
+    uint32_t H
+) {
+    int32_t max_margin = INT32_MIN;
+    for (uint32_t k = 0; k < n_keys; ++k) {
+        const int32_t *row = keys_q24 + (size_t)k * H;
+        __int128 dot = 0;
+        for (uint32_t i = 0; i < H; ++i) {
+            dot += (__int128)z_q24[i] * (__int128)row[i];
+        }
+        int32_t sim_q24 = (int32_t)rshift_odd_i128(dot, KFLO2_Q24_SHIFT);
+        int32_t margin = sim_q24 - taus_q24[k];
+        if (margin > max_margin) max_margin = margin;
+    }
+    return max_margin;
+}
+
+#endif /* KFLO2_COMMON_H */
