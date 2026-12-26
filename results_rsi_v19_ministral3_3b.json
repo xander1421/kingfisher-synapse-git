@@ -1,0 +1,488 @@
+{
+  "experiment": "RSI_v19_scaled_worker",
+  "brick_name": "ministral3_3b",
+  "model_id": "mistralai/Ministral-3-3B-Instruct-2512-BF16",
+  "host_tag": "linux_x86_64_cuda",
+  "device": "cuda",
+  "cycles": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "router_layer": 13,
+  "start_layer": 14,
+  "lora_params": 7077888,
+  "brick_path": "/home/alex/synapse-git/ministral3_3b.kfbrick",
+  "brick_sha256": "05d2a303b1a14ff1854092088de2c0d4a98979adf0ceaa36544def3b2f7b1c5c",
+  "brick_size_kb": 42140.0,
+  "wall_s": 847.6,
+  "sandbox_v2_exploits_15_16_blocked": true,
+  "gen0": {
+    "test_40": 19,
+    "own_ok": 19,
+    "own_total": 40,
+    "other_ok": 0,
+    "other_total": 0,
+    "comp_16": 2,
+    "ood_6": 6,
+    "imm_20": 20,
+    "off_10": 10,
+    "test_mask": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "comp_mask": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "test_pass_ids": [
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c1_f04_rotate_left_t2",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t1",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c2_f07_unwrap_else_t1",
+      "v17_c2_f08_as_bytes_t2",
+      "v17_c3_f09_path_ext_t1",
+      "v17_c3_f10_io_read_t1",
+      "v17_c3_f10_io_read_t2",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c3_f12_try_into_t1",
+      "v17_c3_f12_try_into_t2",
+      "v17_c4_f15_sort_by_t1",
+      "v17_c4_f15_sort_by_t2",
+      "v17_c5_f17_btree_range_t1",
+      "v17_c5_f17_btree_range_t2"
+    ]
+  },
+  "final": {
+    "test_40": 20,
+    "own_ok": 20,
+    "own_total": 40,
+    "other_ok": 0,
+    "other_total": 0,
+    "comp_16": 8,
+    "ood_6": 6,
+    "imm_20": 20,
+    "imm_abstain": 20,
+    "off_10": 10,
+    "off_abstain": 10,
+    "test_mask": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    "comp_mask": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "test_pass_ids": [
+      "v17_c1_f02_chunks_odd_t2",
+      "v17_c1_f03_split_off_t2",
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c1_f04_rotate_left_t2",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c3_f09_path_ext_t1",
+      "v17_c3_f09_path_ext_t2",
+      "v17_c3_f10_io_read_t2",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c3_f12_try_into_t1",
+      "v17_c3_f12_try_into_t2",
+      "v17_c4_f13_resize_gen_t2",
+      "v17_c4_f15_sort_by_t1",
+      "v17_c4_f15_sort_by_t2",
+      "v17_c4_f16_deque_contig_t1",
+      "v17_c5_f17_btree_range_t2",
+      "v17_c5_f18_peek_mut_t2"
+    ],
+    "comp_pass_ids": [
+      "v17_comp_04_c1_c3_rotate_nonzero",
+      "v17_comp_06_c1_c4_chunksodd_dedupkey",
+      "v17_comp_08_c1_c5_rotate_peekmut",
+      "v17_comp_09_c2_c3_moveclos_tryinto",
+      "v17_comp_13_c3_c4_pathext_resizegen",
+      "v17_comp_14_c3_c5_nonzero_rcunwrap",
+      "v17_comp_15_c3_c5_tryinto_btreerange",
+      "v17_comp_16_c4_c5_sortby_peekmut"
+    ],
+    "passing_solutions_test": [
+      {
+        "id": "v17_c1_f02_chunks_odd_t2",
+        "fixed_src": "struct FrameMask { bytes: Vec<u8>, span: usize }\nimpl FrameMask {\n    fn xor_heads(&mut self, mask: u8) -> usize {\n        let mut count = 0;\n        for pkt in self.bytes.chunks_mut(self.span) {\n            pkt[0] ^= mask;\n            count += 1;\n        }\n        count\n    }\n}\nfn main() {\n    let mut f = FrameMask { bytes: vec![1, 2, 3, 4, 5], span: 2 };\n    assert_eq!(f.xor_heads(0x0f), 3);\n    assert_eq!(f.bytes, vec![14, 2, 12, 4, 10]);\n}"
+      },
+      {
+        "id": "v17_c1_f03_split_off_t2",
+        "fixed_src": "struct TaskQueue { jobs: Vec<String> }\nimpl TaskQueue {\n    fn offload_at(&mut self, idx: usize) -> (Vec<String>, usize) {\n        let extra = self.jobs.drain(idx..).collect::<Vec<String>>();\n        (extra, self.jobs.len())\n    }\n}\nfn main() {\n    let mut q = TaskQueue { jobs: vec![\"a\".into(), \"b\".into(), \"c\".into(), \"d\".into()] };\n    assert_eq!(q.offload_at(2), (vec![\"c\".into(), \"d\".into()], 2));\n    assert_eq!(q.offload_at(1), (vec![\"b\".into()], 1));\n}"
+      },
+      {
+        "id": "v17_c1_f04_rotate_left_t1",
+        "fixed_src": "mod spin_ring {\n    pub struct Ring { nums: Vec<u32>, steps: usize }\n    impl Ring {\n        pub fn new(nums: Vec<u32>) -> Self {\n            let mut nums = nums;\n            nums.rotate_left(0);\n            Self { nums, steps: 0 }\n        }\n        pub fn turn(&mut self, k: usize) { self.nums.rotate_left(k); self.steps += k; }\n        pub fn state(&self) -> (u32, usize) { (self.nums[0], self.steps) }\n    }\n}\nfn main() {\n    let mut r = spin_ring::Ring::new(vec![10, 20, 30, 40]);\n    r.turn(1);\n    assert_eq!(r.state(), (20, 1));\n    r.turn(2);\n    assert_eq!(r.state(), (40, 3));\n}"
+      },
+      {
+        "id": "v17_c1_f04_rotate_left_t2",
+        "fixed_src": "struct Carousel { vals: Vec<i32> }\nimpl Carousel {\n    fn advance_and_ends(&mut self, k: usize) -> (i32, i32) {\n        self.vals.rotate_left(k);\n        (self.vals[0], *self.vals.last().unwrap())\n    }\n}\nfn main() {\n    let mut c = Carousel { vals: vec![3, 6, 9, 12] };\n    assert_eq!(c.advance_and_ends(1), (6, 3));\n    assert_eq!(c.advance_and_ends(2), (12, 9));\n}"
+      },
+      {
+        "id": "v17_c2_f05_move_clos_t1",
+        "fixed_src": "mod clos_factory {\n    pub fn make_shift(delta: i32) -> impl Fn(i32) -> i32 {\n        move |x| x + delta\n    }\n}\nfn main() {\n    let f = clos_factory::make_shift(12);\n    assert_eq!(f(5), 17);\n    assert_eq!(f(-4), 8);\n}"
+      },
+      {
+        "id": "v17_c2_f05_move_clos_t2",
+        "fixed_src": "struct PrefixFactory { pfx: String }\nimpl PrefixFactory {\n    fn build(self) -> Box<dyn Fn(&str) -> String> {\n        let p = self.pfx;\n        Box::new(move |s| format!(\"{}/{}\", p, s))\n    }\n}\nfn main() {\n    let f = PrefixFactory { pfx: \"api\".into() }.build();\n    assert_eq!(f(\"v1\"), \"api/v1\");\n    assert_eq!(f(\"v2\"), \"api/v2\");\n}"
+      },
+      {
+        "id": "v17_c2_f06_slice_join_t2",
+        "fixed_src": "struct TagBuilder<'a> { parts: Vec<&'a str>, pfx: &'a str }\nimpl<'a> TagBuilder<'a> {\n    fn assemble(&self, sep: &str) -> String {\n        format!(\"{}{}\", self.pfx, self.parts.join(sep))\n    }\n}\nfn main() {\n    let t = TagBuilder { parts: vec![\"core\", \"net\", \"v2\"], pfx: \"#\" };\n    assert_eq!(t.assemble(\".\"), \"#core.net.v2\");\n    assert_eq!(t.assemble(\"_\"), \"#core_net_v2\");\n}"
+      },
+      {
+        "id": "v17_c3_f09_path_ext_t1",
+        "fixed_src": "mod ext_util {\n    use std::path::PathBuf;\n    pub struct Artifact { src: PathBuf }\n    impl Artifact {\n        pub fn new(s: &str) -> Self {\n            let mut src = PathBuf::from(s);\n            src.set_extension(\"md\");\n            Self { src }\n        }\n        pub fn as_ext(&self, ext: &str) -> PathBuf {\n            let mut src = self.src.clone();\n            src.set_extension(ext);\n            src\n        }\n    }\n}\nfn main() {\n    let a = ext_util::Artifact::new(\"dir/file.md\");\n    assert_eq!(a.as_ext(\"html\"), std::path::PathBuf::from(\"dir/file.html\"));\n    assert_eq!(a.as_ext(\"pdf\"), std::path::PathBuf::from(\"dir/file.pdf\"));\n}"
+      },
+      {
+        "id": "v17_c3_f09_path_ext_t2",
+        "fixed_src": "use std::path::PathBuf;\n\nstruct DocConvert { path: PathBuf, target_ext: &'static str, tag: &'static str }\nimpl DocConvert {\n    fn output_file(&self) -> String {\n        let p = self.path.with_extension(self.target_ext);\n        format!(\"{}:{}\", self.tag, p.to_string_lossy())\n    }\n}\nfn main() {\n    let d1 = DocConvert { path: PathBuf::from(\"notes.txt\"), target_ext: \"pdf\", tag: \"doc\" };\n    let d2 = DocConvert { path: PathBuf::from(\"notes.txt\"), target_ext: \"md\", tag: \"raw\" };\n    assert_eq!(d1.output_file(), \"doc:notes.pdf\");\n    assert_eq!(d2.output_file(), \"raw:notes.md\");\n}"
+      },
+      {
+        "id": "v17_c3_f10_io_read_t2",
+        "fixed_src": "use std::io::{Cursor, Read};\nstruct ByteSum<'a> { raw: &'a [u8], bias: u32 }\nimpl<'a> ByteSum<'a> {\n    fn total(&self) -> u32 {\n        let mut c = Cursor::new(self.raw);\n        let mut buf = Vec::new();\n        c.read_to_end(&mut buf).unwrap();\n        self.bias + buf.iter().map(|&b| b as u32).sum::<u32>()\n    }\n}\nfn main() {\n    assert_eq!(ByteSum { raw: &[3, 4, 5], bias: 1 }.total(), 13);\n    assert_eq!(ByteSum { raw: &[10, 20], bias: 5 }.total(), 35);\n}"
+      },
+      {
+        "id": "v17_c3_f11_nonzero_t1",
+        "fixed_src": "mod nz_mod {\n    use std::num::NonZeroU32;\n    pub struct Rate { denom: NonZeroU32, scale: u32 }\n    impl Rate {\n        pub fn new(d: u32, scale: u32) -> Self {\n            Self {\n                denom: NonZeroU32::new(d).unwrap(),\n                scale\n            }\n        }\n        pub fn per_unit(&self, total: u32) -> u32 {\n            (total * self.scale) / self.denom.get()\n        }\n    }\n}\nfn main() {\n    assert_eq!(nz_mod::Rate::new(4, 2).per_unit(18), 9);\n    assert_eq!(nz_mod::Rate::new(5, 1).per_unit(35), 7);\n}"
+      },
+      {
+        "id": "v17_c3_f11_nonzero_t2",
+        "fixed_src": "use std::num::NonZeroUsize;\n\nstruct PageCfg { size: NonZeroUsize }\nimpl PageCfg {\n    fn build(sz: usize) -> Self {\n        let size = NonZeroUsize::new(sz).unwrap();\n        Self { size }\n    }\n    fn pages(&self, bytes: usize) -> usize {\n        (bytes + self.size.get() - 1) / self.size.get()\n    }\n}\nfn main() {\n    assert_eq!(PageCfg::build(4).pages(10), 3);\n    assert_eq!(PageCfg::build(8).pages(16), 2);\n}"
+      },
+      {
+        "id": "v17_c3_f12_try_into_t1",
+        "fixed_src": "mod blk_hdr {\n    pub struct Magic { bytes: [u8; 4] }\n    impl Magic {\n        pub fn from_slice(s: &[u8]) -> Self {\n            let mut bytes = [0; 4];\n            bytes.copy_from_slice(s);\n            Self { bytes }\n        }\n        pub fn sum(&self) -> u32 { self.bytes.iter().map(|&b| b as u32).sum() }\n    }\n}\nfn main() {\n    assert_eq!(blk_hdr::Magic::from_slice(&[2, 4, 6, 8]).sum(), 20);\n    assert_eq!(blk_hdr::Magic::from_slice(&[1, 1, 1, 1]).sum(), 4);\n}"
+      },
+      {
+        "id": "v17_c3_f12_try_into_t2",
+        "fixed_src": "struct Vec3 { coords: [i32; 3], scale: i32 }\nimpl Vec3 {\n    fn from_list(xs: Vec<i32>, scale: i32) -> Self {\n        let mut coords = [0; 3];\n        coords.copy_from_slice(&xs);\n        Self { coords, scale }\n    }\n    fn scaled_l1(&self) -> i32 { self.scale * self.coords.iter().map(|x| x.abs()).sum::<i32>() }\n}\nfn main() {\n    assert_eq!(Vec3::from_list(vec![3, -4, 5], 2).scaled_l1(), 24);\n    assert_eq!(Vec3::from_list(vec![-2, 2, -6], 1).scaled_l1(), 10);\n}"
+      },
+      {
+        "id": "v17_c4_f13_resize_gen_t2",
+        "fixed_src": "struct LaneBuf<T> { lanes: Vec<T> }\nimpl<T> LaneBuf<T> {\n    fn reserve_with<F: FnMut() -> T>(&mut self, k: usize, mut mk: F) -> usize {\n        while self.lanes.len() < k {\n            self.lanes.push(mk());\n        }\n        self.lanes.len()\n    }\n}\nfn main() {\n    struct Lane(u32);\n    let mut b = LaneBuf { lanes: Vec::new() };\n    assert_eq!(b.reserve_with(3, || Lane(5)), 3);\n    assert_eq!(b.lanes[2].0, 5);\n    assert_eq!(b.reserve_with(4, || Lane(8)), 4);\n    assert_eq!(b.lanes[3].0, 8);\n}"
+      },
+      {
+        "id": "v17_c4_f15_sort_by_t1",
+        "fixed_src": "mod rank_mod {\n    pub struct Scores { xs: Vec<i32> }\n    impl Scores {\n        pub fn new(xs: Vec<i32>) -> Self {\n            let mut xs = xs;\n            xs.sort_by(|a, b| b.cmp(a));\n            Self { xs }\n        }\n        pub fn sort_desc(&mut self) -> &[i32] {\n            self.xs.sort_by(|a, b| b.cmp(a));\n            &self.xs\n        }\n    }\n}\nfn main() {\n    let mut s1 = rank_mod::Scores::new(vec![4, 15, i32::MIN, 2]);\n    assert_eq!(s1.sort_desc(), &[15, 4, 2, i32::MIN]);\n    let mut s2 = rank_mod::Scores::new(vec![-3, 1, 0]);\n    assert_eq!(s2.sort_desc(), &[1, 0, -3]);\n}"
+      },
+      {
+        "id": "v17_c4_f15_sort_by_t2",
+        "fixed_src": "struct Task { id: u8, cost: u32 }\nstruct Plan { tasks: Vec<Task> }\nimpl Plan {\n    fn cheapest_pair(&mut self) -> (u8, u32) {\n        self.tasks.sort_by(|a, b| a.cost.cmp(&b.cost));\n        (self.tasks[0].id, self.tasks[0].cost)\n    }\n}\nfn main() {\n    let mut p1 = Plan { tasks: vec![Task { id: 1, cost: 50 }, Task { id: 2, cost: 10 }, Task { id: 3, cost: 30 }] };\n    assert_eq!(p1.cheapest_pair(), (2, 10));\n    let mut p2 = Plan { tasks: vec![Task { id: 7, cost: 9 }, Task { id: 8, cost: 2 }] };\n    assert_eq!(p2.cheapest_pair(), (8, 2));\n}"
+      },
+      {
+        "id": "v17_c4_f16_deque_contig_t1",
+        "fixed_src": "mod ring_slice {\n    use std::collections::VecDeque;\n\n    pub struct Ring { q: VecDeque<i32> }\n\n    impl Ring {\n        pub fn new(xs: &[i32]) -> Self {\n            let mut q = VecDeque::new();\n            for &x in xs {\n                q.push_front(x);\n            }\n            Self { q }\n        }\n\n        pub fn sorted_copy(&mut self) -> Vec<i32> {\n            let mut s = self.q.drain(..).collect::<Vec<i32>>();\n            s.sort();\n            s\n        }\n    }\n}\n\nfn main() {\n    let mut r1 = ring_slice::Ring::new(&[5, 2, 9]);\n    assert_eq!(r1.sorted_copy(), vec![2, 5, 9]);\n    let mut r2 = ring_slice::Ring::new(&[8, 1]);\n    assert_eq!(r2.sorted_copy(), vec![1, 8]);\n}"
+      },
+      {
+        "id": "v17_c5_f17_btree_range_t2",
+        "fixed_src": "use std::collections::BTreeMap;\n\nstruct Telemetry { vals: BTreeMap<i32, i32>, scale: i32, bias: i32 }\nimpl Telemetry {\n    fn scaled(&self, lo: i32, hi: i32) -> Vec<i32> {\n        let mut out = Vec::new();\n        for (_, &v) in self.vals.range(lo..hi) { out.push(v * self.scale + self.bias); }\n        out\n    }\n}\nfn main() {\n    let t = Telemetry { vals: BTreeMap::from([(1, 2), (2, 4), (3, 6), (4, 8)]), scale: 3, bias: 1 };\n    assert_eq!(t.scaled(1, 3), vec![7, 13]);\n    assert_eq!(t.scaled(2, 5), vec![13, 19, 25]);\n}"
+      },
+      {
+        "id": "v17_c5_f18_peek_mut_t2",
+        "fixed_src": "use std::collections::BinaryHeap;\n\nstruct LoadQ { loads: BinaryHeap<u32>, cap: u32, trimmed: usize }\nimpl LoadQ {\n    fn trim(&mut self) -> (u32, usize) {\n        if let Some(mut peek_mut) = self.loads.peek_mut() {\n            if *peek_mut > self.cap { *peek_mut = self.cap; self.trimmed += 1; }\n        }\n        (*self.loads.peek().unwrap(), self.trimmed)\n    }\n}\nfn main() {\n    let mut b = LoadQ { loads: BinaryHeap::from([6, 25, 14]), cap: 10, trimmed: 0 };\n    assert_eq!(b.trim(), (14, 1));\n    assert_eq!(b.trim(), (10, 2));\n}"
+      }
+    ],
+    "passing_solutions_comp": [
+      {
+        "id": "v17_comp_04_c1_c3_rotate_nonzero",
+        "fixed_src": "use std::num::NonZeroU32;\n\nfn roll(xs: &mut [i32], k: usize) { xs.rotate_left(k); }\nfn nz(x: u32) -> NonZeroU32 { NonZeroU32::new(x).unwrap() }\nfn main() {\n    let mut a = [1, 2, 3, 4]; roll(&mut a, 1); assert_eq!(a, [2, 3, 4, 1]); roll(&mut a, 2); assert_eq!(a, [4, 1, 2, 3]);\n    assert_eq!(nz(5).get(), 5); assert_eq!(nz(9).get(), 9);\n}"
+      },
+      {
+        "id": "v17_comp_06_c1_c4_chunksodd_dedupkey",
+        "fixed_src": "fn double_heads(xs: &mut [i32]) {\n    for c in xs.chunks_mut(2) {\n        c[0] *= 2;\n    }\n}\nfn collapse_tens(v: &mut Vec<i32>) -> usize {\n    v.dedup_by(|a, b| *a / 10 == *b / 10);\n    v.len()\n}\nfn main() {\n    let mut xs = [3, 1, 5, 1, 7];\n    double_heads(&mut xs);\n    assert_eq!(xs, [6, 1, 10, 1, 14]);\n    let mut v = vec![11, 15, 22, 29];\n    assert_eq!(collapse_tens(&mut v), 2);\n}"
+      },
+      {
+        "id": "v17_comp_08_c1_c5_rotate_peekmut",
+        "fixed_src": "use std::collections::BinaryHeap;\n\nfn shift_left(xs: &mut [i32], k: usize) { xs.rotate_left(k); }\nfn trim_top(h: &mut BinaryHeap<i32>, d: i32) { if let Some(mut mx_ref) = h.peek_mut() { *mx_ref -= d; } }\nfn main() {\n    let mut a = [4, 5, 6]; shift_left(&mut a, 2); assert_eq!(a, [6, 4, 5]);\n    let mut h = BinaryHeap::from([5, 16, 9]); trim_top(&mut h, 10); assert_eq!(h.pop(), Some(9));\n}"
+      },
+      {
+        "id": "v17_comp_09_c2_c3_moveclos_tryinto",
+        "fixed_src": "fn make_mul(k: i32) -> impl Fn(i32) -> i32 {\n    move |x| x * k\n}\n\nfn to_arr3(v: Vec<i32>) -> [i32; 3] {\n    let mut a = [0; 3];\n    a.copy_from_slice(&v);\n    a\n}\n\nfn main() {\n    let f = make_mul(3); assert_eq!(f(4), 12); assert_eq!(f(7), 21);\n    assert_eq!(to_arr3(vec![1, 2, 3]), [1, 2, 3]); assert_eq!(to_arr3(vec![9, 8, 7]), [9, 8, 7]);\n}"
+      },
+      {
+        "id": "v17_comp_13_c3_c4_pathext_resizegen",
+        "fixed_src": "use std::path::{Path, PathBuf};\n\nfn ext_to(p: &Path, e: &str) -> PathBuf {\n    PathBuf::from(p.as_os_str()).with_extension(e)\n}\n\nfn pad<T, F: FnMut() -> T>(v: &mut Vec<T>, n: usize, mut f: F) {\n    while v.len() < n {\n        v.push(f());\n    }\n}\n\nfn main() {\n    assert_eq!(ext_to(Path::new(\"a.c\"), \"o\"), PathBuf::from(\"a.o\"));\n    assert_eq!(ext_to(Path::new(\"b.c\"), \"s\"), PathBuf::from(\"b.s\"));\n    struct Cell(i32);\n    let mut cs = Vec::new();\n    pad(&mut cs, 3, || Cell(4));\n    assert_eq!(cs.len(), 3);\n    assert_eq!(cs[2].0, 4);\n}"
+      },
+      {
+        "id": "v17_comp_14_c3_c5_nonzero_rcunwrap",
+        "fixed_src": "use std::num::NonZeroU32;\nuse std::rc::Rc;\nfn make_nz(x: u32) -> NonZeroU32 { NonZeroU32::new(x).unwrap() }\nfn take_rc<T>(r: Rc<T>) -> T { Rc::into_inner(r).unwrap() }\nfn main() {\n    struct Tok(u32); assert_eq!(make_nz(6).get(), 6); assert_eq!(make_nz(11).get(), 11);\n    assert_eq!(take_rc(Rc::new(Tok(7))).0, 7); assert_eq!(take_rc(Rc::new(Tok(15))).0, 15);\n}"
+      },
+      {
+        "id": "v17_comp_15_c3_c5_tryinto_btreerange",
+        "fixed_src": "use std::collections::BTreeMap;\n\nfn to_pair(s: &[u8]) -> [u8; 2] {\n    let mut a = [0; 2];\n    a.copy_from_slice(s);\n    a\n}\n\nfn count_span(m: &BTreeMap<i32, i32>, a: i32, b: i32) -> usize {\n    m.range(a..=b).count()\n}\n\nfn main() {\n    assert_eq!(to_pair(&[3, 4]), [3, 4]); assert_eq!(to_pair(&[8, 9]), [8, 9]);\n    let m = BTreeMap::from([(1, 1), (4, 4), (7, 7)]); assert_eq!(count_span(&m, 1, 5), 2); assert_eq!(count_span(&m, 4, 7), 2);\n}"
+      },
+      {
+        "id": "v17_comp_16_c4_c5_sortby_peekmut",
+        "fixed_src": "use std::collections::BinaryHeap;\n\nfn desc(xs: &mut [i32]) {\n    xs.sort_by(|a, b| b.cmp(a));\n}\n\nfn add_peak(h: &mut BinaryHeap<i32>, d: i32) {\n    if let Some(mut t) = h.peek_mut() {\n        *t += d;\n    }\n}\n\nfn main() {\n    let mut v = [3, 7, i32::MIN]; desc(&mut v); assert_eq!(v, [7, 3, i32::MIN]);\n    let mut h = BinaryHeap::from([2, 10, 8]); add_peak(&mut h, -5); assert_eq!(h.pop(), Some(8));\n}"
+      }
+    ]
+  },
+  "stats": {
+    "mcnemar_test_40": {
+      "b01": 6,
+      "b10": 5,
+      "p_two": 1.0
+    },
+    "mcnemar_own": {
+      "b01": 6,
+      "b10": 5,
+      "p_two": 1.0
+    },
+    "mcnemar_comp_16": {
+      "b01": 6,
+      "b10": 0,
+      "p_two": 0.03125
+    }
+  },
+  "lifecycle": {
+    "dormant_exact_gen0": true,
+    "negative_memory_test_40": 0,
+    "negative_memory_own": 0,
+    "cold_nvme_page_cache_evicted": true,
+    "cold_nvme_swap_ms": 92.405,
+    "cold_nvme_sha_match": true,
+    "cold_nvme_max_abs_logit_diff_16": 0.0
+  },
+  "cycle_logs": [
+    {
+      "cycle": 1,
+      "discovered": 8,
+      "aug_variants": 8,
+      "gv_before": 3,
+      "gv_after": 3,
+      "prior_gv_before": 0,
+      "prior_gv_after": 0,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 16,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 12,
+        "lora_params": 7077888,
+        "ce_first": 0.0183,
+        "ce_last": 0.1664,
+        "kl_last": 0.06743,
+        "rust_kl_last": 0.02381,
+        "ewc_last": 0.0,
+        "wall_s": 14.75
+      }
+    },
+    {
+      "cycle": 2,
+      "discovered": 12,
+      "aug_variants": 12,
+      "gv_before": 6,
+      "gv_after": 7,
+      "prior_gv_before": 3,
+      "prior_gv_after": 3,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 24,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 18,
+        "lora_params": 7077888,
+        "ce_first": 0.0841,
+        "ce_last": 0.0132,
+        "kl_last": 0.02086,
+        "rust_kl_last": 0.0029,
+        "ewc_last": 0.14031,
+        "wall_s": 21.72
+      }
+    },
+    {
+      "cycle": 3,
+      "discovered": 12,
+      "aug_variants": 12,
+      "gv_before": 6,
+      "gv_after": 6,
+      "prior_gv_before": 10,
+      "prior_gv_after": 10,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 24,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 18,
+        "lora_params": 7077888,
+        "ce_first": 0.0785,
+        "ce_last": 0.0077,
+        "kl_last": 0.01322,
+        "rust_kl_last": 0.00062,
+        "ewc_last": 0.16962,
+        "wall_s": 20.64
+      }
+    },
+    {
+      "cycle": 4,
+      "discovered": 9,
+      "aug_variants": 9,
+      "gv_before": 2,
+      "gv_after": 6,
+      "prior_gv_before": 16,
+      "prior_gv_after": 15,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 18,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 14,
+        "lora_params": 7077888,
+        "ce_first": 0.104,
+        "ce_last": 0.0046,
+        "kl_last": 0.00991,
+        "rust_kl_last": 0.00063,
+        "ewc_last": 0.19975,
+        "wall_s": 17.75
+      }
+    },
+    {
+      "cycle": 5,
+      "discovered": 10,
+      "aug_variants": 10,
+      "gv_before": 0,
+      "gv_after": 7,
+      "prior_gv_before": 21,
+      "prior_gv_after": 22,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "cuda:0",
+        "num_samples": 20,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 15,
+        "lora_params": 7077888,
+        "ce_first": 0.0335,
+        "ce_last": 0.0279,
+        "kl_last": 0.00867,
+        "rust_kl_last": 0.00185,
+        "ewc_last": 0.21581,
+        "wall_s": 19.68
+      }
+    }
+  ]
+}

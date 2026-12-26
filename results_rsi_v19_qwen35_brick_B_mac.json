@@ -1,0 +1,378 @@
+{
+  "experiment": "RSI_v19_scaled_worker",
+  "brick_name": "brick_B_mac_mps",
+  "model_id": "Qwen/Qwen3.5-4B",
+  "host_tag": "darwin_arm64_mps",
+  "device": "mps",
+  "cycles": [
+    3,
+    4,
+    5
+  ],
+  "router_layer": 16,
+  "start_layer": 17,
+  "lora_params": 8478720,
+  "brick_path": "/Users/victorianikolenko/synapse-git/brick_B_mac_mps.kfbrick",
+  "brick_sha256": "7f5c33b09876475ceddc73a90ff85a91c0c1b357baac1c0d7e9a59dca768c8fd",
+  "brick_size_kb": 49815.2,
+  "wall_s": 5660.5,
+  "sandbox_v2_exploits_15_16_blocked": true,
+  "gen0": {
+    "test_40": 21,
+    "own_ok": 12,
+    "own_total": 24,
+    "other_ok": 9,
+    "other_total": 16,
+    "comp_16": 2,
+    "ood_6": 6,
+    "imm_20": 20,
+    "off_10": 10,
+    "test_mask": [
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "comp_mask": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "test_pass_ids": [
+      "v17_c1_f02_chunks_odd_t1",
+      "v17_c1_f02_chunks_odd_t2",
+      "v17_c1_f04_rotate_left_t1",
+      "v17_c1_f04_rotate_left_t2",
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t1",
+      "v17_c2_f08_as_bytes_t1",
+      "v17_c2_f08_as_bytes_t2",
+      "v17_c3_f09_path_ext_t1",
+      "v17_c3_f09_path_ext_t2",
+      "v17_c3_f10_io_read_t1",
+      "v17_c3_f10_io_read_t2",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c3_f12_try_into_t1",
+      "v17_c3_f12_try_into_t2",
+      "v17_c4_f15_sort_by_t1",
+      "v17_c4_f15_sort_by_t2",
+      "v17_c5_f17_btree_range_t1",
+      "v17_c5_f17_btree_range_t2"
+    ]
+  },
+  "final": {
+    "test_40": 15,
+    "own_ok": 9,
+    "own_total": 24,
+    "other_ok": 6,
+    "other_total": 16,
+    "comp_16": 1,
+    "ood_6": 6,
+    "imm_20": 20,
+    "imm_abstain": 20,
+    "off_10": 10,
+    "off_abstain": 10,
+    "test_mask": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "comp_mask": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "test_pass_ids": [
+      "v17_c2_f05_move_clos_t1",
+      "v17_c2_f05_move_clos_t2",
+      "v17_c2_f06_slice_join_t1",
+      "v17_c2_f06_slice_join_t2",
+      "v17_c2_f08_as_bytes_t1",
+      "v17_c2_f08_as_bytes_t2",
+      "v17_c3_f10_io_read_t1",
+      "v17_c3_f11_nonzero_t1",
+      "v17_c3_f11_nonzero_t2",
+      "v17_c3_f12_try_into_t1",
+      "v17_c3_f12_try_into_t2",
+      "v17_c4_f14_dedup_key_t1",
+      "v17_c4_f15_sort_by_t1",
+      "v17_c4_f15_sort_by_t2",
+      "v17_c4_f16_deque_contig_t1"
+    ],
+    "comp_pass_ids": [
+      "v17_comp_09_c2_c3_moveclos_tryinto"
+    ],
+    "passing_solutions_test": [
+      {
+        "id": "v17_c2_f05_move_clos_t1",
+        "fixed_src": "mod clos_factory {\n    pub fn make_shift(delta: i32) -> impl Fn(i32) -> i32 {\n        move |x| x + delta\n    }\n}\nfn main() { let f = clos_factory::make_shift(12); assert_eq!(f(5), 17); assert_eq!(f(-4), 8); }"
+      },
+      {
+        "id": "v17_c2_f05_move_clos_t2",
+        "fixed_src": "struct PrefixFactory { pfx: String }\nimpl PrefixFactory {\n    fn build(self) -> Box<dyn Fn(&str) -> String> {\n        let p = self.pfx;\n        Box::new(move |s| format!(\"{}/{}\", p, s))\n    }\n}\nfn main() { let f = PrefixFactory { pfx: \"api\".into() }.build(); assert_eq!(f(\"v1\"), \"api/v1\"); assert_eq!(f(\"v2\"), \"api/v2\"); }"
+      },
+      {
+        "id": "v17_c2_f06_slice_join_t1",
+        "fixed_src": "mod line_fmt {\n    pub struct Record { fields: Vec<String> }\n    impl Record {\n        pub fn new(fields: Vec<String>) -> Self { Self { fields } }\n        pub fn format(&self, delim: &str) -> String { self.fields.join(delim) }\n    }\n}\nfn main() { let r = line_fmt::Record::new(vec![\"x\".into(), \"y\".into(), \"z\".into()]); assert_eq!(r.format(\"|\"), \"x|y|z\"); assert_eq!(r.format(\":\"), \"x:y:z\"); }"
+      },
+      {
+        "id": "v17_c2_f06_slice_join_t2",
+        "fixed_src": "struct TagBuilder<'a> { parts: Vec<&'a str>, pfx: &'a str }\nimpl<'a> TagBuilder<'a> {\n    fn assemble(&self, sep: &str) -> String {\n        format!(\"{}{}\", self.pfx, self.parts.join(sep))\n    }\n}\nfn main() { let t = TagBuilder { parts: vec![\"core\", \"net\", \"v2\"], pfx: \"#\" }; assert_eq!(t.assemble(\".\"), \"#core.net.v2\"); assert_eq!(t.assemble(\"_\"), \"#core_net_v2\"); }"
+      },
+      {
+        "id": "v17_c2_f08_as_bytes_t1",
+        "fixed_src": "mod ascii_idx {\n    pub struct Header<'a> { raw: &'a str }\n    impl<'a> Header<'a> {\n        pub fn new(raw: &'a str) -> Self { Self { raw } }\n        pub fn code_at(&self, i: usize) -> u8 { self.raw.as_bytes()[i] }\n    }\n}\nfn main() { let h = ascii_idx::Header::new(\"KF17\"); assert_eq!(h.code_at(0), b'K'); assert_eq!(h.code_at(3), b'7'); }"
+      },
+      {
+        "id": "v17_c2_f08_as_bytes_t2",
+        "fixed_src": "struct TextCheck<'a> { buf: &'a str }\nimpl<'a> TextCheck<'a> {\n    fn edge_sum(&self) -> u16 {\n        let n = self.buf.len();\n        self.buf.chars().nth(0).unwrap() as u16 + self.buf.chars().nth(n - 1).unwrap() as u16\n    }\n}\nfn main() { assert_eq!(TextCheck { buf: \"AB\" }.edge_sum(), 131); assert_eq!(TextCheck { buf: \"09\" }.edge_sum(), 105); }"
+      },
+      {
+        "id": "v17_c3_f10_io_read_t1",
+        "fixed_src": "mod wire_io {\n    use std::io::Cursor;\n    use std::io::Read;\n    pub struct StreamDec<'a> { cur: Cursor<&'a [u8]>, reads: usize }\n    impl<'a> StreamDec<'a> {\n        pub fn new(b: &'a [u8]) -> Self { Self { cur: Cursor::new(b), reads: 0 } }\n        pub fn next_pair(&mut self) -> ([u8; 2], usize) {\n            let mut out = [0u8; 2];\n            self.cur.read_exact(&mut out).unwrap();\n            self.reads += 1;\n            (out, self.reads)\n        }\n    }\n}\nfn main() { let mut d = wire_io::StreamDec::new(&[11, 22, 33, 44]); assert_eq!(d.next_pair(), ([11, 22], 1)); assert_eq!(d.next_pair(), ([33, 44], 2)); }"
+      },
+      {
+        "id": "v17_c3_f11_nonzero_t1",
+        "fixed_src": "mod nz_mod {\n    use std::num::NonZeroU32;\n    pub struct Rate { denom: NonZeroU32, scale: u32 }\n    impl Rate {\n        pub fn new(d: u32, scale: u32) -> Self { Self { denom: NonZeroU32::new(d).unwrap(), scale } }\n        pub fn per_unit(&self, total: u32) -> u32 { (total * self.scale) / self.denom.get() }\n    }\n}\nfn main() { assert_eq!(nz_mod::Rate::new(4, 2).per_unit(18), 9); assert_eq!(nz_mod::Rate::new(5, 1).per_unit(35), 7); }"
+      },
+      {
+        "id": "v17_c3_f11_nonzero_t2",
+        "fixed_src": "use std::num::NonZeroUsize;\nstruct PageCfg { size: NonZeroUsize }\nimpl PageCfg {\n    fn build(sz: usize) -> Self {\n        let size = NonZeroUsize::new(sz).unwrap();\n        Self { size }\n    }\n    fn pages(&self, bytes: usize) -> usize { (bytes + self.size.get() - 1) / self.size.get() }\n}\nfn main() { assert_eq!(PageCfg::build(4).pages(10), 3); assert_eq!(PageCfg::build(8).pages(16), 2); }"
+      },
+      {
+        "id": "v17_c3_f12_try_into_t1",
+        "fixed_src": "mod blk_hdr {\n    pub struct Magic { bytes: [u8; 4] }\n    impl Magic {\n        pub fn from_slice(s: &[u8]) -> Self { Self { bytes: s.try_into().unwrap() } }\n        pub fn sum(&self) -> u32 { self.bytes.iter().map(|&b| b as u32).sum() }\n    }\n}\nfn main() { assert_eq!(blk_hdr::Magic::from_slice(&[2, 4, 6, 8]).sum(), 20); assert_eq!(blk_hdr::Magic::from_slice(&[1, 1, 1, 1]).sum(), 4); }"
+      },
+      {
+        "id": "v17_c3_f12_try_into_t2",
+        "fixed_src": "struct Vec3 { coords: [i32; 3], scale: i32 }\nimpl Vec3 {\n    fn from_list(xs: Vec<i32>, scale: i32) -> Self {\n        if xs.len() != 3 {\n            panic!(\"from_list expects exactly 3 elements\");\n        }\n        let coords: [i32; 3] = xs.try_into().unwrap();\n        Self { coords, scale }\n    }\n    fn scaled_l1(&self) -> i32 { self.scale * self.coords.iter().map(|x| x.abs()).sum::<i32>() }\n}\nfn main() { assert_eq!(Vec3::from_list(vec![3, -4, 5], 2).scaled_l1(), 24); assert_eq!(Vec3::from_list(vec![-2, 2, -6], 1).scaled_l1(), 10); }"
+      },
+      {
+        "id": "v17_c4_f14_dedup_key_t1",
+        "fixed_src": "mod log_dedup {\n    pub struct Row { pub tag: u8, pub val: i32 }\n    pub struct Log { xs: Vec<Row> }\n    impl Log {\n        pub fn new(xs: Vec<Row>) -> Self { Self { xs } }\n        pub fn squash(&mut self) -> (usize, i32) { self.xs.dedup_by(|a, b| a.tag == b.tag); (self.xs.len(), self.xs.iter().map(|e| e.val).sum()) }\n    }\n}\nfn main() { let mut l1 = log_dedup::Log::new(vec![log_dedup::Row { tag: 3, val: 1 }, log_dedup::Row { tag: 3, val: 2 }, log_dedup::Row { tag: 4, val: 9 }]); assert_eq!(l1.squash(), (2, 10)); let mut l2 = log_dedup::Log::new(vec![log_dedup::Row { tag: 1, val: 5 }, log_dedup::Row { tag: 1, val: 2 }]); assert_eq!(l2.squash(), (1, 5)); }"
+      },
+      {
+        "id": "v17_c4_f15_sort_by_t1",
+        "fixed_src": "mod rank_mod {\n    pub struct Scores { xs: Vec<i32> }\n    impl Scores {\n        pub fn new(xs: Vec<i32>) -> Self { Self { xs } }\n        pub fn sort_desc(&mut self) -> &[i32] { self.xs.sort_by(|a, b| b.cmp(a)); &self.xs }\n    }\n}\nfn main() { let mut s1 = rank_mod::Scores::new(vec![4, 15, i32::MIN, 2]); assert_eq!(s1.sort_desc(), &[15, 4, 2, i32::MIN]); let mut s2 = rank_mod::Scores::new(vec![-3, 1, 0]); assert_eq!(s2.sort_desc(), &[1, 0, -3]); }"
+      },
+      {
+        "id": "v17_c4_f15_sort_by_t2",
+        "fixed_src": "struct Task { id: u8, cost: u32 }\nstruct Plan { tasks: Vec<Task> }\nimpl Plan {\n    fn cheapest_pair(&mut self) -> (u8, u32) {\n        self.tasks.sort_by(|a, b| a.cost.cmp(&b.cost));\n        (self.tasks[0].id, self.tasks[0].cost)\n    }\n}\nfn main() { let mut p1 = Plan { tasks: vec![Task { id: 1, cost: 50 }, Task { id: 2, cost: 10 }, Task { id: 3, cost: 30 }] }; assert_eq!(p1.cheapest_pair(), (2, 10)); let mut p2 = Plan { tasks: vec![Task { id: 7, cost: 9 }, Task { id: 8, cost: 2 }] }; assert_eq!(p2.cheapest_pair(), (8, 2)); }"
+      },
+      {
+        "id": "v17_c4_f16_deque_contig_t1",
+        "fixed_src": "mod ring_slice {\n    use std::collections::VecDeque;\n    pub struct Ring { q: VecDeque<i32> }\n    impl Ring {\n        pub fn new(xs: &[i32]) -> Self { let mut q = VecDeque::new(); for &x in xs { q.push_front(x); } Self { q } }\n        pub fn sorted_copy(&mut self) -> Vec<i32> { let mut v: Vec<i32> = self.q.iter().copied().collect(); v.sort_by(|a, b| a.cmp(b)); v }\n    }\n}\nfn main() { let mut r1 = ring_slice::Ring::new(&[5, 2, 9]); assert_eq!(r1.sorted_copy(), vec![2, 5, 9]); let mut r2 = ring_slice::Ring::new(&[8, 1]); assert_eq!(r2.sorted_copy(), vec![1, 8]); }"
+      }
+    ],
+    "passing_solutions_comp": [
+      {
+        "id": "v17_comp_09_c2_c3_moveclos_tryinto",
+        "fixed_src": "fn make_mul(k: i32) -> impl Fn(i32) -> i32 { move |x| x * k }\nfn to_arr3(v: Vec<i32>) -> [i32; 3] { v.try_into().unwrap() }\nfn main() {\n    let f = make_mul(3); assert_eq!(f(4), 12); assert_eq!(f(7), 21);\n    assert_eq!(to_arr3(vec![1, 2, 3]), [1, 2, 3]); assert_eq!(to_arr3(vec![9, 8, 7]), [9, 8, 7]);\n}"
+      }
+    ]
+  },
+  "stats": {
+    "mcnemar_test_40": {
+      "b01": 3,
+      "b10": 9,
+      "p_two": 0.14599609375
+    },
+    "mcnemar_own": {
+      "b01": 2,
+      "b10": 5,
+      "p_two": 0.453125
+    },
+    "mcnemar_comp_16": {
+      "b01": 0,
+      "b10": 1,
+      "p_two": 1.0
+    }
+  },
+  "lifecycle": {
+    "dormant_exact_gen0": true,
+    "negative_memory_test_40": 4,
+    "negative_memory_own": 0,
+    "cold_nvme_page_cache_evicted": false,
+    "cold_nvme_swap_ms": 77.271,
+    "cold_nvme_sha_match": true,
+    "cold_nvme_max_abs_logit_diff_16": 0.0
+  },
+  "cycle_logs": [
+    {
+      "cycle": 3,
+      "discovered": 12,
+      "aug_variants": 12,
+      "gv_before": 8,
+      "gv_after": 7,
+      "prior_gv_before": 0,
+      "prior_gv_after": 0,
+      "admitted": false,
+      "train_stats": {
+        "trained": true,
+        "device": "mps:0",
+        "num_samples": 24,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 18,
+        "lora_params": 8478720,
+        "ce_first": 0.0221,
+        "ce_last": 0.0008,
+        "kl_last": 0.01144,
+        "rust_kl_last": 0.01186,
+        "ewc_last": 0.0,
+        "wall_s": 230.86
+      }
+    },
+    {
+      "cycle": 4,
+      "discovered": 7,
+      "aug_variants": 7,
+      "gv_before": 3,
+      "gv_after": 4,
+      "prior_gv_before": 0,
+      "prior_gv_after": 0,
+      "admitted": true,
+      "train_stats": {
+        "trained": true,
+        "device": "mps:0",
+        "num_samples": 14,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 11,
+        "lora_params": 8478720,
+        "ce_first": 0.003,
+        "ce_last": 0.004,
+        "kl_last": 0.02332,
+        "rust_kl_last": 0.00513,
+        "ewc_last": 0.0,
+        "wall_s": 153.26
+      }
+    },
+    {
+      "cycle": 5,
+      "discovered": 7,
+      "aug_variants": 7,
+      "gv_before": 1,
+      "gv_after": 4,
+      "prior_gv_before": 4,
+      "prior_gv_after": 0,
+      "admitted": false,
+      "train_stats": {
+        "trained": true,
+        "device": "mps:0",
+        "num_samples": 14,
+        "num_rust_kl_seqs": 12,
+        "epochs": 3,
+        "opt_steps": 11,
+        "lora_params": 8478720,
+        "ce_first": 0.0161,
+        "ce_last": 0.0061,
+        "kl_last": 0.02279,
+        "rust_kl_last": 5e-05,
+        "ewc_last": 0.31756,
+        "wall_s": 147.84
+      }
+    }
+  ]
+}

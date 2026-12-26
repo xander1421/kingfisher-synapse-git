@@ -1,0 +1,125 @@
+{
+  "experiment": "RSI_v19_honest_archive_qwen35_and_ministral3",
+  "prereg_falsifiers_file": "FALSIFIERS_RSI_V19_SCALED_FEDERATED.md",
+  "verdict_overall": "HONEST_FAIL_S1_S2_S3_S4__PASS_S0_S5",
+  "S0_sandbox_v2_exploits_15_16_blocked": true,
+  "S0_v17_archived_133_of_133_reverified_live": true,
+  "S1_S2_S3_qwen35_4b_federated": {
+    "verdict": "HONEST_FAIL",
+    "gen0": {
+      "test_40": 22,
+      "test_A_16": 10,
+      "test_B_24": 12,
+      "comp_16": 3,
+      "ood_6": 6,
+      "imm_20": 20,
+      "off_10": 10
+    },
+    "A_linux_only": {
+      "test_40": 24,
+      "test_A_16": 12,
+      "test_B_24": 12,
+      "comp_16": 3,
+      "imm_20": 20,
+      "imm_abstain": 20,
+      "off_10": 10,
+      "off_abstain": 10,
+      "cold_nvme_ms": 97.442
+    },
+    "B_mac_only": {
+      "test_40": 16,
+      "test_A_16": 6,
+      "test_B_24": 10,
+      "comp_16": 0,
+      "imm_20": 20,
+      "imm_abstain": 20,
+      "off_10": 10,
+      "off_abstain": 10,
+      "cold_nvme_ms": 98.168,
+      "mac_wall_s": 5660.5
+    },
+    "FED_A_plus_B": {
+      "test_40": 18,
+      "test_A_16": 8,
+      "test_B_24": 10,
+      "comp_16": 0,
+      "coact": 2,
+      "imm_20": 20,
+      "imm_abstain": 20,
+      "off_10": 10,
+      "off_abstain": 10
+    },
+    "DORMANT_0_0": {
+      "test_40": 22,
+      "exact_gen0": true
+    },
+    "NEGMEM_A_negB": {
+      "test_40": 5,
+      "test_A_16": 5,
+      "test_B_24": 0
+    },
+    "root_cause": "Qwen3.5-4B 75% Gated DeltaNet fallback ran 94m on Mac MPS on pre-6f41683 cont_ewc=0.10 (C5 wiped C4 4->0/8) and recurrent state is brittle to monolithic upper-MLP LoRA."
+  },
+  "S4_ministral3_3b": {
+    "verdict": "HONEST_FAIL_TEST40_PASS_COMP16",
+    "v4_best": {
+      "test_40": "19->24 (+5 vs >=+6)",
+      "comp_16": "2->8 (+6, p=0.03125)",
+      "ood_6": "6->6",
+      "imm_20": "20/20 (abstain=20/20)",
+      "off_10": "10/10 (abstain=10/10)",
+      "cold_nvme_diff": 0.0
+    },
+    "v6_all5_admitted": {
+      "gate_val_40": "17->29 (+12, C5 PRIOR_GV 21->22/32)",
+      "test_40": "19->20",
+      "comp_16": "2->8 (p=0.03125)",
+      "root_cause": "rank=16 single monolithic brick overfit 1-fn discover layout and injected edits into pub fn new() on _t1 multi-method structs (verified live in task-2884)."
+    }
+  },
+  "S5_s283_kflo2_3way_cross_isa": {
+    "verdict": "PASS",
+    "platforms": [
+      "linux_x86_64_cpu (kflo2_cpu)",
+      "linux_rtx4070ti_cuda (kflo2_cuda)",
+      "darwin_arm64_m4pro (kflo2_arm64)"
+    ],
+    "kflo2_file_bytes": 1794336,
+    "layer_key": "L17_gate_proj",
+    "modes": {
+      "active_both_1_1": {
+        "memcmp_eq_all3": true,
+        "sha256_prefix": "351d5920771d4056",
+        "l1_sum": 5573005519
+      },
+      "active_A_only_1_0": {
+        "memcmp_eq_all3": true,
+        "sha256_prefix": "0a3a2d35e18c835d",
+        "l1_sum": 4094952350
+      },
+      "active_B_only_0_1": {
+        "memcmp_eq_all3": true,
+        "sha256_prefix": "3ef031e0daac72e2",
+        "l1_sum": 3568871495
+      },
+      "dormant_both_0_0": {
+        "memcmp_eq_all3": true,
+        "sha256_prefix": "1c02730953829883",
+        "l1_sum": 0
+      },
+      "negmem_B_1_neg1": {
+        "memcmp_eq_all3": true,
+        "sha256_prefix": "cf85f416bde667ee",
+        "l1_sum": 5193248851
+      },
+      "negmem_both_neg1_neg1": {
+        "memcmp_eq_all3": true,
+        "sha256_prefix": "0c3c3f8e06e7b0a7",
+        "l1_sum": 5573005519
+      }
+    },
+    "odd_symmetry_bit_exact": true,
+    "dormant_exact_zero": true,
+    "tamper_1bit_refused_rc2_all3": true
+  }
+}
