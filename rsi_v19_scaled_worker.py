@@ -58,9 +58,29 @@ from sandbox_v2 import compile_and_run_verified_v2, extract_main_body_norm_v2, g
 from sleep_lora import RUST_KEEP_IDENTS, SYNTH_FNS, SYNTH_TYPES
 
 try:
-    from rust_doc_tool import lookup_local_rust_docs
+    import rust_doc_tool as _rdt
+    from rust_doc_tool import lookup_local_rust_doc_candidates, lookup_local_rust_docs
+    # Support macOS rustup sysroot cleanly WITHOUT modifying frozen `c13e5b4` rust_doc_tool.py
+    if not Path("/usr/bin/rustc").exists():
+        import subprocess as _sp
+        def _mac_std_doc_root() -> Path:
+            sr = _sp.check_output([get_rustc_path(), "--print", "sysroot"], text=True).strip()
+            p = Path(sr) / "share" / "doc" / "rust" / "html" / "std"
+            if not p.exists():
+                raise FileNotFoundError(f"Local rust-docs not found at {p}")
+            return p
+        def _mac_explain_sections(error_code: str) -> List[str]:
+            p = _sp.run([get_rustc_path(), "--explain", error_code], capture_output=True, text=True, check=False)
+            if p.returncode != 0 or not p.stdout.strip():
+                return []
+            parts = [pt.strip() for pt in re.split(r"\n(?=#{2,4}\s+)", p.stdout.strip()) if pt.strip()]
+            subs = [pt for pt in parts if pt.startswith("#")]
+            return subs if subs else parts
+        _rdt.get_std_doc_root = _mac_std_doc_root
+        _rdt.rustc_explain_sections = _mac_explain_sections
 except Exception:
     lookup_local_rust_docs = None
+    lookup_local_rust_doc_candidates = None
 
 SYS_PROMPT = (
     "You are a Rust compiler repair assistant. Fix the Rust code so it compiles cleanly and passes all "
@@ -206,6 +226,7 @@ def verify_raw_task_v2(raw: Dict, tmpdir: Path) -> Dict:
         "family": raw["family"],
         "buggy_src": b_src,
         "rustc_err": concise_rustc_diag(err_b),
+        "rustc_full_err": err_b,
         "error_codes": extract_error_codes(err_b),
         "required_main_norm": req_main,
         "required_helper_calls": req_calls,
@@ -361,7 +382,51 @@ def discover_cycle_solutions(
             found[t["id"]] = (t, sol_map[t["id"]], "greedy")
             print(f"   [C{cycle_num} GREEDY]     {t['id']}", flush=True)
 
-    # Pass 1..max_rounds: search unsolved tasks with rustdoc + compiler reflection (disable brick during discovery fallback on round>=2)
+    # Pass 0.5 (EXACT V17 wake doc-hypothesis batch): test top-8 individual local rust-docs API candidates in 1 batched forward pass!
+    unsolved = [t for t in tasks if t["id"] not in found]
+    if unsolved and lookup_local_rust_doc_candidates is not None:
+        if brick is not None:
+            brick.disable()
+        for t in list(unsolved):
+            full_err = t.get("rustc_full_err") or t["rustc_err"]
+            try:
+                hyps = lookup_local_rust_doc_candidates(t["buggy_src"], full_err, t["error_codes"], max_candidates=8)
+            except Exception:
+                hyps = []
+            if not hyps:
+                continue
+            prompts_h = []
+            for h in hyps:
+                err_for_h = "\n".join(ln for ln in t["rustc_err"].splitlines() if not ln.lstrip().startswith("help:")) if h.startswith("Local Rust stdlib API:") else t["rustc_err"]
+                prompts_h.append(build_task_prompt(tok, t["buggy_src"], err_for_h, doc_hint=h))
+            enc = tok(prompts_h, return_tensors="pt", padding=True, add_special_tokens=False).to(device)
+            gen = model.generate(**enc, max_new_tokens=320, do_sample=False, pad_token_id=tok.pad_token_id, eos_token_id=tok.eos_token_id)
+            in_len = enc.input_ids.shape[1]
+            cands = [tok.decode(gen[j, in_len:], skip_special_tokens=True) for j in range(len(prompts_h))]
+
+            def _ver_h(j_txt):
+                j, txt = j_txt
+                code = extract_rust_block(txt)
+                if not code:
+                    return (False, "no_block", "", "")
+                ok, st, err = compile_and_run_verified_v2(
+                    code, tmpdir, f"dh_c{cycle_num}_{t['id']}_{j}",
+                    required_main_norm=t["required_main_norm"],
+                    required_helper_calls=t["required_helper_calls"],
+                    required_type_markers=t["required_type_markers"],
+                )
+                return (ok, st, err, code)
+
+            with ThreadPoolExecutor(max_workers=min(8, len(cands))) as ex:
+                v_res = list(ex.map(_ver_h, enumerate(cands)))
+            win = next((r for r in v_res if r[0]), None)
+            if win is not None:
+                found[t["id"]] = (t, win[3], "doc_hyp_batch")
+                print(f"   [C{cycle_num} DISCOVERED] {t['id']} (doc_hyp_batch, hyps={len(hyps)})", flush=True)
+        if brick is not None:
+            brick.enable()
+
+    # Pass 1..max_rounds: search remaining unsolved tasks with rustdoc + compiler reflection
     unsolved = [t for t in tasks if t["id"] not in found]
     prev_fb: Dict[str, str] = {}
     for rnd in range(1, max_rounds + 1):
