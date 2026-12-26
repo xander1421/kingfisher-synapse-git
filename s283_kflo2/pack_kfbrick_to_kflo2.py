@@ -40,13 +40,18 @@ def pack_bricks(out_path: Path, layer_proj_key: str, brick_paths: list[Path]) ->
     body = bytearray()
     H = O = R = None
 
-    for bp in brick_paths:
-        pl = torch.load(bp, map_location="cpu", weights_only=True)
+    loaded = [torch.load(bp, map_location="cpu", weights_only=True) for bp in brick_paths]
+    all_keys = [pl["keys"].double() for pl in loaded]
+
+    for idx, pl in enumerate(loaded):
         sd = pl["state_dict"]
         A = sd[f"{layer_proj_key}.A"].double()  # [H, R]
         B = sd[f"{layer_proj_key}.B"].double()  # [R, O]
-        keys = pl["keys"].double()              # [K, H]
+        keys = all_keys[idx]                    # [K, H]
         taus = pl["taus"].double()              # [K]
+        if len(loaded) >= 2:
+            other_keys = torch.cat([k for j, k in enumerate(all_keys) if j != idx], dim=0)
+            taus = torch.maximum(taus, (keys @ other_keys.T).max(dim=1).values)
         rank = int(pl["rank"])
         alpha = float(pl["alpha"])
         scale = alpha / float(rank)

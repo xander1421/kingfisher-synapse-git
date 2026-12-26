@@ -497,7 +497,8 @@ class ScaledMultiBrickRouter:
         target_projs: Tuple[Tuple[str, str], ...] = WC89_MLP_PROJS,
         tail_strip: int = DEFAULT_PROMPT_TAIL_STRIP,
         top_k: int = 2,
-        second_margin_ratio: float = 0.65,
+        second_margin_ratio: float = 0.0,
+        cross_brick_guard: bool = True,
     ) -> None:
         self.model = model
         self.layers = get_decoder_layers(model)
@@ -509,7 +510,9 @@ class ScaledMultiBrickRouter:
         self.tail_strip = int(tail_strip)
         self.top_k = int(top_k)
         self.second_margin_ratio = float(second_margin_ratio)
+        self.cross_brick_guard = bool(cross_brick_guard)
         self.bricks: Dict[str, ScaledDomainBrick] = {}
+        self.eff_taus: Dict[str, torch.Tensor] = {}
         self.handles: List = []
         self.enabled: bool = False
         self.active_names: List[str] = []
@@ -534,10 +537,22 @@ class ScaledMultiBrickRouter:
     def set_batch_mask(self, attention_mask: Optional[torch.Tensor]) -> None:
         self.batch_attention_mask = attention_mask
 
+    def _recompute_eff_taus(self) -> None:
+        """Zero-parameter cross-brick Voronoi guard: no other mounted brick's keys may falsely trigger this brick."""
+        self.eff_taus = {}
+        for nm, br in self.bricks.items():
+            if self.cross_brick_guard and len(self.bricks) >= 2:
+                other_keys = torch.cat([o.keys_dev for onm, o in self.bricks.items() if onm != nm], dim=0)
+                cross_max = (br.keys_dev @ other_keys.T).max(dim=1).values
+                self.eff_taus[nm] = torch.maximum(br.taus_dev, cross_max)
+            else:
+                self.eff_taus[nm] = br.taus_dev
+
     def mount(self, name: str, brick: ScaledDomainBrick) -> None:
         brick.disable()
         brick.ctrl.disable()
         self.bricks[name] = brick
+        self._recompute_eff_taus()
 
     def set_sign(self, name: str, sign: float) -> None:
         self.bricks[name].set_sign(sign)
@@ -574,7 +589,8 @@ class ScaledMultiBrickRouter:
                             scored.append((999.0, nm))
                             mgs[nm] = 999.0
                             continue
-                        mg = float(((z @ br.keys_dev.T) - br.taus_dev).max().item())
+                        taus_nm = self.eff_taus.get(nm, br.taus_dev)
+                        mg = float(((z @ br.keys_dev.T) - taus_nm).max().item())
                         mgs[nm] = round(mg, 4)
                         if mg > 0.0:
                             scored.append((mg, nm))
@@ -607,7 +623,8 @@ class ScaledMultiBrickRouter:
                                 scored_b.append((999.0, nm))
                                 mgs_b[nm] = 999.0
                                 continue
-                            mg = float(((z_b @ br.keys_dev.T) - br.taus_dev).max().item())
+                            taus_nm = self.eff_taus.get(nm, br.taus_dev)
+                            mg = float(((z_b @ br.keys_dev.T) - taus_nm).max().item())
                             mgs_b[nm] = round(mg, 4)
                             if mg > 0.0:
                                 scored_b.append((mg, nm))
