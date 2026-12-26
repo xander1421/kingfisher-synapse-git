@@ -189,6 +189,8 @@ def main() -> None:
     ap.add_argument("--brick-b", required=True)
     ap.add_argument("--out-json", required=True)
     ap.add_argument("--batch-size", type=int, default=8)
+    ap.add_argument("--second-ratio", type=float, default=0.55)
+    ap.add_argument("--v20", action="store_true")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -222,7 +224,7 @@ def main() -> None:
     g0_off = eval_qa_set(model, tok, device, OFFTOPIC_QA)
 
     # 2. Mount BOTH into ScaledMultiBrickRouter (ZERO joint retraining!)
-    router = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=brick_a.mu_bg_dev.cpu())
+    router = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=brick_a.mu_bg_dev.cpu(), top_k=2, second_margin_ratio=args.second_ratio)
     router.mount("A_linux_cuda", brick_a)
     router.mount("B_mac_mps", brick_b)
     router.enable()
@@ -277,7 +279,7 @@ def main() -> None:
     evict_page_cache(bb_path)
     ba2, sha_a2, sw_a2, _ = load_scaled_kfbrick(ba_path, model, expected_sha256=sha_a)
     bb2, sha_b2, sw_b2, _ = load_scaled_kfbrick(bb_path, model, expected_sha256=sha_b)
-    router2 = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=ba2.mu_bg_dev.cpu())
+    router2 = ScaledMultiBrickRouter(model, router_layer=router_layer, start_layer=start_layer, mu_bg=ba2.mu_bg_dev.cpu(), top_k=2, second_margin_ratio=args.second_ratio)
     router2.mount("A_linux_cuda", ba2)
     router2.mount("B_mac_mps", bb2)
     router2.enable()
@@ -315,17 +317,31 @@ def main() -> None:
     mc_fed_t = mcnemar_exact(g0_t["mask"], cfg_fed_both["test_mask"])
     mc_fed_c = mcnemar_exact(g0_c["mask"], cfg_fed_both["comp_mask"])
 
-    s1 = (cfg_a_only["test_A_16"] >= g0_a + 3 and cfg_a_only["test_B_24"] >= g0_b - 1 and
-          cfg_b_only["test_B_24"] >= g0_b + 4 and cfg_b_only["test_A_16"] >= g0_a - 1)
-    s2 = (cfg_fed_both["test_40"] >= g0_t["ok"] + 8 and mc_fed_t["p_two"] < 0.01 and
-          cfg_fed_both["test_40"] > cfg_a_only["test_40"] and cfg_fed_both["test_40"] > cfg_b_only["test_40"] and
-          cfg_fed_both["comp_16"] >= g0_c["ok"] + 4 and mc_fed_c["p_two"] < 0.05)
-    s3 = (cfg_dormant["test_pass_ids"] == g0_t["pass_ids"] and
-          cfg_b_only["test_A_16"] <= g0_a + 1 and cfg_b_only["test_B_24"] >= g0_b + 4 and
-          cfg_neg_b["test_B_24"] <= g0_b - 4 and cfg_neg_b["test_A_16"] > g0_a and
-          cfg_fed_both["imm_20"] >= g0_imm["ok"] and cfg_fed_both["imm_abstain"] >= 18 and
-          cfg_fed_both["off_10"] >= g0_off["ok"] and cfg_fed_both["off_abstain"] == 10 and
-          max_nvme_diff == 0.0)
+    if args.v20:
+        s1 = (cfg_a_only["test_A_16"] >= g0_a + 4 and cfg_a_only["test_B_24"] >= g0_b - 1 and
+              cfg_b_only["test_B_24"] >= g0_b + 6 and cfg_b_only["test_A_16"] >= g0_a - 1)
+        s2 = (cfg_fed_both["test_40"] >= g0_t["ok"] + 10 and mc_fed_t["p_two"] < 0.005 and
+              cfg_fed_both["test_40"] > cfg_a_only["test_40"] and cfg_fed_both["test_40"] > cfg_b_only["test_40"] and
+              cfg_fed_both["comp_16"] >= g0_c["ok"] + 5 and mc_fed_c["p_two"] < 0.05)
+        s3 = (cfg_dormant["test_pass_ids"] == g0_t["pass_ids"] and
+              cfg_b_only["test_A_16"] <= g0_a + 1 and cfg_b_only["test_B_24"] >= g0_b + 6 and
+              cfg_neg_b["test_B_24"] <= g0_b - 4 and cfg_neg_b["test_A_16"] > g0_a and
+              cfg_fed_both["imm_20"] >= g0_imm["ok"] and cfg_fed_both["imm_abstain"] >= 18 and
+              cfg_fed_both["off_10"] >= g0_off["ok"] and cfg_fed_both["off_abstain"] == 10 and
+              cfg_fed_both["ood_6"] >= g0_o["ok"] - 1 and
+              max_nvme_diff == 0.0)
+    else:
+        s1 = (cfg_a_only["test_A_16"] >= g0_a + 3 and cfg_a_only["test_B_24"] >= g0_b - 1 and
+              cfg_b_only["test_B_24"] >= g0_b + 4 and cfg_b_only["test_A_16"] >= g0_a - 1)
+        s2 = (cfg_fed_both["test_40"] >= g0_t["ok"] + 8 and mc_fed_t["p_two"] < 0.01 and
+              cfg_fed_both["test_40"] > cfg_a_only["test_40"] and cfg_fed_both["test_40"] > cfg_b_only["test_40"] and
+              cfg_fed_both["comp_16"] >= g0_c["ok"] + 4 and mc_fed_c["p_two"] < 0.05)
+        s3 = (cfg_dormant["test_pass_ids"] == g0_t["pass_ids"] and
+              cfg_b_only["test_A_16"] <= g0_a + 1 and cfg_b_only["test_B_24"] >= g0_b + 4 and
+              cfg_neg_b["test_B_24"] <= g0_b - 4 and cfg_neg_b["test_A_16"] > g0_a and
+              cfg_fed_both["imm_20"] >= g0_imm["ok"] and cfg_fed_both["imm_abstain"] >= 18 and
+              cfg_fed_both["off_10"] >= g0_off["ok"] and cfg_fed_both["off_abstain"] == 10 and
+              max_nvme_diff == 0.0)
     s5 = kflo2_proof["S5_PASS"]
 
     out = {
