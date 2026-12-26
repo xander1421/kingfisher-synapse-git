@@ -475,7 +475,9 @@ def main() -> None:
     bg_states = [extract_router_state(model, tok, p, router_layer) for p in bg_prompts]
     rust_kl_states = [extract_router_state(model, tok, p, router_layer) for p in rust_kl_prompts]
     neg_states = bg_states + rust_kl_states
-    mu_bg = F.normalize(torch.stack(bg_states, dim=0).mean(dim=0), dim=-1)
+    # Exact V17 geometry: center unit sphere on generic Rust repair manifold so shared system-prompt
+    # template direction cancels out (prevents s_neg -> 0.96 / tau > 1.0 gate lock!).
+    mu_bg = F.normalize(torch.stack(rust_kl_states, dim=0).mean(dim=0), dim=-1)
 
     # 4. Evaluate Gen 0 baseline
     gen0_test = eval_tasks_batched(model, tok, device, bm["all_test"], tmpdir, "gen0_t", batch_size=args.batch_size)
@@ -568,7 +570,9 @@ def main() -> None:
             fisher_diag=f_new,
         )
         cand_brick.enable()
-        gv_after = eval_tasks_batched(model, tok, device, gv_tasks, tmpdir, f"gva_c{cyc}", brick_or_router=cand_brick, batch_size=args.batch_size)["ok"]
+        gv_ev = eval_tasks_batched(model, tok, device, gv_tasks, tmpdir, f"gva_c{cyc}", brick_or_router=cand_brick, batch_size=args.batch_size)
+        gv_after = gv_ev["ok"]
+        gv_fired = sum(1 for f, _ in gv_ev["gate_history"] if f)
         prior_gv_after = (
             eval_tasks_batched(model, tok, device, prior_gv_tasks, tmpdir, f"pgva_c{cyc}", brick_or_router=cand_brick, batch_size=args.batch_size)["ok"]
             if prior_gv_tasks
@@ -578,7 +582,7 @@ def main() -> None:
         min_prior_ok = max(0, prior_gv_before - 1)
         admitted = (gv_after >= gv_before) and (prior_gv_after >= min_prior_ok) and (imm_chk["ok"] >= gen0_imm["ok"])
         print(
-            f"  [Gate C{cyc}] admitted={admitted} GV={gv_before}->{gv_after}/{len(gv_tasks)} "
+            f"  [Gate C{cyc}] admitted={admitted} GV={gv_before}->{gv_after}/{len(gv_tasks)} (fired={gv_fired}/{len(gv_tasks)} tau={float(cand_taus.mean()):.3f}) "
             f"PRIOR_GV={prior_gv_before}->{prior_gv_after}/{len(prior_gv_tasks)} "
             f"IMM={imm_chk['ok']}/20 (abstain={imm_chk['abstain']}/20) train_wall={t_stats['wall_s']}s rkl={t_stats['rust_kl_last']} keys={len(cand_pos_states)}",
             flush=True,
