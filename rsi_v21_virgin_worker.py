@@ -290,11 +290,8 @@ def main() -> None:
         admitted = (gv_after_ev["ok"] >= gv_before) and (prior_after >= prior_before - 1) and (imm_ev["ok"] >= g0_imm["ok"])
         if admitted:
             pos_states_all = cand_pos
-            if fisher_accum is None:
-                fisher_accum = {k: v.clone() for k, v in cur_fisher.items()}
-            else:
-                for k in fisher_accum:
-                    fisher_accum[k] = 0.7 * fisher_accum[k] + cur_fisher[k]
+            # `train_online_ewc_scaled` already decays & accumulates `0.9 * fisher_prev + F_cur`
+            fisher_accum = {k: v.clone() for k, v in cur_fisher.items()}
             cand_brick.fisher_diag = fisher_accum
             brick = cand_brick
         else:

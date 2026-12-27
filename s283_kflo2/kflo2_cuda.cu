@@ -80,8 +80,8 @@ __global__ void k_lora_stage2_accum(
     for (uint32_t r = 0; r < R; ++r) {
         acc += (__int128)tmp_r[r] * (__int128)B[(size_t)r * O + o];
     }
-    __int128 scaled = acc * (__int128)scale_num * (__int128)sign;
-    accum_q24[o] += rshift_odd_i128(scaled, total_shift);
+    int64_t delta = mul_rshift_odd_i128(acc, scale_num, sign, total_shift);
+    accum_q24[o] = kflo2_sat_add_i64_sym(accum_q24[o], delta);
 }
 
 __global__ void k_clamp_out(const int64_t * __restrict__ accum_q24, int32_t * __restrict__ out_q24, uint32_t O) {
@@ -89,7 +89,7 @@ __global__ void k_clamp_out(const int64_t * __restrict__ accum_q24, int32_t * __
     if (o >= O) return;
     int64_t v = accum_q24[o];
     if (v > INT32_MAX) v = INT32_MAX;
-    if (v < INT32_MIN) v = INT32_MIN;
+    if (v < -INT32_MAX) v = -INT32_MAX;
     out_q24[o] = (int32_t)v;
 }
 
@@ -128,12 +128,9 @@ int main(int argc, char **argv) {
     int32_t signs[KFLO2_MAX_BRICKS];
     for (uint32_t b = 0; b < hdr.n_bricks; ++b) signs[b] = descs[b].sign;
     if (argc >= 5 && argv[4][0] != '\0') {
-        const char *p = argv[4];
-        for (uint32_t b = 0; b < hdr.n_bricks && *p; ++b) {
-            long sv = strtol(p, (char **)&p, 10);
-            if (sv < -1 || sv > 1) { fprintf(stderr, "REFUSING: invalid sign override %ld\n", sv); return 2; }
-            signs[b] = (int32_t)sv;
-            if (*p == ',') ++p;
+        if (kflo2_parse_sign_csv(argv[4], hdr.n_bricks, signs) != 0) {
+            fprintf(stderr, "REFUSING: invalid sign override CSV '%s'\n", argv[4]);
+            return 2;
         }
     }
 
@@ -172,19 +169,22 @@ int main(int argc, char **argv) {
         CUDA_OK(cudaMalloc(&d_xi64, (size_t)I * sizeof(int64_t)));
         CUDA_OK(cudaMemcpy(d_xi64, in_raw + (size_t)2 * (size_t)H * sizeof(int32_t), (size_t)I * sizeof(int64_t), cudaMemcpyHostToDevice));
         k_compute_x_shift_and_rescale<<<1, 1>>>(d_xi64, I, d_x, d_xshift);
+        CUDA_OK(cudaGetLastError());
         CUDA_OK(cudaMemcpy(&x_shift, d_xshift, sizeof(int32_t), cudaMemcpyDeviceToHost));
     } else {
         CUDA_OK(cudaMemcpy(d_x, mu_q24 + H, (size_t)I * sizeof(int32_t), cudaMemcpyHostToDevice));
     }
     CUDA_OK(cudaMemset(d_accum, 0, (size_t)O * sizeof(int64_t)));
     k_normalize_q24<<<1, 1>>>(d_u, d_mu, H, d_z);
+    CUDA_OK(cudaGetLastError());
 
     for (uint32_t b = 0; b < hdr.n_bricks; ++b) {
         const Kflo2BrickDesc *bd = &descs[b];
         CUDA_OK(cudaMemcpy(d_keys, body + bd->off_keys, (size_t)bd->n_keys * H * sizeof(int32_t), cudaMemcpyHostToDevice));
         CUDA_OK(cudaMemcpy(d_taus, body + bd->off_taus, (size_t)bd->n_keys * sizeof(int32_t), cudaMemcpyHostToDevice));
         k_eval_gate_q24<<<1, 1>>>(d_z, d_keys, d_taus, bd->n_keys, H, d_margin);
-        int32_t margin_q24 = INT32_MIN;
+        CUDA_OK(cudaGetLastError());
+        int32_t margin_q24 = -INT32_MAX;
         CUDA_OK(cudaMemcpy(&margin_q24, d_margin, sizeof(int32_t), cudaMemcpyDeviceToHost));
         int fired = (signs[b] != 0 && margin_q24 > 0);
         printf("  brick[%u] sign=%d margin_q24=%d fired=%d\n", b, signs[b], margin_q24, fired);
@@ -193,11 +193,14 @@ int main(int argc, char **argv) {
         CUDA_OK(cudaMemcpy(d_A, body + bd->off_a, (size_t)I * R * sizeof(int32_t), cudaMemcpyHostToDevice));
         CUDA_OK(cudaMemcpy(d_B, body + bd->off_b, (size_t)R * O * sizeof(int32_t), cudaMemcpyHostToDevice));
         k_lora_stage1<<<(R + 63) / 64, 64>>>(d_x, d_A, d_tmp_r, I, R, bd->qa);
+        CUDA_OK(cudaGetLastError());
         k_lora_stage2_accum<<<(O + 255) / 256, 256>>>(
             d_tmp_r, d_B, d_accum, R, O, bd->scale_num, signs[b], bd->qb + (int)hdr.scale_shift - x_shift
         );
+        CUDA_OK(cudaGetLastError());
     }
     k_clamp_out<<<(O + 255) / 256, 256>>>(d_accum, d_out, O);
+    CUDA_OK(cudaGetLastError());
     CUDA_OK(cudaDeviceSynchronize());
 
     int32_t *out_q24 = (int32_t *)malloc((size_t)O * sizeof(int32_t));
@@ -213,7 +216,10 @@ int main(int argc, char **argv) {
     sha256_bytes((const uint8_t *)out_q24, (size_t)O * sizeof(int32_t), out_dig);
     printf("OUT_SHA256=");
     for (int i = 0; i < 32; ++i) printf("%02x", out_dig[i]);
-    printf(" qx=%d out[0..3]=[%d,%d,%d,%d]\n", KFLO2_Q24_SHIFT - x_shift, out_q24[0], out_q24[1], out_q24[2], out_q24[3]);
+    uint32_t n_preview = (O < 4u) ? O : 4u;
+    printf(" qx=%d out[0..%u]=[", KFLO2_Q24_SHIFT - x_shift, n_preview ? n_preview - 1u : 0u);
+    for (uint32_t i = 0; i < n_preview; ++i) printf("%s%d", i ? "," : "", out_q24[i]);
+    printf("]\n");
 
     if (d_xi64) cudaFree(d_xi64);
     cudaFree(d_u); cudaFree(d_mu); cudaFree(d_z); cudaFree(d_keys); cudaFree(d_taus); cudaFree(d_margin); cudaFree(d_xshift);

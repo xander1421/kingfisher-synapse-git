@@ -1,24 +1,44 @@
 {
-  "git_rev_base": "b925e38",
+  "audit_mode": "strict_integer_allowlist_v2",
+  "git_rev_base": "83546cb",
   "kf_linux_x86_64_execute_zero_fp": {
-    "total_insns": 1460,
-    "unique_mnemonics": 68,
+    "matched_symbols": 2,
+    "total_insns": 1545,
+    "unique_mnemonics": 65,
     "fp_arith_ops": 0,
-    "fp_hits": []
+    "zero_idiom_xorps": 2,
+    "disallowed_ops": []
+  },
+  "kf_linux_x86_64_kflo2_and_sha256_all": {
+    "matched_symbols": 31,
+    "total_insns": 8215,
+    "unique_mnemonics": 97,
+    "fp_arith_ops": 0,
+    "zero_idiom_xorps": 3,
+    "disallowed_ops": []
   },
   "kf_mcp_linux_x86_64_execute_zero_fp": {
-    "total_insns": 1460,
-    "unique_mnemonics": 68,
+    "matched_symbols": 2,
+    "total_insns": 1545,
+    "unique_mnemonics": 65,
     "fp_arith_ops": 0,
-    "fp_hits": []
+    "zero_idiom_xorps": 2,
+    "disallowed_ops": []
   },
   "kflo2_cpu_linux_x86_64": {
-    "total_insns": 1765,
-    "unique_mnemonics": 88,
+    "matched_symbols": "full_binary",
+    "total_insns": 1980,
+    "unique_mnemonics": 89,
     "fp_arith_ops": 0,
-    "fp_hits": []
+    "zero_idiom_xorps": 0,
+    "disallowed_ops": []
   },
   "kflo2_cuda_sm89_sass": {
+    "elf_archs": [
+      "sm_89"
+    ],
+    "expected_arch": "sm_89",
+    "arch_verified": true,
     "kernels": [
       "_Z11k_clamp_outPKlPij",
       "_Z19k_lora_stage2_accumPKlPKiPljjlii",
@@ -28,27 +48,45 @@
       "_Z29k_compute_x_shift_and_rescalePKljPiS1_"
     ],
     "num_kernels": 6,
-    "total_sass_insns": 3424,
-    "unique_sass_opcodes": 71,
+    "total_sass_insns": 3704,
+    "unique_sass_opcodes": 73,
     "fp_arith_ops": 0,
-    "fp_hits": []
+    "disallowed_ops": []
   },
   "kflo2_arm64": {
-    "total_insns": 2009,
-    "unique_mnemonics": 90,
+    "total_insns": 2176,
+    "unique_mnemonics": 92,
     "fp_arith_ops": 0,
-    "fmov_lane_moves": 7
+    "fmov_lane_moves": 7,
+    "fmov_operands_verified": [
+      "w8, s1",
+      "w9, s0",
+      "x9, d0",
+      "x25, d2",
+      "x30, d0",
+      "x8, d0",
+      "x10, d0"
+    ],
+    "disallowed_ops": []
   },
   "kf_arm64_execute_zero_fp": {
-    "total_insns": 1083,
-    "unique_mnemonics": 72,
+    "total_insns": 1158,
+    "unique_mnemonics": 71,
     "fp_arith_ops": 0,
-    "fmov_lane_moves": 1
+    "fmov_lane_moves": 1,
+    "fmov_operands_verified": [
+      "x13, d0"
+    ],
+    "disallowed_ops": []
   },
   "kf_mcp_arm64_execute_zero_fp": {
-    "total_insns": 1083,
-    "unique_mnemonics": 72,
+    "total_insns": 1158,
+    "unique_mnemonics": 71,
     "fp_arith_ops": 0,
-    "fmov_lane_moves": 1
+    "fmov_lane_moves": 1,
+    "fmov_operands_verified": [
+      "x13, d0"
+    ],
+    "disallowed_ops": []
   }
 }

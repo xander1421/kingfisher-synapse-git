@@ -6,17 +6,17 @@
   <string>com.kingfisher.serve</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/victorianikolenko/synapse-git/kf-rs/target/release/kf</string>
+    <string>/Users/YOUR_USER/synapse-git/kf-rs/target/release/kf</string>
     <string>serve</string>
     <string>--config</string>
-    <string>/Users/victorianikolenko/synapse-git/kf.mac.toml</string>
+    <string>/Users/YOUR_USER/synapse-git/kf.mac.toml</string>
     <string>--host</string>
     <string>127.0.0.1</string>
     <string>--port</string>
     <string>8765</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>/Users/victorianikolenko/synapse-git</string>
+  <string>/Users/YOUR_USER/synapse-git</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PYTORCH_MPS_HIGH_WATERMARK_RATIO</key>
@@ -24,12 +24,12 @@
     <key>PYTORCH_MPS_LOW_WATERMARK_RATIO</key>
     <string>0.55</string>
     <key>KF_HOME</key>
-    <string>/Users/victorianikolenko/synapse-git</string>
+    <string>/Users/YOUR_USER/synapse-git</string>
   </dict>
   <key>RunAtLoad</key>
   <false/>
   <key>KeepAlive</key>
-  <false/>
+  <true/>
   <key>StandardOutPath</key>
   <string>/tmp/kingfisher-serve.out.log</string>
   <key>StandardErrorPath</key>

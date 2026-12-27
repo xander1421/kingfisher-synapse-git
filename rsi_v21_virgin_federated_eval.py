@@ -73,8 +73,9 @@ def run_all51_s283_kflo2_3way_proof(
         "cuobjdump -sass s283_kflo2/kflo2_cuda | grep -E '\\b(FADD|FMUL|FFMA|FSETP|FSEL|FMNMX|DADD|DMUL|DFMA|I2F|F2I|MUFU)\\b' | wc -l",
         shell=True, cwd="/home/alex/synapse-git", text=True,
     ).strip())
+    mac_kflo_bin = os.environ.get("KF_MAC_KFLO_BIN", "$HOME/synapse-git/s283_kflo2/kflo2_arm64")
     fp_arm64 = int(subprocess.check_output(
-        ["ssh", "-o", "BatchMode=yes", mac_host, "otool -tv /Users/victorianikolenko/synapse-git/s283_kflo2_sync/kflo2_arm64 | grep -E '\\b(fadd|fmul|fdiv|fsub|fsqrt|scvtf|fcvtzs)\\b' | wc -l"],
+        ["ssh", "-o", "BatchMode=yes", mac_host, f"otool -tv {mac_kflo_bin} | grep -E '\\b(fadd|fmul|fdiv|fsub|fsqrt|scvtf|fcvtzs)\\b' | wc -l"],
         text=True,
     ).strip())
     print(f"  [KFLO2 binary FP-op counts] x86={fp_x86} cuda_sass={fp_cuda} arm64={fp_arm64}", flush=True)
@@ -134,7 +135,7 @@ def run_all51_s283_kflo2_3way_proof(
         (pack_dir / f"{pk}.in").write_bytes(u_bytes + mu_bytes + to_i32(cap_x[pk]).tobytes())
 
     # Sync all 51 .kflo2 + .in files to Mac M4 Pro in ONE rsync call!
-    remote_dir = "/Users/victorianikolenko/synapse-git/s283_kflo2_sync/kflo51"
+    remote_dir = "/tmp/kf_v21_kflo51"
     subprocess.run(["ssh", "-o", "BatchMode=yes", mac_host, f"rm -rf {remote_dir} && mkdir -p {remote_dir}"], check=True)
     subprocess.run(["rsync", "-az", f"{pack_dir}/", f"{mac_host}:{remote_dir}/"], check=True)
 
@@ -153,7 +154,7 @@ def run_all51_s283_kflo2_3way_proof(
         "for pk in " + " ".join(proj_keys) + "; do "
         "  for m in active_both:1,1 active_A_only:1,0 active_B_only:0,1 dormant_both:0,0 negmem_B:1,-1 negmem_both:-1,-1; do "
         "    mn=${m%%:*}; sg=${m#*:}; "
-        "    /Users/victorianikolenko/synapse-git/s283_kflo2_sync/kflo2_arm64 ${pk}.kflo2 ${pk}.in mac_${pk}_${mn}.bin ${sg} >/dev/null || exit 3; "
+        f"    {mac_kflo_bin} ${{pk}}.kflo2 ${{pk}}.in mac_${{pk}}_${{mn}}.bin ${{sg}} >/dev/null || exit 3; "
         "  done; "
         "done"
     )
@@ -231,7 +232,7 @@ def run_all51_s283_kflo2_3way_proof(
         r2 = subprocess.run([str(kflo_dir / "kflo2_cuda"), str(tp), str(in0), str(tmpdir / f"{tag}_2.bin")], capture_output=True).returncode
         r3 = subprocess.run(
             ["ssh", "-o", "BatchMode=yes", mac_host,
-             f"/Users/victorianikolenko/synapse-git/s283_kflo2_sync/kflo2_arm64 {remote_dir}/{tp.name} {remote_dir}/{in0.name} {remote_dir}/{tag}_3.bin"],
+             f"{mac_kflo_bin} {remote_dir}/{tp.name} {remote_dir}/{in0.name} {remote_dir}/{tag}_3.bin"],
             capture_output=True,
         ).returncode
         return (r1 == 2 and r2 == 2 and r3 == 2)

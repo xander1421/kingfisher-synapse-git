@@ -8,6 +8,54 @@ pub mod toml_cfg;
 mod tests {
     use super::*;
 
+    fn mk_kflo2_file(
+        h: u32,
+        i_dim: u32,
+        o_dim: u32,
+        r_dim: u32,
+        scale_shift: u32,
+        bricks: &[(i32, i64, i32, i32, Vec<i32>, Vec<i32>, Vec<i32>, Vec<i32>)],
+    ) -> Vec<u8> {
+        let mut body = Vec::new();
+        let mut table = Vec::new();
+        for (sign, scale_num, qa, qb, keys, taus, a, b) in bricks {
+            let off_keys = body.len() as u64;
+            for &x in keys { body.extend_from_slice(&x.to_le_bytes()); }
+            let off_taus = body.len() as u64;
+            for &x in taus { body.extend_from_slice(&x.to_le_bytes()); }
+            let off_a = body.len() as u64;
+            for &x in a { body.extend_from_slice(&x.to_le_bytes()); }
+            let off_b = body.len() as u64;
+            for &x in b { body.extend_from_slice(&x.to_le_bytes()); }
+
+            table.extend_from_slice(&(taus.len() as u32).to_le_bytes());
+            table.extend_from_slice(&sign.to_le_bytes());
+            table.extend_from_slice(&scale_num.to_le_bytes());
+            table.extend_from_slice(&qa.to_le_bytes());
+            table.extend_from_slice(&qb.to_le_bytes());
+            table.extend_from_slice(&off_keys.to_le_bytes());
+            table.extend_from_slice(&off_taus.to_le_bytes());
+            table.extend_from_slice(&off_a.to_le_bytes());
+            table.extend_from_slice(&off_b.to_le_bytes());
+        }
+        let mut payload = table;
+        payload.extend_from_slice(&body);
+        let mut hdr = Vec::new();
+        hdr.extend_from_slice(b"KFL2");
+        hdr.extend_from_slice(&2u32.to_le_bytes());
+        hdr.extend_from_slice(&(bricks.len() as u32).to_le_bytes());
+        hdr.extend_from_slice(&h.to_le_bytes());
+        hdr.extend_from_slice(&o_dim.to_le_bytes());
+        hdr.extend_from_slice(&r_dim.to_le_bytes());
+        hdr.extend_from_slice(&scale_shift.to_le_bytes());
+        hdr.extend_from_slice(&i_dim.to_le_bytes());
+        let dig = sha256::sha256_two(&hdr, &payload);
+        hdr.extend_from_slice(&dig);
+        let mut raw = hdr;
+        raw.extend_from_slice(&payload);
+        raw
+    }
+
     #[test]
     fn test_sha256_fips_vectors() {
         assert_eq!(
@@ -34,112 +82,61 @@ mod tests {
 
     #[test]
     fn test_json_dos_guards_and_surrogates() {
-        // C3: deep nesting rejected without stack overflow
         let deep = "[".repeat(120) + &"]".repeat(120);
         assert!(json::parse_json(&deep).is_err());
 
-        // C3: 256 KB string parses in O(N) time
         let big = format!("\"{}\"", "a".repeat(256 * 1024));
         let t0 = std::time::Instant::now();
         let v = json::parse_json(&big).unwrap();
         assert_eq!(v.as_str().unwrap().len(), 256 * 1024);
         assert!(t0.elapsed().as_millis() < 250);
 
-        // L3: UTF-16 surrogate pair decodes cleanly
         let sur = json::parse_json(r#""\uD83D\uDE80""#).unwrap();
         assert_eq!(sur.as_str().unwrap(), "\u{1F680}");
-
-        // R1: Multi-byte UTF-8 inside \uXXXX returns Err instead of panicking on char boundary
         assert!(json::parse_json("{\"a\":\"\\u123\u{00E9}\"}").is_err());
     }
 
     #[test]
-    fn test_security_guards_ssh_and_origin() {
-        // C1: SSH option & shell injection rejected
+    fn test_security_guards_ssh_origin_and_toml() {
         assert!(kflo2::validate_ssh_host("-oProxyCommand=id").is_err());
         assert!(kflo2::validate_ssh_host("macbox;rm -rf /").is_err());
         assert!(kflo2::validate_ssh_host("macbox").is_ok());
 
-        // C1: Non-loopback Origin / Host rejected
-        let evil_req = http_ipc::HttpReq {
+        let mk_req = |host: &str, origin: &str, ct: Option<&str>| http_ipc::HttpReq {
             method: "POST".into(), path: "/bricks/sign".into(), query: String::new(),
-            host: Some("127.0.0.1:8765".into()),
-            origin: Some("https://evil.example".into()),
-            body: String::new(),
+            host: Some(host.into()), origin: Some(origin.into()),
+            content_type: ct.map(|s| s.into()), body: String::new(),
         };
-        assert!(!http_ipc::is_loopback_origin_and_host(&evil_req));
-        let ok_req = http_ipc::HttpReq {
-            method: "POST".into(), path: "/bricks/sign".into(), query: String::new(),
-            host: Some("127.0.0.1:8765".into()),
-            origin: Some("http://127.0.0.1:8765".into()),
-            body: String::new(),
-        };
-        assert!(http_ipc::is_loopback_origin_and_host(&ok_req));
+        assert!(!http_ipc::is_loopback_origin_and_host(&mk_req("127.0.0.1:8765", "https://evil.example", Some("application/json"))));
+        assert!(http_ipc::is_loopback_origin_and_host(&mk_req("127.0.0.1:8765", "http://127.0.0.1:8765", Some("application/json"))));
+        assert!(http_ipc::is_loopback_origin_and_host(&mk_req("[::1]:8765", "http://[::1]:8765", Some("application/json"))));
+        // A7-M7: Cross-port localhost CSRF and text/plain POST rejected!
+        assert!(!http_ipc::is_loopback_origin_and_host(&mk_req("127.0.0.1:8765", "http://localhost:19951", Some("application/json"))));
+        assert!(!http_ipc::is_loopback_origin_and_host(&mk_req("127.0.0.1:8765", "http://127.0.0.1:8765", Some("text/plain"))));
+        assert!(!http_ipc::is_loopback_origin_and_host(&mk_req("127.0.0.1:8765", "http://localhost:evil@attacker.com", Some("application/json"))));
+        // A7-M8: --allow-remote still blocks mismatched Origin
+        assert!(!http_ipc::check_origin_and_host(&mk_req("127.0.0.1:8765", "https://evil.example", Some("application/json")), true));
 
-        // R3: IPv6 loopback [::1] accepted; malformed userinfo/port spoof rejected
-        let ipv6_req = http_ipc::HttpReq {
-            method: "GET".into(), path: "/health".into(), query: String::new(),
-            host: Some("[::1]:8765".into()),
-            origin: Some("http://[::1]:8765".into()),
-            body: String::new(),
-        };
-        assert!(http_ipc::is_loopback_origin_and_host(&ipv6_req));
-        let spoof_req = http_ipc::HttpReq {
-            method: "POST".into(), path: "/bricks/sign".into(), query: String::new(),
-            host: Some("127.0.0.1:8765".into()),
-            origin: Some("http://localhost:evil@attacker.com".into()),
-            body: String::new(),
-        };
-        assert!(!http_ipc::is_loopback_origin_and_host(&spoof_req));
+        // A7-H2 & M3: python_bin, unknown keys, and float sign rejected in kf.toml
+        let tmp = std::env::temp_dir().join(format!("kf_toml_test_{}.toml", std::process::id()));
+        std::fs::write(&tmp, "[anchor]\npython_bin = \"./evil.sh\"\n").unwrap();
+        assert!(toml_cfg::load_kf_toml(&tmp).is_err());
+        std::fs::write(&tmp, "[[bricks]]\nname = \"a\"\npath = \"a.kfbrick\"\nsign = -1.0\n").unwrap();
+        assert!(toml_cfg::load_kf_toml(&tmp).is_err());
+        std::fs::write(&tmp, "[[bricks]]\nname = \"a\"\npath = \"a.kfbrick\"\nsha265 = \"deadbeef\"\n").unwrap();
+        assert!(toml_cfg::load_kf_toml(&tmp).is_err());
+        let _ = std::fs::remove_file(&tmp);
     }
 
     #[test]
     fn test_kflo2_dynamic_qx_odd_symmetry_and_tamper() {
-        // Build a minimal valid 1-brick KFL2 binary (H=2, I=2, O=2, R=1, scale_shift=20)
-        let (h, i_dim, o_dim, r_dim, scale_shift) = (2u32, 2u32, 2u32, 1u32, 20u32);
         let q24 = 1i32 << 24;
-        let mut body = Vec::new();
-        let off_keys = body.len() as u64;
-        body.extend_from_slice(&q24.to_le_bytes());
-        body.extend_from_slice(&0i32.to_le_bytes());
-        let off_taus = body.len() as u64;
-        body.extend_from_slice(&(q24 / 2).to_le_bytes());
-        let off_a = body.len() as u64;
-        body.extend_from_slice(&(1i32 << 15).to_le_bytes());
-        body.extend_from_slice(&(1i32 << 14).to_le_bytes());
-        let off_b = body.len() as u64;
-        body.extend_from_slice(&(1i32 << 15).to_le_bytes());
-        body.extend_from_slice(&(-(1i32 << 15)).to_le_bytes());
-
-        let mut table = Vec::new();
-        table.extend_from_slice(&1u32.to_le_bytes()); // n_keys
-        table.extend_from_slice(&1i32.to_le_bytes()); // sign
-        table.extend_from_slice(&(2i64 << 20).to_le_bytes()); // scale_num = 2.0
-        table.extend_from_slice(&20i32.to_le_bytes()); // qa
-        table.extend_from_slice(&20i32.to_le_bytes()); // qb
-        table.extend_from_slice(&off_keys.to_le_bytes());
-        table.extend_from_slice(&off_taus.to_le_bytes());
-        table.extend_from_slice(&off_a.to_le_bytes());
-        table.extend_from_slice(&off_b.to_le_bytes());
-
-        let mut payload = table;
-        payload.extend_from_slice(&body);
-        let mut hdr = Vec::new();
-        hdr.extend_from_slice(b"KFL2");
-        hdr.extend_from_slice(&2u32.to_le_bytes());
-        hdr.extend_from_slice(&1u32.to_le_bytes());
-        hdr.extend_from_slice(&h.to_le_bytes());
-        hdr.extend_from_slice(&o_dim.to_le_bytes());
-        hdr.extend_from_slice(&r_dim.to_le_bytes());
-        hdr.extend_from_slice(&scale_shift.to_le_bytes());
-        hdr.extend_from_slice(&i_dim.to_le_bytes());
-        let dig = sha256::sha256_two(&hdr, &payload);
-        hdr.extend_from_slice(&dig);
-        let mut raw = hdr;
-        raw.extend_from_slice(&payload);
-
+        let raw = mk_kflo2_file(
+            2, 2, 2, 1, 20,
+            &[(1, 2i64 << 20, 20, 20, vec![q24, 0], vec![q24 / 2], vec![1 << 15, 1 << 14], vec![1 << 15, -(1 << 15)])],
+        );
         let kf = kflo2::parse_and_verify(&raw).expect("valid kflo2");
-        // Tamper 1 bit in header (byte 24 scale_shift) and 1 bit in payload
+
         let mut bad_h = raw.clone();
         bad_h[24] ^= 1;
         assert!(kflo2::parse_and_verify(&bad_h).is_err());
@@ -147,12 +144,11 @@ mod tests {
         *bad_p.last_mut().unwrap() ^= 1;
         assert!(kflo2::parse_and_verify(&bad_p).is_err());
 
-        // Outlier input x = [+239.0, -137.0] in Q24 int64 -> triggers dynamic qx = 22 (x_shift = 2; safe margin <= 2^30)
         let mut in_raw = Vec::new();
         in_raw.extend_from_slice(&q24.to_le_bytes());
-        in_raw.extend_from_slice(&0i32.to_le_bytes()); // u
         in_raw.extend_from_slice(&0i32.to_le_bytes());
-        in_raw.extend_from_slice(&0i32.to_le_bytes()); // mu
+        in_raw.extend_from_slice(&0i32.to_le_bytes());
+        in_raw.extend_from_slice(&0i32.to_le_bytes());
         in_raw.extend_from_slice(&(239i64 << 24).to_le_bytes());
         in_raw.extend_from_slice(&(-137i64 << 24).to_le_bytes());
 
@@ -182,5 +178,37 @@ mod tests {
             let y1 = i32::from_le_bytes(r_ext.out_bytes[4..8].try_into().unwrap());
             assert!(y0 > 0 && y1 < 0, "int32 wrap sign flip on extreme={extreme}: y0={y0}, y1={y1}");
         }
+    }
+
+    #[test]
+    fn test_kflo2_adversarial_bounds_saturation_and_gate_margin() {
+        // A1-HIGH-2: unbounded scale_num (> 2^32) must be rejected by parse_and_verify!
+        let bad_scale = mk_kflo2_file(
+            1, 1, 1, 1, 0,
+            &[(1, 1i64 << 60, 0, 0, vec![1 << 24], vec![0], vec![1], vec![1])],
+        );
+        assert!(kflo2::parse_and_verify(&bad_scale).is_err());
+
+        // A1-MEDIUM-3 & MEDIUM-6: O=1, tau=i32::MIN gate margin (no int32 overflow!) + symmetric saturation +-i32::MAX
+        let sat_raw = mk_kflo2_file(
+            1, 1, 1, 1, 0,
+            &[
+                (1, 1i64 << 32, 0, 0, vec![i32::MAX], vec![i32::MIN], vec![i32::MAX], vec![i32::MAX]),
+                (1, 1i64 << 32, 0, 0, vec![i32::MAX], vec![i32::MIN], vec![i32::MAX], vec![i32::MAX]),
+            ],
+        );
+        let kf = kflo2::parse_and_verify(&sat_raw).expect("valid saturated kflo2");
+        let mut in_raw = Vec::new();
+        in_raw.extend_from_slice(&(1i32 << 24).to_le_bytes()); // u
+        in_raw.extend_from_slice(&0i32.to_le_bytes());         // mu
+        in_raw.extend_from_slice(&i64::MAX.to_le_bytes());     // x_i64
+        let r_pos = kflo2::execute_zero_fp(&kf, &in_raw, Some(&[1, 1])).unwrap();
+        let r_neg = kflo2::execute_zero_fp(&kf, &in_raw, Some(&[-1, -1])).unwrap();
+        assert!(r_pos.margins[0].2 && r_pos.margins[1].2, "gate must fire without int32 overflow");
+        let y_pos = i32::from_le_bytes(r_pos.out_bytes[0..4].try_into().unwrap());
+        let y_neg = i32::from_le_bytes(r_neg.out_bytes[0..4].try_into().unwrap());
+        assert_eq!(y_pos, i32::MAX);
+        assert_eq!(y_neg, -i32::MAX);
+        assert_eq!(y_neg as i64, -(y_pos as i64));
     }
 }

@@ -23,16 +23,16 @@ def qexp(t: torch.Tensor) -> int:
     if m == 0.0:
         return 0
     q = 0
-    while m * (2.0 ** q) < TARGET_MAX:
+    while m * (2.0 ** q) < TARGET_MAX and q < 48:
         q += 1
-    while m * (2.0 ** q) > TARGET_MAX:
+    while m * (2.0 ** q) > TARGET_MAX and q > -32:
         q -= 1
-    return q
+    return max(-32, min(48, q))
 
 
 def to_q24_i32(t: torch.Tensor) -> np.ndarray:
     arr = np.rint(t.detach().cpu().double().numpy() * Q24)
-    return np.clip(arr, -(1 << 31), (1 << 31) - 1).astype("<i4")
+    return np.clip(arr, -((1 << 31) - 1), (1 << 31) - 1).astype("<i4")
 
 
 def pack_bricks(out_path: Path, layer_proj_key: str, brick_paths: list[Path]) -> None:
@@ -56,6 +56,8 @@ def pack_bricks(out_path: Path, layer_proj_key: str, brick_paths: list[Path]) ->
         alpha = float(pl["alpha"])
         scale = alpha / float(rank)
         scale_num = int(round(scale * (1 << SCALE_SHIFT)))
+        if abs(scale_num) > (1 << 32):
+            raise ValueError(f"scale_num={scale_num} exceeds parser bound +-2^32")
 
         if H is None:
             H = int(keys.shape[1])

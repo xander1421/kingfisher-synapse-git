@@ -1,7 +1,7 @@
 {
   "ok": true,
   "brick_name": "domain_d_traits_lifetimes",
-  "path": "/Users/victorianikolenko/synapse-git/bricks/brick_D_traits_lifetimes_mac_mps.kfbrick",
+  "path": "bricks/brick_D_traits_lifetimes_mac_mps.kfbrick",
   "sha256": "4ef0eba942f07de3c064e65ac2cc38c494af583f74183e06fded379c7724a608",
   "size_bytes": 60311918,
   "source_host": "darwin_arm64_mps",

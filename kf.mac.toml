@@ -1,8 +1,9 @@
-# Kingfisher Synapse-Git project manifest for Apple Silicon Metal MPS (`macbox`)
+# Kingfisher Synapse-Git project manifest for Apple Silicon Metal MPS
 
 [anchor]
 model_id = "Qwen/Qwen3-4B"
-model_path = "/Users/victorianikolenko/.cache/huggingface/hub/models--Qwen--Qwen3-4B/snapshots/1cfa9a7208912126459214e8b04321603b3df60c"
+# Leave model_path empty to resolve Qwen/Qwen3-4B from your local HuggingFace cache (or override via KF_MODEL_PATH).
+model_path = ""
 device = "mps"
 gate_mode = "mean"
 window_size = 48

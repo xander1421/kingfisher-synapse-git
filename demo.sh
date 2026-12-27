@@ -47,12 +47,19 @@ if [[ ! -x "$KF" || ! -x "$KFMCP" ]]; then
   (cd "$REPO_DIR/kf-rs" && cargo build --release)
 fi
 
-if [[ -x "$REPO_DIR/.venv/bin/python3" ]]; then
+if [[ -n "${KF_PYTHON:-}" && -x "${KF_PYTHON}" ]]; then
+  PY="${KF_PYTHON}"
+elif [[ -x "$REPO_DIR/.venv/bin/python3" ]]; then
   PY="$REPO_DIR/.venv/bin/python3"
-elif [[ -x "/home/alex/Projects/2ndme/.venv/bin/python3" ]]; then
-  PY="/home/alex/Projects/2ndme/.venv/bin/python3"
 else
   PY="python3"
+fi
+
+if [[ ! -f "$REPO_DIR/v21_bricks/brick_A_v21_s42_linux_cuda.kfbrick" || ! -f "$REPO_DIR/v21_bricks/brick_B_v21_s42_mac_mps.kfbrick" ]]; then
+  echo "ERROR: Required .kfbrick modules not found in $REPO_DIR/v21_bricks/." >&2
+  echo "Download verified bricks from GitHub Release v1.0.1-paper:" >&2
+  echo "  gh release download v1.0.1-paper --repo xander1421/kingfisher-synapse-git --pattern '*.kfbrick'" >&2
+  exit 2
 fi
 
 export KF_URL="http://127.0.0.1:${PORT}"
@@ -118,9 +125,10 @@ fi
 echo ""
 echo "[5/6] Live 5-tool kf-mcp JSON-RPC 2.0 + single-pass Rust brick firing"
 echo "[6/6] Live zero-FP S283 KFLO v2 cross-ISA memcmp == 0 + outlier qx + tamper proof"
-"$PY" -u - "$KFMCP" "$MAC_HOST" <<'PYEOF'
+"$PY" -u - "$KFMCP" "$MAC_HOST" "$REPO_DIR" <<'PYEOF'
 import json, subprocess, sys, tempfile
 from pathlib import Path
+sys.path.insert(0, sys.argv[3])
 from rsi_v19_scaled_worker import SYS_PROMPT
 from rsi_v21_virgin_worker import load_v21_tasks_v2
 
@@ -162,7 +170,7 @@ print("KFLO2 proof :", json.dumps(ver))
 assert len(gen["active_bricks"]) >= 1, f"no brick fired: {gen}"
 assert ver["ok"] is True
 assert ver["active_non_zero"] is True and int(ver["active_both_l1"]) > 0
-assert ver["modes_passed"] == ver["modes_total"] == 6
+assert ver["modes_passed"] == ver["modes_total"] and ver["modes_total"] >= 6, ver
 assert ver["odd_symmetry"] is True and ver["dormant_zero"] is True
 assert ver["tamper_header_refused"] is True and ver["tamper_payload_refused"] is True
 if mac_host:

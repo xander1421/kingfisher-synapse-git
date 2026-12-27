@@ -3,10 +3,13 @@
 
 Guarantees NON-VACUOUS execution of BOTH Brick A (Linux CUDA) and Brick B (Mac Metal MPS):
 asserts fire_a == True, fire_b == True, l1_A_only > 0, l1_B_only > 0, l1_both > 0, and
-306/306 exact byte equality across Rust std, Linux x86-64 C, ON-GPU CUDA, and Mac ARM64.
+306/306 exact byte equality across Rust std, Linux x86-64 C, ON-GPU CUDA (SM_89), and Mac ARM64,
+plus 4-way 1-bit header and payload tamper refusal (rc = 2) on all 51 projections.
 """
+import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -19,14 +22,9 @@ sys.path.insert(0, str(ROOT))
 from s283_kflo2.pack_kfbrick_to_kflo2 import pack_bricks, to_q24_i32
 
 
-def main() -> None:
-    out_json = ROOT / "paper" / "data" / "kflo2_all51_4way_verified.json"
-    out_json.parent.mkdir(parents=True, exist_ok=True)
-
-    # Capture all 51 real Qwen/Qwen3-4B activations on Mac MPS using exact V21 dual-firing prompt v21_comp_04_a04_b04
-    # (uses exact tail_strip = DEFAULT_PROMPT_TAIL_STRIP = 12 from kfbrick_scaled.py)
-    remote_py = r"""
-import hashlib, json, tempfile, torch
+def capture_activations_mac(mac_host: str, mac_repo: str, model_path: str) -> dict:
+    remote_py = f"""
+import hashlib, json, os, tempfile, torch
 import torch.nn.functional as F
 from pathlib import Path
 from kfbrick_scaled import load_scaled_model, get_decoder_layers, DEFAULT_PROMPT_TAIL_STRIP
@@ -35,7 +33,7 @@ from rsi_v19_scaled_worker import build_task_prompt
 from rsi_tasks import concise_rustc_diag
 from sandbox_v2 import compile_and_run_verified_v2
 
-MODEL = "/Users/victorianikolenko/.cache/huggingface/hub/models--Qwen--Qwen3-4B/snapshots/1cfa9a7208912126459214e8b04321603b3df60c"
+MODEL = {model_path!r} or os.environ.get("KF_MODEL_PATH") or "Qwen/Qwen3-4B"
 task = next(t for t in RAW_V21_COMP_2BUG_16 if t["id"] == "v21_comp_04_a04_b04")
 model, tok, device = load_scaled_model(MODEL, "mps")
 with tempfile.TemporaryDirectory() as td:
@@ -44,7 +42,7 @@ prompt = build_task_prompt(tok, task["buggy"], concise_rustc_diag(err_raw))
 
 layers = get_decoder_layers(model)
 cap_u = []
-cap_x = {}
+cap_x = {{}}
 handles = []
 
 def _hk_u(_m, _inp, out):
@@ -57,7 +55,7 @@ def _hk_u(_m, _inp, out):
 handles.append(layers[18].register_forward_hook(_hk_u))
 for li in range(19, 36):
     for pj in ("gate_proj", "up_proj", "down_proj"):
-        key = f"L{li}_{pj}"
+        key = f"L{{li}}_{{pj}}"
         def make_hk(k):
             def _hk(_m, inp, _out):
                 cap_x[k] = inp[0][0, -1].detach().cpu().double()
@@ -71,25 +69,40 @@ with torch.no_grad():
 for h in handles:
     h.remove()
 
-torch.save({
+torch.save({{
     "task_id": task["id"],
+    "capture_host": "darwin_arm64_mps",
     "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
     "tail_strip": DEFAULT_PROMPT_TAIL_STRIP,
     "u": cap_u[0],
     "cap_x": cap_x,
-}, "/tmp/kf_v21_comp04_acts.pt")
+}}, "/tmp/kf_v21_comp04_acts.pt")
 print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), float(cap_x["L35_down_proj"].max()))
 """
     subprocess.run(
-        ["ssh", "-o", "BatchMode=yes", "macbox", "cd /Users/victorianikolenko/synapse-git && .venv/bin/python3 -"],
+        ["ssh", "-o", "BatchMode=yes", "--", mac_host, f"cd {mac_repo} && .venv/bin/python3 -"],
         input=remote_py, text=True, check=True,
     )
     local_acts = Path("/tmp/kf_v21_comp04_acts.pt")
-    subprocess.run(["scp", "-q", "macbox:/tmp/kf_v21_comp04_acts.pt", str(local_acts)], check=True)
-    subprocess.run(["ssh", "-o", "BatchMode=yes", "macbox", "rm -f /tmp/kf_v21_comp04_acts.pt"], check=True)
-
+    subprocess.run(["scp", "-q", "--", f"{mac_host}:/tmp/kf_v21_comp04_acts.pt", str(local_acts)], check=True)
+    subprocess.run(["ssh", "-o", "BatchMode=yes", "--", mac_host, "rm -f /tmp/kf_v21_comp04_acts.pt"], check=True)
     acts = torch.load(local_acts, map_location="cpu", weights_only=True)
     local_acts.unlink(missing_ok=True)
+    return acts
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="All-51-projection 4-way zero-FP KFLO v2 verifier")
+    ap.add_argument("--mac-host", default=os.environ.get("KF_MAC_HOST", "macbox"), help="SSH host for Mac ARM64")
+    ap.add_argument("--mac-repo", default=os.environ.get("KF_MAC_REPO", "$HOME/synapse-git"), help="Repo path on Mac")
+    ap.add_argument("--mac-model-path", default=os.environ.get("KF_MAC_MODEL_PATH", "Qwen/Qwen3-4B"), help="HF model ID or local path on Mac")
+    ap.add_argument("--out", default=str(ROOT / "paper" / "data" / "kflo2_all51_4way_verified.json"))
+    args = ap.parse_args()
+
+    out_json = Path(args.out)
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+
+    acts = capture_activations_mac(args.mac_host, args.mac_repo, args.mac_model_path)
     cap_x = acts["cap_x"]
     u_real = acts["u"].double()
 
@@ -107,7 +120,7 @@ print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), 
     m_a = float(((ka @ z) - ta_v).max().item())
     m_b = float(((kb @ z) - tb_v).max().item())
     fire_a, fire_b = (m_a > 0.0), (m_b > 0.0)
-    print(f"Dual-firing check on {acts['task_id']}: fire_a={fire_a} ({m_a:+.4f}) fire_b={fire_b} ({m_b:+.4f})")
+    print(f"Dual-firing check on {acts['task_id']}: fire_a={fire_a} ({m_a:+.4f}) fire_b={fire_b} ({m_b:+.4f})", flush=True)
     assert fire_a and fire_b, f"BOTH bricks must fire non-vacuously! got fire_a={fire_a}, fire_b={fire_b}"
 
     Q24 = float(1 << 24)
@@ -119,6 +132,8 @@ print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), 
     proj_keys = [f"L{li}_{pj}" for li in range(19, 36) for pj in ("gate_proj", "up_proj", "down_proj")]
 
     rows = []
+    verified_platforms = None
+    env_ver = dict(os.environ, KF_REQUIRE_CUDA="1", KF_MAC_REPO=args.mac_repo)
     with tempfile.TemporaryDirectory(prefix="kf_dual51_") as td:
         pack_dir = Path(td) / "kflo51"
         pack_dir.mkdir()
@@ -126,24 +141,9 @@ print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), 
             x_d = cap_x[pk].double()
             pack_bricks(pack_dir / f"{pk}.kflo2", pk, [brick_a_p, brick_b_p])
             x_q24_i64 = np.rint(x_d.numpy() * Q24).astype("<i8")
-            x_q24_i32 = np.clip(np.rint(x_d.numpy() * Q24), -(1 << 31), (1 << 31) - 1).astype("<i4")
+            x_q24_i32 = np.clip(np.rint(x_d.numpy() * Q24), -((1 << 31) - 1), (1 << 31) - 1).astype("<i4")
             (pack_dir / f"{pk}.i64.in").write_bytes(u_q24.tobytes() + mu_q24.tobytes() + x_q24_i64.tobytes())
             (pack_dir / f"{pk}.i32.in").write_bytes(u_q24.tobytes() + mu_q24.tobytes() + x_q24_i32.tobytes())
-
-        rdir = "/Users/victorianikolenko/synapse-git/s283_kflo2_sync/paper_dual51"
-        subprocess.run(["ssh", "-o", "BatchMode=yes", "macbox", f"rm -rf {rdir} && mkdir -p {rdir}"], check=True)
-        subprocess.run(["rsync", "-az", f"{pack_dir}/", f"macbox:{rdir}/"], check=True)
-        mac_cmd = (
-            f"cd {rdir} && for pk in {' '.join(proj_keys)}; do "
-            + " ".join(
-                f"/Users/victorianikolenko/synapse-git/s283_kflo2/kflo2_arm64 ${{pk}}.kflo2 ${{pk}}.i64.in mac_${{pk}}_{mn}.bin {sg} >/dev/null || exit 3;"
-                for mn, sg in modes
-            )
-            + " done"
-        )
-        subprocess.run(["ssh", "-o", "BatchMode=yes", "macbox", mac_cmd], check=True)
-        subprocess.run(["rsync", "-az", f"macbox:{rdir}/mac_*.bin", f"{pack_dir}/"], check=True)
-        subprocess.run(["ssh", "-o", "BatchMode=yes", "macbox", f"rm -rf {rdir}"], check=True)
 
         fourway_pass = 0
         for pk in proj_keys:
@@ -153,31 +153,29 @@ print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), 
             in_i64 = pack_dir / f"{pk}.i64.in"
             in_i32 = pack_dir / f"{pk}.i32.in"
 
-            res = subprocess.run([str(ROOT / "kf-rs/target/release/kf"), "verify", str(kf_p), str(in_i64)],
-                                 capture_output=True, text=True, check=True)
+            # True 4-way verification INCLUDING Mac ARM64 modes + 4-way header & payload tamper refusal!
+            res = subprocess.run(
+                [str(ROOT / "kf-rs/target/release/kf"), "verify", str(kf_p), str(in_i64), "--mac", args.mac_host],
+                capture_output=True, text=True, check=True, env=env_ver,
+            )
             v = json.loads(res.stdout)
-            assert v["ok"], (pk, v)
+            assert v["ok"] and len(v["platforms"]) == 4 and v["modes_passed"] == 6, (pk, v)
+            assert v["tamper_header_refused"] and v["tamper_payload_refused"], (pk, v)
+            verified_platforms = v["platforms"]
+            fourway_pass += int(v["modes_passed"])
 
-            mode_l1 = {}
-            for mn, sg in modes:
-                c_out = pack_dir / f"cpu_{pk}_{mn}.bin"
-                subprocess.run([str(ROOT / "s283_kflo2/kflo2_cpu"), str(kf_p), str(in_i64), str(c_out), sg],
-                               check=True, stdout=subprocess.DEVNULL)
-                cb = c_out.read_bytes()
-                mb = (pack_dir / f"mac_{pk}_{mn}.bin").read_bytes()
-                assert cb == mb, f"Mac ARM64 mismatch on {pk} {mn}"
-                fourway_pass += 1
-                mode_l1[mn] = int(np.abs(np.frombuffer(cb, dtype="<i4").astype(np.int64)).sum())
-
-            # Non-vacuous assertions: BOTH Brick A and Brick B contribute distinct non-zero deltas!
+            mode_l1 = {k: int(val) for k, val in v["mode_l1"].items()}
             assert mode_l1["A_only"] > 0 and mode_l1["B_only"] > 0 and mode_l1["both"] > 0
             assert mode_l1["dormant"] == 0
             assert mode_l1["both"] != mode_l1["A_only"] and mode_l1["both"] != mode_l1["B_only"]
 
+            out_i64 = pack_dir / f"cpu_{pk}_both.bin"
             out_i32 = pack_dir / f"cpu_{pk}_i32.bin"
+            subprocess.run([str(ROOT / "s283_kflo2/kflo2_cpu"), str(kf_p), str(in_i64), str(out_i64), "1,1"],
+                           check=True, stdout=subprocess.DEVNULL)
             subprocess.run([str(ROOT / "s283_kflo2/kflo2_cpu"), str(kf_p), str(in_i32), str(out_i32), "1,1"],
                            check=True, stdout=subprocess.DEVNULL)
-            y_i64 = np.frombuffer((pack_dir / f"cpu_{pk}_both.bin").read_bytes(), dtype="<i4").astype(np.float64) / Q24
+            y_i64 = np.frombuffer(out_i64.read_bytes(), dtype="<i4").astype(np.float64) / Q24
             y_i32 = np.frombuffer(out_i32.read_bytes(), dtype="<i4").astype(np.float64) / Q24
 
             x_d = cap_x[pk].double()
@@ -198,8 +196,8 @@ print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), 
                 "l1_both": mode_l1["both"],
                 "l1_A_negB": mode_l1["A_negB"],
                 "active_both_sha256": v["active_both_sha256"],
-                "tamper_header_refused": v["tamper_header_refused"],
-                "tamper_payload_refused": v["tamper_payload_refused"],
+                "tamper_header_refused_4way": v["tamper_header_refused"],
+                "tamper_payload_refused_4way": v["tamper_payload_refused"],
             })
 
     max_dyn = max(r["err_dynamic_qx_fp64"] for r in rows)
@@ -207,6 +205,7 @@ print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), 
     under_1e5 = sum(1 for r in rows if r["err_dynamic_qx_fp64"] < 1e-5)
     summary = {
         "task_id": acts["task_id"],
+        "capture_host": acts.get("capture_host", "darwin_arm64_mps"),
         "prompt_sha256": acts["prompt_sha256"],
         "tail_strip": int(acts["tail_strip"]),
         "brick_a": str(brick_a_p.relative_to(ROOT)),
@@ -218,7 +217,8 @@ print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), 
         "n_projections": len(rows),
         "total_4way_mode_checks": len(rows) * 6,
         "fourway_memcmp_pass": fourway_pass,
-        "platforms": ["rust_native", "kflo2_cpu", "cuda_ongpu", "kflo2_arm64"],
+        "fourway_tamper_pass": sum(1 for r in rows if r["tamper_header_refused_4way"] and r["tamper_payload_refused_4way"]),
+        "platforms": verified_platforms,
         "under_1e5_count": under_1e5,
         "global_max_err_dynamic_qx": max_dyn,
         "global_max_err_legacy_q24": max_leg,
@@ -226,7 +226,7 @@ print("CAPTURED", task["id"], "L35_down:", float(cap_x["L35_down_proj"].min()), 
         "projections": rows,
     }
     out_json.write_text(json.dumps(summary, indent=2))
-    print(f"DUAL-FIRING 51-PROJ 4-WAY VERIFIED: {fourway_pass}/306 memcmp==0 | fire_a={fire_a} fire_b={fire_b} | {under_1e5}/51 < 1e-5 | max_dyn={max_dyn:.3e} | max_legacy={max_leg:.4f}")
+    print(f"DUAL-FIRING 51-PROJ 4-WAY VERIFIED: {fourway_pass}/306 memcmp==0 | 4-way tamper={summary['fourway_tamper_pass']}/51 | {under_1e5}/51 < 1e-5 | max_dyn={max_dyn:.3e} | max_legacy={max_leg:.4f}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+# Python runtime dependencies for Kingfisher Synapse-Git (`kf_backend.py`, `kf_brick_forge.py`, `paper/scripts/`)
+# Note: The Rust CLI (`kf`), stdio MCP server (`kf-mcp`), and zero-FP S283 KFLO v2 engine have ZERO external crates.
+torch>=2.4.0
+transformers>=4.46.0
+accelerate>=0.34.0
+numpy>=1.26.0
+matplotlib>=3.8.0

@@ -2,8 +2,8 @@
 //! Brick Forge supervisor, & Zero-FP S283 KFLO v2 cross-ISA verifier.
 
 use kf_rs::http_ipc::{
-    http_json_call, is_loopback_origin_and_host, read_http_request, write_http_bytes,
-    write_http_empty, write_http_json,
+    check_origin_and_host, http_json_call, read_http_request, write_http_bytes,
+    write_http_empty, write_http_head, write_http_json,
 };
 use kf_rs::json::{parse_json, Json};
 use kf_rs::kflo2::{parse_and_verify, validate_ssh_host, verify_cross_isa};
@@ -15,18 +15,25 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::thread;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const MAX_ACTIVE_CONNS: usize = 64;
+const MAX_RUSTC_CONNS: usize = 4;
+const MAX_FORGE_DRY_RUNS: usize = 2;
 const MAX_SHA_CACHE: usize = 256;
 const MAX_FORGE_HISTORY: usize = 32;
 const MAX_LOG_TAIL_BYTES: u64 = 16 * 1024;
+const BACKEND_CALL_TIMEOUT: Duration = Duration::from_secs(180);
+const BACKEND_INIT_TIMEOUT: Duration = Duration::from_secs(1800);
 
 static FORGE_SEQ: AtomicU64 = AtomicU64::new(0);
+static RUSTC_ACTIVE: AtomicUsize = AtomicUsize::new(0);
+static FORGE_DRY_ACTIVE: AtomicUsize = AtomicUsize::new(0);
 
 fn lock_ok<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -39,11 +46,19 @@ impl Drop for ConnGuard {
     }
 }
 
+struct StaticGuard(&'static AtomicUsize);
+impl Drop for StaticGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 struct BackendProc {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    rx: Receiver<Result<String, String>>,
     alive: Arc<AtomicBool>,
+    req_seq: u64,
 }
 
 impl Drop for BackendProc {
@@ -64,34 +79,93 @@ impl BackendProc {
             .spawn()
             .map_err(|e| format!("spawn backend ({python_bin} {}): {e}", script_path.display()))?;
         let stdin = child.stdin.take().ok_or("no backend stdin")?;
-        let stdout = BufReader::new(child.stdout.take().ok_or("no backend stdout")?);
+        let stdout = child.stdout.take().ok_or("no backend stdout")?;
+        let (tx, rx) = mpsc::channel();
+        let alive_bg = Arc::clone(&alive);
+        thread::spawn(move || {
+            let mut reader = BufReader::new(stdout);
+            let mut buf = String::new();
+            loop {
+                buf.clear();
+                match reader.read_line(&mut buf) {
+                    Ok(0) => {
+                        alive_bg.store(false, Ordering::SeqCst);
+                        let _ = tx.send(Err("backend EOF (worker exited)".into()));
+                        break;
+                    }
+                    Ok(_) => {
+                        if tx.send(Ok(buf.clone())).is_err() { break; }
+                    }
+                    Err(e) => {
+                        alive_bg.store(false, Ordering::SeqCst);
+                        let _ = tx.send(Err(format!("read backend: {e}")));
+                        break;
+                    }
+                }
+            }
+        });
         alive.store(true, Ordering::SeqCst);
-        Ok(Self { child, stdin, stdout, alive })
+        Ok(Self { child, stdin, rx, alive, req_seq: 0 })
+    }
+
+    fn kill_dead(&mut self) {
+        self.alive.store(false, Ordering::SeqCst);
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 
     fn call(&mut self, req: &Json) -> Result<Json, String> {
-        let line = req.to_json_string();
+        self.call_with_timeout(req, BACKEND_CALL_TIMEOUT)
+    }
+
+    fn call_with_timeout(&mut self, req: &Json, timeout: Duration) -> Result<Json, String> {
+        if !self.alive.load(Ordering::SeqCst) {
+            return Err("backend worker is dead (restart daemon)".into());
+        }
+        self.req_seq += 1;
+        let rid = self.req_seq as i64;
+        let mut req_with_id = req.clone();
+        if let Json::Obj(ref mut m) = req_with_id {
+            m.insert("_req_id".into(), Json::Int(rid));
+        }
+        let line = req_with_id.to_json_string();
         if let Err(e) = writeln!(self.stdin, "{line}") {
-            self.alive.store(false, Ordering::SeqCst);
+            self.kill_dead();
             return Err(format!("write backend: {e}"));
         }
         if let Err(e) = self.stdin.flush() {
-            self.alive.store(false, Ordering::SeqCst);
+            self.kill_dead();
             return Err(format!("flush backend: {e}"));
         }
-        let mut resp = String::new();
-        let n = match self.stdout.read_line(&mut resp) {
-            Ok(n) => n,
-            Err(e) => {
-                self.alive.store(false, Ordering::SeqCst);
-                return Err(format!("read backend: {e}"));
+        let resp_line = match self.rx.recv_timeout(timeout) {
+            Ok(Ok(l)) => l,
+            Ok(Err(e)) => {
+                self.kill_dead();
+                return Err(e);
+            }
+            Err(_) => {
+                self.kill_dead();
+                return Err(format!("backend timed out (>{}s); worker killed", timeout.as_secs()));
             }
         };
-        if n == 0 {
-            self.alive.store(false, Ordering::SeqCst);
-            return Err("backend EOF (worker exited)".into());
+        let mut parsed = parse_json(resp_line.trim()).map_err(|e| {
+            self.kill_dead();
+            format!("corrupt backend JSON (worker killed): {e}")
+        })?;
+        match parsed {
+            Json::Obj(ref mut m) => {
+                let got_id = m.remove("_req_id").and_then(|v| v.as_i64());
+                if got_id != Some(rid) {
+                    self.kill_dead();
+                    return Err(format!("backend IPC framing mismatch: expected req_id={rid}, got {got_id:?}; worker killed"));
+                }
+            }
+            _ => {
+                self.kill_dead();
+                return Err("backend IPC protocol violation: expected JSON object reply; worker killed".into());
+            }
         }
-        parse_json(resp.trim())
+        Ok(parsed)
     }
 
     fn poll_alive(&mut self) -> bool {
@@ -158,19 +232,16 @@ fn find_repo_root() -> PathBuf {
     PathBuf::from(".")
 }
 
-fn default_python(repo: &Path, cfg_override: Option<&str>) -> String {
-    if let Some(p) = cfg_override {
+fn default_python(repo: &Path, cli_override: Option<&str>) -> String {
+    if let Some(p) = cli_override {
         if Path::new(p).exists() { return p.to_string(); }
     }
     if let Ok(p) = env::var("KF_PYTHON") {
         if Path::new(&p).exists() { return p; }
     }
-    let candidates = [
-        repo.join(".venv/bin/python3"),
-        PathBuf::from("/home/alex/Projects/2ndme/.venv/bin/python3"),
-    ];
-    for c in candidates {
-        if c.exists() { return c.to_string_lossy().into_owned(); }
+    let venv_py = repo.join(".venv/bin/python3");
+    if venv_py.exists() {
+        return venv_py.to_string_lossy().into_owned();
     }
     "python3".into()
 }
@@ -227,7 +298,8 @@ fn cmd_inspect(args: &[String]) -> i32 {
         Ok(b) => b,
         Err(e) => { eprintln!("error reading {}: {e}", p.display()); return 2; }
     };
-    if raw.len() >= 4 && &raw[0..4] == b"KFL2" {
+    let is_kflo2_ext = p.extension().and_then(|e| e.to_str()) == Some("kflo2");
+    if is_kflo2_ext || (raw.len() >= 4 && &raw[0..4] == b"KFL2") {
         match parse_and_verify(&raw) {
             Ok(kf) => {
                 let mut bricks_j = Vec::new();
@@ -281,6 +353,14 @@ fn report_to_json(r: &kf_rs::kflo2::CrossIsaReport) -> Json {
         && r.platforms.len() >= 2
         && r.tamper_header_refused
         && r.tamper_payload_refused;
+    let margins_j = r.per_brick_margins.iter().enumerate().map(|(i, &(m, f))| {
+        Json::obj(vec![
+            ("brick_index", Json::Int(i as i64)),
+            ("margin_q24", Json::Int(m as i64)),
+            ("fired", Json::Bool(f)),
+        ])
+    }).collect();
+    let mode_l1_j = r.mode_l1.iter().map(|(k, v)| (k.as_str(), Json::Str(v.to_string()))).collect();
     Json::obj(vec![
         ("ok", Json::Bool(ok)),
         ("modes_passed", Json::Int(r.modes_passed as i64)),
@@ -294,6 +374,8 @@ fn report_to_json(r: &kf_rs::kflo2::CrossIsaReport) -> Json {
         ("active_both_sha256", Json::Str(r.active_both_sha.clone())),
         ("active_both_l1", Json::Str(r.active_both_l1.to_string())),
         ("platforms", Json::Arr(r.platforms.iter().map(|s| Json::Str(s.clone())).collect())),
+        ("per_brick_margins", Json::Arr(margins_j)),
+        ("mode_l1", Json::obj(mode_l1_j)),
     ])
 }
 
@@ -309,7 +391,7 @@ fn cmd_verify(args: &[String]) -> i32 {
         match args[i].as_str() {
             "--kflo-dir" if i + 1 < args.len() => { kflo_dir = PathBuf::from(&args[i + 1]); i += 2; }
             "--mac" if i + 1 < args.len() => { mac_host = Some(args[i + 1].clone()); i += 2; }
-            _ => { i += 1; }
+            other => { eprintln!("unknown or incomplete flag for `kf verify`: {other}"); return 2; }
         }
     }
     match verify_cross_isa(&kflo2_path, &in_path, &kflo_dir, mac_host.as_deref()) {
@@ -342,7 +424,7 @@ fn mime_for(path: &Path) -> &'static str {
     }
 }
 
-fn serve_static(stream: &mut TcpStream, web_dir: &Path, rel: &str) -> bool {
+fn serve_static(stream: &mut TcpStream, web_dir: &Path, rel: &str, head_only: bool) -> bool {
     if rel.contains("..") || rel.contains('\\') {
         write_http_json(stream, 403, "Forbidden", r#"{"ok":false,"error":"path traversal denied"}"#);
         return true;
@@ -362,21 +444,26 @@ fn serve_static(stream: &mut TcpStream, web_dir: &Path, rel: &str) -> bool {
     }
     match fs::read(&canon_file) {
         Ok(bytes) => {
-            write_http_bytes(stream, 200, "OK", mime_for(&canon_file), &bytes);
+            if head_only {
+                write_http_head(stream, 200, "OK", mime_for(&canon_file), bytes.len());
+            } else {
+                write_http_bytes(stream, 200, "OK", mime_for(&canon_file), &bytes);
+            }
             true
         }
         Err(_) => false,
     }
 }
 
-fn update_snapshot_locked(ctx: &ServerCtx, proc: &mut BackendProc) {
-    if let Ok(r) = proc.call(&Json::obj(vec![("op", Json::Str("list".into()))])) {
-        if r.get("ok").and_then(|v| v.as_bool()) == Some(true) {
-            if let Ok(mut w) = ctx.rack_snapshot.write() {
-                *w = r;
-            }
-        }
+fn update_snapshot_locked(ctx: &ServerCtx, proc: &mut BackendProc) -> Result<(), String> {
+    let r = proc.call(&Json::obj(vec![("op", Json::Str("list".into()))]))?;
+    if r.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+        return Err("backend list refresh returned ok=false".into());
     }
+    if let Ok(mut w) = ctx.rack_snapshot.write() {
+        *w = r;
+    }
+    Ok(())
 }
 
 fn read_snapshot(ctx: &ServerCtx) -> Json {
@@ -570,10 +657,18 @@ fn start_forge_job(ctx: &Arc<ServerCtx>, req_j: &Json) -> (u16, &'static str, Js
     };
     let corpus_req = req_j.get("corpus").and_then(|v| v.as_str()).unwrap_or("concurrency").to_string();
     let dry_run = req_j.get("dry_run").and_then(|v| v.as_bool()).unwrap_or(true);
+    let overwrite = req_j.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
     let epochs = req_j.get("epochs").and_then(|v| v.as_i64()).unwrap_or(4).clamp(1, 8);
     let device = req_j.get("device").and_then(|v| v.as_str()).unwrap_or("auto").to_string();
     if !matches!(device.as_str(), "auto" | "cuda" | "mps" | "cpu") {
         return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("invalid device".into()))]));
+    }
+    let out_path = ctx.repo_root.join("bricks").join(format!("{brick_name}.kfbrick"));
+    if !dry_run && !overwrite && out_path.exists() {
+        return (409, "Conflict", Json::obj(vec![
+            ("ok", Json::Bool(false)),
+            ("error", Json::Str(format!("brick '{}' already exists; pass overwrite=true or choose a new name", out_path.display()))),
+        ]));
     }
 
     if !dry_run {
@@ -583,40 +678,53 @@ fn start_forge_job(ctx: &Arc<ServerCtx>, req_j: &Json) -> (u16, &'static str, Js
                 ("error", Json::Str("a full GPU/MPS forge job is already running; wait for it to finish".into())),
             ]));
         }
+    } else {
+        let prev_dry = FORGE_DRY_ACTIVE.fetch_add(1, Ordering::SeqCst);
+        if prev_dry >= MAX_FORGE_DRY_RUNS {
+            FORGE_DRY_ACTIVE.fetch_sub(1, Ordering::SeqCst);
+            return (429, "Too Many Requests", Json::obj(vec![
+                ("ok", Json::Bool(false)),
+                ("error", Json::Str("too many concurrent forge dry-run jobs".into())),
+            ]));
+        }
     }
+
+    let release_slot = |dry: bool| {
+        if dry { FORGE_DRY_ACTIVE.fetch_sub(1, Ordering::SeqCst); }
+        else { ctx.forge_gpu_busy.store(false, Ordering::SeqCst); }
+    };
 
     let jobs_dir = ctx.repo_root.join("bricks").join("jobs");
     if let Err(e) = fs::create_dir_all(&jobs_dir) {
-        if !dry_run { ctx.forge_gpu_busy.store(false, Ordering::SeqCst); }
+        release_slot(dry_run);
         return (500, "Error", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(e.to_string()))]));
     }
     let ts = now_unix();
     let seq = FORGE_SEQ.fetch_add(1, Ordering::Relaxed);
     let job_id = format!("forge_{brick_name}_{ts}_{seq}");
-    let out_path = ctx.repo_root.join("bricks").join(format!("{brick_name}.kfbrick"));
     let report_path = jobs_dir.join(format!("{job_id}.report.json"));
     let log_path = jobs_dir.join(format!("{job_id}.log"));
 
     let corpus_arg = if corpus_req == "custom" {
         let Some(tasks) = req_j.get("custom_tasks") else {
-            if !dry_run { ctx.forge_gpu_busy.store(false, Ordering::SeqCst); }
+            release_slot(dry_run);
             return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("custom corpus requires custom_tasks array".into()))]));
         };
         if let Err(e) = validate_custom_tasks(tasks) {
-            if !dry_run { ctx.forge_gpu_busy.store(false, Ordering::SeqCst); }
+            release_slot(dry_run);
             return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(e))]));
         }
         let cp = jobs_dir.join(format!("{job_id}.corpus.json"));
         let doc = Json::obj(vec![("discover", tasks.clone()), ("test", Json::Arr(vec![]))]);
         if let Err(e) = fs::write(&cp, doc.to_json_string()) {
-            if !dry_run { ctx.forge_gpu_busy.store(false, Ordering::SeqCst); }
+            release_slot(dry_run);
             return (500, "Error", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(e.to_string()))]));
         }
         cp.to_string_lossy().into_owned()
     } else if matches!(corpus_req.as_str(), "concurrency" | "traits_lifetimes") {
         corpus_req.clone()
     } else {
-        if !dry_run { ctx.forge_gpu_busy.store(false, Ordering::SeqCst); }
+        release_slot(dry_run);
         return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("corpus must be concurrency, traits_lifetimes, or custom".into()))]));
     };
 
@@ -637,8 +745,13 @@ fn start_forge_job(ctx: &Arc<ServerCtx>, req_j: &Json) -> (u16, &'static str, Js
     };
     {
         let mut jobs = lock_ok(&ctx.forge_jobs);
+        // Evict ONLY finished jobs by oldest started_unix (never drop a running job!)
         while jobs.len() >= MAX_FORGE_HISTORY {
-            if let Some(first_k) = jobs.keys().next().cloned() { jobs.remove(&first_k); } else { break; }
+            let oldest_finished = jobs.values()
+                .filter(|j| j.status != "running")
+                .min_by_key(|j| j.started_unix)
+                .map(|j| j.id.clone());
+            if let Some(k) = oldest_finished { jobs.remove(&k); } else { break; }
         }
         jobs.insert(job_id.clone(), job);
     }
@@ -690,7 +803,9 @@ fn start_forge_job(ctx: &Arc<ServerCtx>, req_j: &Json) -> (u16, &'static str, Js
             j.sha256 = sha;
             j.error = finish_err;
         }
-        if !dry_run {
+        if dry_run {
+            FORGE_DRY_ACTIVE.fetch_sub(1, Ordering::SeqCst);
+        } else {
             ctx_bg.forge_gpu_busy.store(false, Ordering::SeqCst);
         }
     });
@@ -805,7 +920,7 @@ fn cmd_serve(args: &[String]) -> i32 {
             }
             "--no-model" => { no_model = true; i += 1; }
             "--allow-remote" => { allow_remote = true; i += 1; }
-            _ => { i += 1; }
+            other => { eprintln!("unknown or incomplete flag for `kf serve`: {other}"); return 2; }
         }
     }
 
@@ -829,13 +944,21 @@ fn cmd_serve(args: &[String]) -> i32 {
         KfConfig::default()
     };
 
-    let py_bin = default_python(&repo, py_override.as_deref().or(cfg.python_bin.as_deref()));
+    let py_bin = default_python(&repo, py_override.as_deref());
+    let cfg_bricks_snap: Vec<Json> = cfg.bricks.iter().map(|b| {
+        Json::obj(vec![
+            ("name", Json::Str(b.name.clone())),
+            ("path", Json::Str(b.path.clone())),
+            ("sha256", Json::Str(b.sha256.clone().unwrap_or_default())),
+            ("sign", Json::Int(b.sign as i64)),
+        ])
+    }).collect();
     let mut initial_snap = Json::obj(vec![
         ("ok", Json::Bool(true)),
         ("model_id", Json::Str(cfg.model_id.clone())),
         ("device", Json::Str("no_model".into())),
         ("gate_mode", Json::Str(cfg.gate_mode.clone())),
-        ("bricks", Json::Arr(vec![])),
+        ("bricks", Json::Arr(cfg_bricks_snap)),
     ]);
 
     let backend_alive = Arc::new(AtomicBool::new(false));
@@ -848,16 +971,25 @@ fn cmd_serve(args: &[String]) -> i32 {
             Ok(p) => p,
             Err(e) => { eprintln!("{e}"); return 2; }
         };
+        let resolved_model_path = if !cfg.model_path.is_empty() {
+            cfg.model_path.clone()
+        } else {
+            env::var("KF_MODEL_PATH")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| cfg.model_id.clone())
+        };
         let init_req = Json::obj(vec![
             ("op", Json::Str("init".into())),
             ("model_id", Json::Str(cfg.model_id.clone())),
-            ("model_path", Json::Str(if cfg.model_path.is_empty() { cfg.model_id.clone() } else { cfg.model_path.clone() })),
+            ("model_path", Json::Str(resolved_model_path)),
             ("device", Json::Str(cfg.device.clone())),
             ("gate_mode", Json::Str(cfg.gate_mode.clone())),
             ("window_size", Json::Int(cfg.window_size as i64)),
             ("window_stride", Json::Int(cfg.window_stride as i64)),
         ]);
-        match proc.call(&init_req) {
+        match proc.call_with_timeout(&init_req, BACKEND_INIT_TIMEOUT) {
             Ok(r) if r.get("ok").and_then(|v| v.as_bool()) == Some(true) => {
                 eprintln!("[kf serve] anchor ready: {}", r.to_json_string());
             }
@@ -925,41 +1057,49 @@ fn cmd_serve(args: &[String]) -> i32 {
         }
         let guard_counter = Arc::clone(&active_conns);
         let ctx = Arc::clone(&ctx);
-        thread::spawn(move || {
+        let spawn_res = thread::Builder::new().spawn(move || {
             let _cg = ConnGuard(guard_counter);
             let req = match read_http_request(&mut stream) {
                 Ok(r) => r,
                 Err(e) => {
-                    write_http_json(&mut stream, 400, "Bad Request", &Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(e))]).to_json_string());
+                    write_http_json(&mut stream, e.status, e.reason, &Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(e.msg))]).to_json_string());
                     return;
                 }
             };
-            if !ctx.allow_remote && !is_loopback_origin_and_host(&req) {
-                write_http_json(&mut stream, 403, "Forbidden", r#"{"ok":false,"error":"cross-origin or non-loopback Host/Origin refused"}"#);
+            if !check_origin_and_host(&req, ctx.allow_remote) {
+                write_http_json(&mut stream, 403, "Forbidden", r#"{"ok":false,"error":"cross-origin or mismatched Host/Origin refused"}"#);
                 return;
             }
             if req.method == "OPTIONS" {
                 write_http_empty(&mut stream, 204, "No Content");
                 return;
             }
-            if req.method == "GET" {
+            if req.method == "GET" || req.method == "HEAD" {
+                let head_only = req.method == "HEAD";
                 if req.path == "/" || req.path == "/index.html" {
-                    if serve_static(&mut stream, &ctx.web_dir, "index.html") { return; }
+                    if serve_static(&mut stream, &ctx.web_dir, "index.html", head_only) { return; }
                 } else if req.path == "/studio" || req.path == "/studio/" || req.path == "/studio.html" {
-                    if serve_static(&mut stream, &ctx.web_dir, "studio.html") { return; }
+                    if serve_static(&mut stream, &ctx.web_dir, "studio.html", head_only) { return; }
                 } else if req.path == "/favicon.ico" || req.path == "/favicon.svg" {
-                    if serve_static(&mut stream, &ctx.web_dir, "assets/favicon.svg") { return; }
+                    if serve_static(&mut stream, &ctx.web_dir, "assets/favicon.svg", head_only) { return; }
                 } else if let Some(rel) = req.path.strip_prefix("/assets/") {
-                    if serve_static(&mut stream, &ctx.web_dir, &format!("assets/{rel}")) { return; }
+                    if serve_static(&mut stream, &ctx.web_dir, &format!("assets/{rel}"), head_only) { return; }
                 } else if req.path == "/api/config/toml" {
                     let toml_txt = render_live_toml(&ctx);
-                    write_http_bytes(&mut stream, 200, "OK", "text/plain; charset=utf-8", toml_txt.as_bytes());
+                    if head_only {
+                        write_http_head(&mut stream, 200, "OK", "text/plain; charset=utf-8", toml_txt.len());
+                    } else {
+                        write_http_bytes(&mut stream, 200, "OK", "text/plain; charset=utf-8", toml_txt.as_bytes());
+                    }
                     return;
                 }
             }
             let (status, reason, body_json) = handle_api(req.method.as_str(), req.path.as_str(), &req.body, &ctx);
             write_http_json(&mut stream, status, reason, &body_json.to_json_string());
         });
+        if spawn_res.is_err() {
+            active_conns.fetch_sub(1, Ordering::Relaxed);
+        }
     }
     0
 }
@@ -1000,7 +1140,15 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
                 (200, "OK", Json::obj(vec![("ok", Json::Bool(true)), ("pong", Json::Bool(true)), ("mode", Json::Str("no_model".into()))]))
             }
         }
-        ("GET", "/bricks") => (200, "OK", read_snapshot(ctx)),
+        ("GET", "/bricks") => {
+            if ctx.backend.is_some() && !ctx.backend_alive.load(Ordering::SeqCst) {
+                return (503, "Service Unavailable", Json::obj(vec![
+                    ("ok", Json::Bool(false)),
+                    ("error", Json::Str("python backend worker exited".into())),
+                ]));
+            }
+            (200, "OK", read_snapshot(ctx))
+        }
         ("GET", "/api/catalog") => (200, "OK", build_catalog(ctx)),
         ("GET", "/api/forge/corpora") => (200, "OK", Json::obj(vec![
             ("ok", Json::Bool(true)),
@@ -1028,6 +1176,12 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
             if code.trim().is_empty() {
                 return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("code is required".into()))]));
             }
+            let prev = RUSTC_ACTIVE.fetch_add(1, Ordering::SeqCst);
+            if prev >= MAX_RUSTC_CONNS {
+                RUSTC_ACTIVE.fetch_sub(1, Ordering::SeqCst);
+                return (429, "Too Many Requests", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("too many concurrent rustc checks".into()))]));
+            }
+            let _rg = StaticGuard(&RUSTC_ACTIVE);
             (200, "OK", run_rustc_sandbox_check(ctx, code))
         }
         ("POST", "/api/ab_compare") => {
@@ -1057,22 +1211,32 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
             };
 
             let mut runs = Vec::new();
+            let mut any_err: Option<String> = None;
             for (label, sg) in [("active_plus1", 1i64), ("dormant_zero", 0i64), ("negative_minus1", -1i64)] {
                 let t_resp = b.call(&Json::obj(vec![
                     ("op", Json::Str("set_sign".into())),
                     ("name", Json::Str(brick_nm.clone())),
                     ("sign", Json::Int(sg)),
                 ]));
-                let toggle_ms = t_resp.ok().and_then(|r| r.get("toggle_ms").cloned()).unwrap_or(Json::Float(0.0));
-                // Pass force_bricks on ALL 3 passes so other mounted bricks cannot contaminate the sg==0 dormant base pass!
-                let gen_r = b.call(&Json::obj(vec![
+                let toggle_ms = match t_resp {
+                    Ok(ref r) if r.get("ok").and_then(|v| v.as_bool()) == Some(true) => {
+                        r.get("toggle_ms").cloned().unwrap_or(Json::Float(0.0))
+                    }
+                    Ok(r) => { any_err = Some(format!("set_sign {sg} failed: {}", r.to_json_string())); break; }
+                    Err(e) => { any_err = Some(e); break; }
+                };
+                let gen_r = match b.call(&Json::obj(vec![
                     ("op", Json::Str("generate".into())),
                     ("prompt", Json::Str(prompt.clone())),
                     ("system", Json::Str(system.clone())),
                     ("max_new_tokens", Json::Int(max_tok)),
                     ("temperature", Json::Float(0.0)),
                     ("force_bricks", Json::Arr(vec![Json::Str(brick_nm.clone())])),
-                ])).unwrap_or_else(|e| Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(e))]));
+                ])) {
+                    Ok(r) if r.get("ok").and_then(|v| v.as_bool()) == Some(true) => r,
+                    Ok(r) => { any_err = Some(format!("generate {label} failed: {}", r.to_json_string())); break; }
+                    Err(e) => { any_err = Some(e); break; }
+                };
                 runs.push(Json::obj(vec![
                     ("mode", Json::Str(label.into())),
                     ("sign", Json::Int(sg)),
@@ -1080,15 +1244,32 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
                     ("result", gen_r),
                 ]));
             }
-            let _ = b.call(&Json::obj(vec![
+            let restore_ok = b.call(&Json::obj(vec![
                 ("op", Json::Str("set_sign".into())),
                 ("name", Json::Str(brick_nm.clone())),
                 ("sign", Json::Int(orig_sign)),
-            ]));
-            update_snapshot_locked(ctx, &mut b);
+            ])).ok().and_then(|r| r.get("ok").and_then(|v| v.as_bool())) == Some(true);
+            let snap_ok = update_snapshot_locked(ctx, &mut b).is_ok();
+            if let Some(err_s) = any_err {
+                return (500, "Error", Json::obj(vec![
+                    ("ok", Json::Bool(false)),
+                    ("error", Json::Str(err_s)),
+                    ("restored", Json::Bool(restore_ok && snap_ok)),
+                    ("runs", Json::Arr(runs)),
+                ]));
+            }
+            if !restore_ok || !snap_ok {
+                return (500, "Error", Json::obj(vec![
+                    ("ok", Json::Bool(false)),
+                    ("error", Json::Str("failed to restore original brick sign or refresh rack snapshot".into())),
+                    ("restored", Json::Bool(false)),
+                    ("runs", Json::Arr(runs)),
+                ]));
+            }
             (200, "OK", Json::obj(vec![
                 ("ok", Json::Bool(true)),
                 ("brick", Json::Str(brick_nm)),
+                ("restored", Json::Bool(true)),
                 ("restored_sign", Json::Int(orig_sign)),
                 ("runs", Json::Arr(runs)),
             ]))
@@ -1111,7 +1292,11 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
             match b.call(&Json::obj(pairs)) {
                 Ok(r) => {
                     let ok = r.get("ok").and_then(|v| v.as_bool()) == Some(true);
-                    if ok { update_snapshot_locked(ctx, &mut b); }
+                    if ok {
+                        if let Err(e) = update_snapshot_locked(ctx, &mut b) {
+                            return (500, "Error", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(format!("mount succeeded but rack refresh failed: {e}")))]));
+                        }
+                    }
                     let st = if ok { (200, "OK") } else { (400, "Bad Request") };
                     (st.0, st.1, r)
                 }
@@ -1120,6 +1305,10 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
         }
         ("POST", "/bricks/sign") => {
             let b_mtx = match require_backend(ctx) { Ok(b) => b, Err(e) => return e };
+            match req_j.get("sign") {
+                Some(Json::Int(s)) if (-1..=1).contains(s) => {}
+                _ => return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("sign is required and must be exact integer -1, 0, or 1".into()))])),
+            }
             let mut pairs = vec![("op", Json::Str("set_sign".into()))];
             for k in ["name", "sign"] {
                 if let Some(v) = req_j.get(k) { pairs.push((k, v.clone())); }
@@ -1128,7 +1317,11 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
             match b.call(&Json::obj(pairs)) {
                 Ok(r) => {
                     let ok = r.get("ok").and_then(|v| v.as_bool()) == Some(true);
-                    if ok { update_snapshot_locked(ctx, &mut b); }
+                    if ok {
+                        if let Err(e) = update_snapshot_locked(ctx, &mut b) {
+                            return (500, "Error", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(format!("sign updated but rack refresh failed: {e}")))]));
+                        }
+                    }
                     let st = if ok { (200, "OK") } else { (400, "Bad Request") };
                     (st.0, st.1, r)
                 }
@@ -1143,7 +1336,7 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
             match b.call(&Json::obj(pairs)) {
                 Ok(r) => {
                     let ok = r.get("ok").and_then(|v| v.as_bool()) == Some(true);
-                    if ok { update_snapshot_locked(ctx, &mut b); }
+                    if ok { let _ = update_snapshot_locked(ctx, &mut b); }
                     let st = if ok { (200, "OK") } else { (400, "Bad Request") };
                     (st.0, st.1, r)
                 }
@@ -1160,7 +1353,7 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
             match b.call(&Json::obj(pairs)) {
                 Ok(r) => {
                     let ok = r.get("ok").and_then(|v| v.as_bool()) == Some(true);
-                    if ok { update_snapshot_locked(ctx, &mut b); }
+                    if ok { let _ = update_snapshot_locked(ctx, &mut b); }
                     let st = if ok { (200, "OK") } else { (400, "Bad Request") };
                     (st.0, st.1, r)
                 }
@@ -1169,16 +1362,40 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
         }
         ("POST", "/v1/chat/completions") => {
             let b_mtx = match require_backend(ctx) { Ok(b) => b, Err(e) => return e };
+            if req_j.get("stream").and_then(|v| v.as_bool()) == Some(true) {
+                return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("stream=true is not supported".into()))]));
+            }
+            let Some(Json::Arr(msgs)) = req_j.get("messages") else {
+                return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("messages array is required".into()))]));
+            };
+            if msgs.is_empty() {
+                return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("messages must be non-empty".into()))]));
+            }
             let mut system = "You are a concise, precise assistant.".to_string();
             let mut turns: Vec<String> = Vec::new();
-            if let Some(Json::Arr(msgs)) = req_j.get("messages") {
-                for m in msgs {
-                    let role = m.get("role").and_then(|v| v.as_str()).unwrap_or("");
-                    let content = m.get("content").and_then(|v| v.as_str()).unwrap_or("");
-                    if role == "system" { system = content.to_string(); }
-                    else if role == "user" { turns.push(content.to_string()); }
-                    else if role == "assistant" { turns.push(format!("[Prior Assistant]\n{content}")); }
-                }
+            for m in msgs {
+                let role = m.get("role").and_then(|v| v.as_str()).unwrap_or("");
+                let content = match m.get("content") {
+                    Some(Json::Str(s)) => s.clone(),
+                    Some(Json::Arr(parts)) => {
+                        let mut acc = Vec::new();
+                        for p in parts {
+                            if p.get("type").and_then(|v| v.as_str()) == Some("text") {
+                                if let Some(t) = p.get("text").and_then(|v| v.as_str()) {
+                                    acc.push(t.to_string());
+                                }
+                            }
+                        }
+                        acc.join("\n")
+                    }
+                    _ => return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("each message requires string or text-parts content".into()))])),
+                };
+                if role == "system" { system = content; }
+                else if role == "user" { turns.push(content); }
+                else if role == "assistant" { turns.push(format!("[Prior Assistant]\n{content}")); }
+            }
+            if turns.is_empty() {
+                return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str("messages must include at least one user turn".into()))]));
             }
             let prompt = turns.join("\n\n");
             let max_tok = req_j.get("max_tokens").and_then(|v| v.as_i64()).unwrap_or(256);
@@ -1194,8 +1411,9 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
             let mut b = lock_ok(b_mtx);
             match b.call(&Json::obj(gen_pairs)) {
                 Ok(r) if r.get("ok").and_then(|v| v.as_bool()) == Some(true) => {
-                    update_snapshot_locked(ctx, &mut b);
+                    let _ = update_snapshot_locked(ctx, &mut b);
                     let text = r.get("text").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let finish_reason = r.get("finish_reason").and_then(|v| v.as_str()).unwrap_or("stop").to_string();
                     let resp = Json::obj(vec![
                         ("id", Json::Str(format!("chatcmpl-kf-{}", now_unix()))),
                         ("object", Json::Str("chat.completion".into())),
@@ -1207,7 +1425,7 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
                                 ("role", Json::Str("assistant".into())),
                                 ("content", Json::Str(text)),
                             ])),
-                            ("finish_reason", Json::Str("stop".into())),
+                            ("finish_reason", Json::Str(finish_reason)),
                         ])])),
                         ("kf_meta", r),
                     ]);
@@ -1225,13 +1443,22 @@ fn handle_api(method: &str, path: &str, body: &str, ctx: &Arc<ServerCtx>) -> (u1
                     ("error", Json::Str("arbitrary kflo2_path/input_path is CLI-only (`kf verify`); HTTP verifies live mounted weights only".into())),
                 ]));
             }
-            let raw_mac = req_j.get("mac_host").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()).or(ctx.default_mac.as_deref());
-            let mac_opt = match raw_mac {
-                Some(h) => match validate_ssh_host(h) {
-                    Ok(valid) => Some(valid),
-                    Err(e) => return (400, "Bad Request", Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::Str(e))])),
-                },
-                None => None,
+            // Security (A7-M9): only allow mac_host matching the daemon's configured `--mac` host!
+            let req_mac = req_j.get("mac_host").and_then(|v| v.as_str()).map(|s| s.trim()).filter(|s| !s.is_empty());
+            let mac_opt = match req_mac {
+                Some(h) => {
+                    if ctx.default_mac.as_deref() != Some(h) {
+                        return (403, "Forbidden", Json::obj(vec![
+                            ("ok", Json::Bool(false)),
+                            ("error", Json::Str("HTTP mac_host must match the daemon's configured --mac host".into())),
+                        ]));
+                    }
+                    ctx.default_mac.as_deref()
+                }
+                None => {
+                    // Explicit empty string `""` requests local-only; omitted defaults to configured `--mac`
+                    if req_j.get("mac_host").is_some() { None } else { ctx.default_mac.as_deref() }
+                }
             };
             let b_mtx = match require_backend(ctx) { Ok(b) => b, Err(e) => return e };
             let mut pairs = vec![("op", Json::Str("pack_verify".into()))];

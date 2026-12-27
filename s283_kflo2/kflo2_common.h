@@ -11,12 +11,14 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <stdlib.h>
 
-#define KFLO2_MAGIC      "KFL2"
-#define KFLO2_VERSION    2u
-#define KFLO2_MAX_BRICKS 16
-#define KFLO2_MAX_KEYS   64
-#define KFLO2_Q24_SHIFT  24
+#define KFLO2_MAGIC         "KFL2"
+#define KFLO2_VERSION       2u
+#define KFLO2_MAX_BRICKS    16
+#define KFLO2_MAX_KEYS      64
+#define KFLO2_Q24_SHIFT     24
+#define KFLO2_MAX_SCALE_NUM (1LL << 32)
 
 typedef struct {
     char     magic[4];       /* "KFL2" */
@@ -149,6 +151,7 @@ static int kflo2_verify_and_validate(const uint8_t *raw, size_t flen, Kflo2Heade
         if (bd->n_keys == 0 || bd->n_keys > KFLO2_MAX_KEYS) return -7;
         if (bd->sign < -1 || bd->sign > 1) return -13;
         if (bd->qa < -32 || bd->qa > 48 || bd->qb < -32 || bd->qb > 48) return -14;
+        if (bd->scale_num < -KFLO2_MAX_SCALE_NUM || bd->scale_num > KFLO2_MAX_SCALE_NUM) return -15;
         if ((bd->off_keys & 3ull) || (bd->off_taus & 3ull) || (bd->off_a & 3ull) || (bd->off_b & 3ull)) return -12;
         uint64_t sz_keys = (uint64_t)bd->n_keys * H * 4ull;
         uint64_t sz_taus = (uint64_t)bd->n_keys * 4ull;
@@ -180,8 +183,22 @@ static inline uint64_t isqrt_u128(unsigned __int128 x) {
     return (uint64_t)r;
 }
 
+/* Overflow-safe symmetric saturating int64 addition clamped to [-INT64_MAX, +INT64_MAX].
+ * Matches Rust saturating accumulation identically and preserves exact odd symmetry even under saturation.
+ */
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline int64_t kflo2_sat_add_i64_sym(int64_t a, int64_t b) {
+    __int128 s = (__int128)a + (__int128)b;
+    if (s > (__int128)INT64_MAX) return INT64_MAX;
+    if (s < -(__int128)INT64_MAX) return -INT64_MAX;
+    return (int64_t)s;
+}
+
 /* Odd-symmetric round-to-nearest-ties-away-from-zero right shift on signed 128-bit integer.
- * Guarantees exact negative memory symmetry: shift(-v) == -shift(v) bit-for-bit, with overflow clamping!
+ * Guarantees exact negative memory symmetry: shift(-v) == -shift(v) bit-for-bit, with symmetric
+ * saturation to [-INT64_MAX, +INT64_MAX] and zero UB even at INT128_MIN!
  */
 #ifdef __CUDACC__
 __host__ __device__
@@ -189,20 +206,92 @@ __host__ __device__
 static inline int64_t rshift_odd_i128(__int128 v, int sh) {
     if (v == 0) return 0;
     int neg = (v < 0);
-    unsigned __int128 mag = neg ? (unsigned __int128)(-v) : (unsigned __int128)v;
+    unsigned __int128 mag = neg ? ((unsigned __int128)0 - (unsigned __int128)v) : (unsigned __int128)v;
     if (sh <= 0) {
         int lsh = -sh;
         if (lsh >= 63 || mag > ((unsigned __int128)INT64_MAX >> lsh)) {
-            return neg ? INT64_MIN : INT64_MAX;
+            return neg ? -INT64_MAX : INT64_MAX;
         }
         uint64_t q = (uint64_t)(mag << lsh);
         return neg ? -(int64_t)q : (int64_t)q;
     }
-    if (sh >= 126) return 0;
+    if (sh >= 128) return 0;
     unsigned __int128 half = (unsigned __int128)1 << (sh - 1);
     unsigned __int128 q = (mag + half) >> sh;
-    if (q > (unsigned __int128)INT64_MAX) return neg ? INT64_MIN : INT64_MAX;
+    if (q > (unsigned __int128)INT64_MAX) return neg ? -INT64_MAX : INT64_MAX;
     return neg ? -(int64_t)q : (int64_t)q;
+}
+
+/* Overflow-free exact 192-bit multiply (acc * scale_num * sign) + odd-symmetric right shift.
+ * Eliminates __int128 multiplication overflow for ALL validated descriptors (|scale_num| <= 2^32).
+ */
+#ifdef __CUDACC__
+__host__ __device__
+#endif
+static inline int64_t mul_rshift_odd_i128(__int128 acc, int64_t scale_num, int32_t sign, int sh) {
+    if (acc == 0 || scale_num == 0 || sign == 0) return 0;
+    int neg = ((acc < 0) ^ (scale_num < 0) ^ (sign < 0));
+    unsigned __int128 ma = (acc < 0) ? ((unsigned __int128)0 - (unsigned __int128)acc) : (unsigned __int128)acc;
+    uint64_t ms = (scale_num < 0) ? ((uint64_t)(-(scale_num + 1)) + 1ull) : (uint64_t)scale_num;
+    uint64_t a_lo = (uint64_t)ma;
+    uint64_t a_hi = (uint64_t)(ma >> 64);
+    unsigned __int128 p0 = (unsigned __int128)a_lo * (unsigned __int128)ms;
+    unsigned __int128 p1 = (unsigned __int128)a_hi * (unsigned __int128)ms + (p0 >> 64);
+    unsigned __int128 lo128 = ((unsigned __int128)(uint64_t)p1 << 64) | (unsigned __int128)(uint64_t)p0;
+    uint64_t hi64 = (uint64_t)(p1 >> 64);
+    if (sh <= 0) {
+        int lsh = -sh;
+        if (hi64 != 0 || lsh >= 63 || lo128 > ((unsigned __int128)INT64_MAX >> lsh)) {
+            return neg ? -INT64_MAX : INT64_MAX;
+        }
+        uint64_t q = (uint64_t)(lo128 << lsh);
+        return neg ? -(int64_t)q : (int64_t)q;
+    }
+    if (sh >= 192) return 0;
+    if (sh <= 128) {
+        unsigned __int128 half = (unsigned __int128)1 << (sh - 1);
+        unsigned __int128 old_lo = lo128;
+        lo128 += half;
+        if (lo128 < old_lo) hi64 += 1ull;
+    } else {
+        hi64 += (1ull << (sh - 129));
+    }
+    uint64_t q_u64 = 0;
+    if (sh < 64) {
+        if ((hi64 >> sh) != 0) return neg ? -INT64_MAX : INT64_MAX;
+        unsigned __int128 q128 = (lo128 >> sh) | ((unsigned __int128)hi64 << (128 - sh));
+        if (q128 > (unsigned __int128)INT64_MAX) return neg ? -INT64_MAX : INT64_MAX;
+        q_u64 = (uint64_t)q128;
+    } else if (sh < 128) {
+        unsigned __int128 q128 = (lo128 >> sh) | ((unsigned __int128)hi64 << (128 - sh));
+        if (q128 > (unsigned __int128)INT64_MAX) return neg ? -INT64_MAX : INT64_MAX;
+        q_u64 = (uint64_t)q128;
+    } else {
+        q_u64 = hi64 >> (sh - 128);
+        if (q_u64 > (uint64_t)INT64_MAX) return neg ? -INT64_MAX : INT64_MAX;
+    }
+    return neg ? -(int64_t)q_u64 : (int64_t)q_u64;
+}
+
+/* Strict CSV parser for sign overrides: rejects non-numeric/trailing junk or values outside {-1, 0, +1}. */
+static inline int kflo2_parse_sign_csv(const char *csv, uint32_t n_bricks, int32_t *signs) {
+    const char *p = csv;
+    uint32_t b = 0;
+    while (*p != '\0') {
+        if (b >= n_bricks) return -1;
+        char *end = NULL;
+        long sv = strtol(p, &end, 10);
+        if (end == p || sv < -1 || sv > 1) return -2;
+        signs[b++] = (int32_t)sv;
+        p = end;
+        if (*p == ',') {
+            ++p;
+            if (*p == '\0') return -3; /* trailing comma rejected */
+        } else if (*p != '\0') {
+            return -4; /* trailing non-separator junk rejected */
+        }
+    }
+    return 0;
 }
 
 /* Pure-integer dynamic input exponent `x_shift` (0 FP ops: max-abs + clz64 bit-scan).
@@ -300,18 +389,20 @@ static inline int32_t eval_brick_gate_q24(
     uint32_t n_keys,
     uint32_t H
 ) {
-    int32_t max_margin = INT32_MIN;
+    int64_t max_margin = -INT64_MAX;
     for (uint32_t k = 0; k < n_keys; ++k) {
         const int32_t *row = keys_q24 + (size_t)k * H;
         __int128 dot = 0;
         for (uint32_t i = 0; i < H; ++i) {
             dot += (__int128)z_q24[i] * (__int128)row[i];
         }
-        int32_t sim_q24 = (int32_t)rshift_odd_i128(dot, KFLO2_Q24_SHIFT);
-        int32_t margin = sim_q24 - taus_q24[k];
+        int64_t sim_q24 = rshift_odd_i128(dot, KFLO2_Q24_SHIFT);
+        int64_t margin = kflo2_sat_add_i64_sym(sim_q24, -(int64_t)taus_q24[k]);
         if (margin > max_margin) max_margin = margin;
     }
-    return max_margin;
+    if (max_margin > INT32_MAX) return INT32_MAX;
+    if (max_margin < -INT32_MAX) return -INT32_MAX;
+    return (int32_t)max_margin;
 }
 
 #endif /* KFLO2_COMMON_H */

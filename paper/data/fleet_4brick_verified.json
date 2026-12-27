@@ -1,7 +1,9 @@
 {
   "device": "cuda",
+  "backend_pid": 281107,
   "model_id": "Qwen/Qwen3-4B",
   "gate_mode": "mean",
+  "verifier_contract": "strict_sandbox_v2_all_4_contracts",
   "vram_mib": 8198,
   "mounted_bricks": [
     "domain_a_linux",
@@ -12,18 +14,1577 @@
   "sign_toggle_linux_cuda": {
     "n": 50,
     "warmup": 5,
-    "min_ms": 0.1768,
-    "median_ms": 0.1993,
-    "p95_ms": 0.3356,
-    "max_ms": 0.3766
+    "cuda_synced": true,
+    "p95_method": "nearest_rank_ceil",
+    "internal_min_ms": 0.208,
+    "internal_median_ms": 0.2132,
+    "internal_p95_ms": 0.3019,
+    "internal_max_ms": 0.3253,
+    "http_min_ms": 0.6742,
+    "http_median_ms": 0.7007,
+    "http_p95_ms": 0.8073,
+    "http_max_ms": 0.8327
+  },
+  "brick_a_v21_domain_a": {
+    "gen0_linux_cuda": {
+      "pass_count": 4,
+      "total": 16,
+      "target_fired_count": 0,
+      "cross_fire_count": 0,
+      "pass_ids": [
+        "v21_c1_a01_split_at_mut_t1",
+        "v21_c1_a02_mem_take_t1",
+        "v21_c1_a02_mem_take_t2",
+        "v21_c2_a08_partition_point_t2"
+      ],
+      "median_tok_per_s": 39.58,
+      "tasks": [
+        {
+          "id": "v21_c1_a01_split_at_mut_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 31.55
+        },
+        {
+          "id": "v21_c1_a01_split_at_mut_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0499]: cannot borrow `self.cells` as mutable more than once at a time\n --> main.rs:5:22\n  |\n4 |         let first = self.cells.split_",
+          "tok_per_s": 40.07
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.77
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 34.88
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0500]: closure requires unique access to `self.groups` but it is already borrowed\n --> main.rs:6:50\n  |\n5 |       pub fn group_mut(&m",
+          "tok_per_s": 33.52
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0500]: closure requires unique access to `*store` but it is already borrowed\n --> main.rs:3:41\n  |\n2 |   pub fn metric_mut<'a>(store:",
+          "tok_per_s": 39.67
+        },
+        {
+          "id": "v21_c1_a04_vec_retain_mut_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0594]: cannot assign to `*t`, which is behind a `&` reference\n --> main.rs:7:13\n  |\n7 |             *t -= d;\n  |             ^^^^^^^ ",
+          "tok_per_s": 33.76
+        },
+        {
+          "id": "v21_c1_a04_vec_retain_mut_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0594]: cannot assign to `*w`, which is behind a `&` reference\n --> main.rs:5:13\n  |\n5 |             *w = w.trim().to_uppercase();\n  |",
+          "tok_per_s": 34.52
+        },
+        {
+          "id": "v21_c2_a05_vec_drain_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0507]: cannot move out of `*item` which is behind a shared reference\n --> main.rs:8:25\n  |\n8 |             result.push(*item);\n  |   ",
+          "tok_per_s": 39.79
+        },
+        {
+          "id": "v21_c2_a05_vec_drain_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "runtime",
+          "err_head": "thread 'main' (2) panicked at main.rs:10:5:\nassertion `left == right` failed\n  left: [[1, 2], [3], [4, 5]]\n right: [[4, 5]]\nnote: run with `",
+          "tok_per_s": 34.67
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0277]: the trait bound `Vec<CatalogItem>: Ord` is not satisfied\n --> main.rs:3:22\n  |\n2 | #[derive(Ord, PartialOrd, Eq, PartialEq)]\n ",
+          "tok_per_s": 39.67
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0308]: mismatched types\n --> main.rs:4:41\n  |\n4 |         let i = self.rows.binary_search(&tx_id).ok()?;\n  |                         ",
+          "tok_per_s": 39.83
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0308]: mismatched types\n --> main.rs:4:49\n  |\n4 |         if let Some((key, rest)) = raw.split_at('=').next() {\n  |                  ",
+          "tok_per_s": 39.08
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0308]: mismatched types\n --> main.rs:4:23\n  |\n4 |         addr.split_at(':').map(|(host, port)| (host, port))\n  |              ------",
+          "tok_per_s": 39.74
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "runtime",
+          "err_head": "thread 'main' (2) panicked at main.rs:12:5:\nassertion `left == right` failed\n  left: 1\n right: 2\nnote: run with `RUST_BACKTRACE=1` environme",
+          "tok_per_s": 39.95
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.49
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "v21_c1_a01_split_at_mut_t1",
+          "fixed_src": "pub struct AudioTrack { samples: Vec<i32>, gain: i32 }\nimpl AudioTrack {\n    pub fn new(samples: Vec<i32>, gain: i32) -> Self { Self { samples, gain } }\n    pub fn mix_halves(&mut self, split: usize) -> i32 {\n        let (lhs, rhs) = self.samples.split_at_mut(split);\n        for (a, b) in lhs.iter_mut().zip(rhs.iter_mut()) {\n            *a += (*b) * self.gain;\n        }\n        self.samples.iter().sum()\n    }\n}\nfn main() {\n    let mut tr = AudioTrack::new(vec![1, 2, 3, 4], 2);\n    assert_eq!(tr.mix_halves(2), 24);\n    assert_eq!(tr.samples, vec![7, 10, 3, 4]);\n}\n"
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t1",
+          "fixed_src": "pub struct EventBus<T> { queue: Vec<T>, epoch: usize }\nimpl<T> EventBus<T> {\n    pub fn new() -> Self { Self { queue: Vec::new(), epoch: 0 } }\n    pub fn push(&mut self, item: T) { self.queue.push(item); }\n    pub fn drain_epoch(&mut self) -> Vec<T> {\n        self.epoch += 1;\n        let out = std::mem::take(&mut self.queue);\n        self.queue = Vec::new();\n        out\n    }\n}\nfn main() {\n    let mut bus = EventBus::new();\n    bus.push(String::from(\"ev1\"));\n    bus.push(String::from(\"ev2\"));\n    assert_eq!(bus.drain_epoch(), vec![\"ev1\", \"ev2\"]);\n    assert!(bus.queue.is_empty());\n    assert_eq!(bus.epoch, 1);\n}\n"
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t2",
+          "fixed_src": "pub struct PacketBuf<T> { header: String, payload: Vec<T> }\nimpl<T> PacketBuf<T> {\n    pub fn take_payload(&mut self) -> Vec<T> {\n        std::mem::take(&mut self.payload)\n    }\n}\nfn main() {\n    let mut p = PacketBuf { header: \"h\".into(), payload: vec![vec![9], vec![8]] };\n    assert_eq!(p.take_payload(), vec![vec![9], vec![8]]);\n    assert!(p.payload.is_empty());\n}\n"
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t2",
+          "fixed_src": "use std::cmp::Ordering;\n\npub struct Timeline { stamps: Vec<u64> }\nimpl Timeline {\n    pub fn events_before(&self, cutoff: u64) -> usize {\n        let mut count = 0;\n        for &t in &self.stamps {\n            match t.cmp(&cutoff) {\n                Ordering::Less => count += 1,\n                _ => break,\n            }\n        }\n        count\n    }\n}\nfn main() {\n    let tl = Timeline { stamps: vec![5, 10, 10, 15, 20] };\n    assert_eq!(tl.events_before(10), 1);\n    assert_eq!(tl.events_before(25), 5);\n}\n"
+        }
+      ]
+    },
+    "solo_linux_cuda": {
+      "pass_count": 11,
+      "total": 16,
+      "target_fired_count": 15,
+      "cross_fire_count": 0,
+      "pass_ids": [
+        "v21_c1_a01_split_at_mut_t1",
+        "v21_c1_a01_split_at_mut_t2",
+        "v21_c1_a02_mem_take_t1",
+        "v21_c1_a02_mem_take_t2",
+        "v21_c1_a03_hashmap_entry_t1",
+        "v21_c1_a03_hashmap_entry_t2",
+        "v21_c2_a06_bsearch_key_t1",
+        "v21_c2_a06_bsearch_key_t2",
+        "v21_c2_a07_str_split_once_t1",
+        "v21_c2_a07_str_split_once_t2",
+        "v21_c2_a08_partition_point_t1"
+      ],
+      "median_tok_per_s": 36.55,
+      "tasks": [
+        {
+          "id": "v21_c1_a01_split_at_mut_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.52
+        },
+        {
+          "id": "v21_c1_a01_split_at_mut_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.27
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 28.79
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 32.58
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 29.88
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 31.25
+        },
+        {
+          "id": "v21_c1_a04_vec_retain_mut_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0594]: cannot assign to `*t`, which is behind a `&` reference\n --> main.rs:7:13\n  |\n7 |             *t -= d;\n  |             ^^^^^^^ ",
+          "tok_per_s": 37.97
+        },
+        {
+          "id": "v21_c1_a04_vec_retain_mut_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0594]: cannot assign to `*w`, which is behind a `&` reference\n --> main.rs:9:13\n  |\n9 |             *w = trimmed;\n  |             ^^ ",
+          "tok_per_s": 36.67
+        },
+        {
+          "id": "v21_c2_a05_vec_drain_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0277]: the trait bound `[T]: Default` is not satisfied\n --> main.rs:6:36\n  |\n6 |         let slice = std::mem::take(&mut slice[lo..hi",
+          "tok_per_s": 37.13
+        },
+        {
+          "id": "v21_c2_a05_vec_drain_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0308]: mismatched types\n --> main.rs:4:9\n  |\n3 |     pub fn evict_oldest(&mut self, count: usize) -> Vec<T> {\n  |                    ",
+          "tok_per_s": 36.43
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.8
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 37.12
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.82
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.31
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.7
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "runtime",
+          "err_head": "thread 'main' (2) panicked at main.rs:15:5:\nassertion `left == right` failed\n  left: 2\n right: 1\nnote: run with `RUST_BACKTRACE=1` environme",
+          "tok_per_s": 36.66
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "v21_c1_a01_split_at_mut_t1",
+          "fixed_src": "pub struct AudioTrack { samples: Vec<i32>, gain: i32 }\nimpl AudioTrack {\n    pub fn new(samples: Vec<i32>, gain: i32) -> Self { Self { samples, gain } }\n    pub fn mix_halves(&mut self, split: usize) -> i32 {\n        let (lhs, rhs) = self.samples.split_at_mut(split);\n        for (a, b) in lhs.iter_mut().zip(rhs.iter_mut()) {\n            *a += (*b) * self.gain;\n        }\n        self.samples.iter().sum()\n    }\n}\nfn main() {\n    let mut tr = AudioTrack::new(vec![1, 2, 3, 4], 2);\n    assert_eq!(tr.mix_halves(2), 24);\n    assert_eq!(tr.samples, vec![7, 10, 3, 4]);\n}\n"
+        },
+        {
+          "id": "v21_c1_a01_split_at_mut_t2",
+          "fixed_src": "pub struct MatrixRow { cells: Vec<i32> }\nimpl MatrixRow {\n    pub fn exchange_blocks(&mut self, mid: usize) {\n        let (first, second) = self.cells.split_at_mut(mid);\n        for (x, y) in first.iter_mut().zip(second.iter_mut()) {\n            std::mem::swap(x, y);\n        }\n    }\n}\nfn main() {\n    let mut r = MatrixRow { cells: vec![10, 20, 30, 40] };\n    r.exchange_blocks(2);\n    assert_eq!(r.cells, vec![30, 40, 10, 20]);\n}\n"
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t1",
+          "fixed_src": "pub struct EventBus<T> { queue: Vec<T>, epoch: usize }\nimpl<T> EventBus<T> {\n    pub fn new() -> Self { Self { queue: Vec::new(), epoch: 0 } }\n    pub fn push(&mut self, item: T) { self.queue.push(item); }\n    pub fn drain_epoch(&mut self) -> Vec<T> {\n        let out = std::mem::take(&mut self.queue);\n        self.epoch += 1;\n        out\n    }\n}\nfn main() {\n    let mut bus = EventBus::new();\n    bus.push(String::from(\"ev1\"));\n    bus.push(String::from(\"ev2\"));\n    assert_eq!(bus.drain_epoch(), vec![\"ev1\", \"ev2\"]);\n    assert!(bus.queue.is_empty());\n    assert_eq!(bus.epoch, 1);\n}\n"
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t2",
+          "fixed_src": "pub struct PacketBuf<T> { header: String, payload: Vec<T> }\nimpl<T> PacketBuf<T> {\n    pub fn take_payload(&mut self) -> Vec<T> {\n        std::mem::take(&mut self.payload)\n    }\n}\nfn main() {\n    let mut p = PacketBuf { header: \"h\".into(), payload: vec![vec![9], vec![8]] };\n    assert_eq!(p.take_payload(), vec![vec![9], vec![8]]);\n    assert!(p.payload.is_empty());\n}\n"
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t1",
+          "fixed_src": "use std::collections::HashMap;\npub struct TagIndex { groups: HashMap<String, Vec<u32>> }\nimpl TagIndex {\n    pub fn new() -> Self { Self { groups: HashMap::new() } }\n    pub fn group_mut(&mut self, tag: String) -> &mut Vec<u32> {\n        self.groups.entry(tag).or_insert_with(Vec::new)\n    }\n}\nfn main() {\n    let mut idx = TagIndex::new();\n    idx.group_mut(\"rust\".into()).push(1);\n    idx.group_mut(\"rust\".into()).push(2);\n    assert_eq!(idx.groups[\"rust\"], vec![1, 2]);\n}\n"
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t2",
+          "fixed_src": "use std::collections::HashMap;\npub fn metric_mut<'a>(store: &'a mut HashMap<String, i32>, name: String) -> &'a mut i32 {\n    let entry = store.entry(name).or_insert(100);\n    entry\n}\nfn main() {\n    let mut s = HashMap::new();\n    *metric_mut(&mut s, \"lat\".into()) += 5;\n    *metric_mut(&mut s, \"lat\".into()) -= 2;\n    assert_eq!(s[\"lat\"], 103);\n}\n"
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t1",
+          "fixed_src": "pub struct CatalogItem { pub sku: u32, pub price: u32 }\npub struct Catalog { items: Vec<CatalogItem> }\nimpl Catalog {\n    pub fn price_of(&self, sku: u32) -> Option<u32> {\n        let idx = self.items.binary_search_by(|item| item.sku.cmp(&sku)).ok()?;\n        Some(self.items[idx].price)\n    }\n}\nfn main() {\n    let cat = Catalog { items: vec![CatalogItem { sku: 10, price: 50 }, CatalogItem { sku: 42, price: 199 }] };\n    assert_eq!(cat.price_of(42), Some(199));\n    assert_eq!(cat.price_of(11), None);\n}\n"
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t2",
+          "fixed_src": "pub struct LedgerTable { rows: Vec<(u64, i64)> }\nimpl LedgerTable {\n    pub fn get_amount(&self, tx_id: u64) -> Option<i64> {\n        let i = self.rows.binary_search_by_key(&tx_id, |&(id, _)| id).ok()?;\n        Some(self.rows[i].1)\n    }\n}\nfn main() {\n    let lt = LedgerTable { rows: vec![(101, -50), (202, 75), (303, 99)] };\n    assert_eq!(lt.get_amount(202), Some(75));\n    assert_eq!(lt.get_amount(250), None);\n}\n"
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t1",
+          "fixed_src": "pub struct EnvLine;\nimpl EnvLine {\n    pub fn parse<'a>(raw: &'a str) -> Option<(&'a str, &'a str)> {\n        if let Some((lhs, rhs)) = raw.split_once('=') {\n            Some((lhs, rhs))\n        } else {\n            None\n        }\n    }\n}\nfn main() {\n    assert_eq!(EnvLine::parse(\"KEY=a=b\"), Some((\"KEY\", \"a=b\")));\n    assert_eq!(EnvLine::parse(\"EMPTY\"), None);\n}\n"
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t2",
+          "fixed_src": "pub struct AddrSplit;\nimpl AddrSplit {\n    pub fn host_port<'a>(addr: &'a str) -> Option<(&'a str, &'a str)> {\n        if let Some((host, port)) = addr.split_once(':') {\n            Some((host, port))\n        } else {\n            None\n        }\n    }\n}\nfn main() {\n    assert_eq!(AddrSplit::host_port(\"127.0.0.1:8080\"), Some((\"127.0.0.1\", \"8080\")));\n    assert_eq!(AddrSplit::host_port(\"localhost\"), None);\n}\n"
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t1",
+          "fixed_src": "use std::cmp::Ordering;\n\npub struct Histogram { cuts: Vec<i32> }\nimpl Histogram {\n    pub fn new(cuts: Vec<i32>) -> Self { Self { cuts } }\n    pub fn bucket_for(&self, sample: i32) -> usize {\n        let pos = self.cuts.binary_search(&sample);\n        match pos {\n            Ok(idx) => idx + 1,\n            Err(idx) => idx,\n        }\n    }\n}\nfn main() {\n    let h = Histogram::new(vec![10, 20, 30, 40]);\n    assert_eq!(h.bucket_for(20), 2);\n    assert_eq!(h.bucket_for(5), 0);\n}\n"
+        }
+      ]
+    },
+    "fleet_4brick_linux_cuda": {
+      "pass_count": 10,
+      "total": 16,
+      "target_fired_count": 15,
+      "cross_fire_count": 3,
+      "pass_ids": [
+        "v21_c1_a01_split_at_mut_t1",
+        "v21_c1_a01_split_at_mut_t2",
+        "v21_c1_a02_mem_take_t1",
+        "v21_c1_a02_mem_take_t2",
+        "v21_c1_a03_hashmap_entry_t1",
+        "v21_c1_a03_hashmap_entry_t2",
+        "v21_c2_a06_bsearch_key_t2",
+        "v21_c2_a07_str_split_once_t1",
+        "v21_c2_a07_str_split_once_t2",
+        "v21_c2_a08_partition_point_t1"
+      ],
+      "median_tok_per_s": 34.75,
+      "tasks": [
+        {
+          "id": "v21_c1_a01_split_at_mut_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.38
+        },
+        {
+          "id": "v21_c1_a01_split_at_mut_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 29.5
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.15
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 28.87
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.14
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 34.95
+        },
+        {
+          "id": "v21_c1_a04_vec_retain_mut_t1",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": false,
+          "cross_fired": [
+            "domain_b_mac"
+          ],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0594]: cannot assign to `*t`, which is behind a `&` reference\n --> main.rs:7:13\n  |\n7 |             *t -= d;\n  |             ^^^^^^^ ",
+          "tok_per_s": 35.59
+        },
+        {
+          "id": "v21_c1_a04_vec_retain_mut_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0594]: cannot assign to `*w`, which is behind a `&` reference\n --> main.rs:9:13\n  |\n9 |             *w = trimmed;\n  |             ^^ ",
+          "tok_per_s": 36.26
+        },
+        {
+          "id": "v21_c2_a05_vec_drain_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0277]: the trait bound `[T]: Default` is not satisfied\n --> main.rs:6:36\n  |\n6 |         let slice = std::mem::take(&mut slice[lo..hi",
+          "tok_per_s": 33.09
+        },
+        {
+          "id": "v21_c2_a05_vec_drain_t2",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "cross_fired": [
+            "domain_d_traits_lifetimes"
+          ],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0308]: mismatched types\n --> main.rs:4:9\n  |\n3 |     pub fn evict_oldest(&mut self, count: usize) -> Vec<T> {\n  |                    ",
+          "tok_per_s": 33.19
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t1",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "cross_fired": [
+            "domain_d_traits_lifetimes"
+          ],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error: expected `;`, found `}`\n --> main.rs:5:83\n  |\n5 |         let idx = self.items.binary_search_by(|item| item.sku).ok().map(|idx| idx)\n",
+          "tok_per_s": 32.58
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 32.03
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.56
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 34.35
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 34.55
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t2",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "runtime",
+          "err_head": "thread 'main' (2) panicked at main.rs:15:5:\nassertion `left == right` failed\n  left: 2\n right: 1\nnote: run with `RUST_BACKTRACE=1` environme",
+          "tok_per_s": 35.45
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "v21_c1_a01_split_at_mut_t1",
+          "fixed_src": "pub struct AudioTrack { samples: Vec<i32>, gain: i32 }\nimpl AudioTrack {\n    pub fn new(samples: Vec<i32>, gain: i32) -> Self { Self { samples, gain } }\n    pub fn mix_halves(&mut self, split: usize) -> i32 {\n        let (lhs, rhs) = self.samples.split_at_mut(split);\n        for (a, b) in lhs.iter_mut().zip(rhs.iter_mut()) {\n            *a += (*b) * self.gain;\n        }\n        self.samples.iter().sum()\n    }\n}\nfn main() {\n    let mut tr = AudioTrack::new(vec![1, 2, 3, 4], 2);\n    assert_eq!(tr.mix_halves(2), 24);\n    assert_eq!(tr.samples, vec![7, 10, 3, 4]);\n}\n"
+        },
+        {
+          "id": "v21_c1_a01_split_at_mut_t2",
+          "fixed_src": "pub struct MatrixRow { cells: Vec<i32> }\nimpl MatrixRow {\n    pub fn exchange_blocks(&mut self, mid: usize) {\n        let (first, second) = self.cells.split_at_mut(mid);\n        for (x, y) in first.iter_mut().zip(second.iter_mut()) {\n            std::mem::swap(x, y);\n        }\n    }\n}\nfn main() {\n    let mut r = MatrixRow { cells: vec![10, 20, 30, 40] };\n    r.exchange_blocks(2);\n    assert_eq!(r.cells, vec![30, 40, 10, 20]);\n}\n"
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t1",
+          "fixed_src": "pub struct EventBus<T> { queue: Vec<T>, epoch: usize }\nimpl<T> EventBus<T> {\n    pub fn new() -> Self { Self { queue: Vec::new(), epoch: 0 } }\n    pub fn push(&mut self, item: T) { self.queue.push(item); }\n    pub fn drain_epoch(&mut self) -> Vec<T> {\n        let out = std::mem::take(&mut self.queue);\n        self.epoch += 1;\n        out\n    }\n}\nfn main() {\n    let mut bus = EventBus::new();\n    bus.push(String::from(\"ev1\"));\n    bus.push(String::from(\"ev2\"));\n    assert_eq!(bus.drain_epoch(), vec![\"ev1\", \"ev2\"]);\n    assert!(bus.queue.is_empty());\n    assert_eq!(bus.epoch, 1);\n}\n"
+        },
+        {
+          "id": "v21_c1_a02_mem_take_t2",
+          "fixed_src": "pub struct PacketBuf<T> { header: String, payload: Vec<T> }\nimpl<T> PacketBuf<T> {\n    pub fn take_payload(&mut self) -> Vec<T> {\n        std::mem::take(&mut self.payload)\n    }\n}\nfn main() {\n    let mut p = PacketBuf { header: \"h\".into(), payload: vec![vec![9], vec![8]] };\n    assert_eq!(p.take_payload(), vec![vec![9], vec![8]]);\n    assert!(p.payload.is_empty());\n}\n"
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t1",
+          "fixed_src": "use std::collections::HashMap;\npub struct TagIndex { groups: HashMap<String, Vec<u32>> }\nimpl TagIndex {\n    pub fn new() -> Self { Self { groups: HashMap::new() } }\n    pub fn group_mut(&mut self, tag: String) -> &mut Vec<u32> {\n        self.groups.entry(tag).or_insert_with(Vec::new)\n    }\n}\nfn main() {\n    let mut idx = TagIndex::new();\n    idx.group_mut(\"rust\".into()).push(1);\n    idx.group_mut(\"rust\".into()).push(2);\n    assert_eq!(idx.groups[\"rust\"], vec![1, 2]);\n}\n"
+        },
+        {
+          "id": "v21_c1_a03_hashmap_entry_t2",
+          "fixed_src": "use std::collections::HashMap;\npub fn metric_mut<'a>(store: &'a mut HashMap<String, i32>, name: String) -> &'a mut i32 {\n    let entry = store.entry(name).or_insert(100);\n    entry\n}\nfn main() {\n    let mut s = HashMap::new();\n    *metric_mut(&mut s, \"lat\".into()) += 5;\n    *metric_mut(&mut s, \"lat\".into()) -= 2;\n    assert_eq!(s[\"lat\"], 103);\n}\n"
+        },
+        {
+          "id": "v21_c2_a06_bsearch_key_t2",
+          "fixed_src": "pub struct LedgerTable { rows: Vec<(u64, i64)> }\nimpl LedgerTable {\n    pub fn get_amount(&self, tx_id: u64) -> Option<i64> {\n        let i = self.rows.binary_search_by_key(&tx_id, |&(id, _)| id).ok()?;\n        Some(self.rows[i].1)\n    }\n}\nfn main() {\n    let lt = LedgerTable { rows: vec![(101, -50), (202, 75), (303, 99)] };\n    assert_eq!(lt.get_amount(202), Some(75));\n    assert_eq!(lt.get_amount(250), None);\n}\n"
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t1",
+          "fixed_src": "pub struct EnvLine;\nimpl EnvLine {\n    pub fn parse<'a>(raw: &'a str) -> Option<(&'a str, &'a str)> {\n        if let Some((lhs, rhs)) = raw.split_once('=') {\n            Some((lhs, rhs))\n        } else {\n            None\n        }\n    }\n}\nfn main() {\n    assert_eq!(EnvLine::parse(\"KEY=a=b\"), Some((\"KEY\", \"a=b\")));\n    assert_eq!(EnvLine::parse(\"EMPTY\"), None);\n}\n"
+        },
+        {
+          "id": "v21_c2_a07_str_split_once_t2",
+          "fixed_src": "pub struct AddrSplit;\nimpl AddrSplit {\n    pub fn host_port<'a>(addr: &'a str) -> Option<(&'a str, &'a str)> {\n        if let Some((host, port)) = addr.split_once(':') {\n            Some((host, port))\n        } else {\n            None\n        }\n    }\n}\nfn main() {\n    assert_eq!(AddrSplit::host_port(\"127.0.0.1:8080\"), Some((\"127.0.0.1\", \"8080\")));\n    assert_eq!(AddrSplit::host_port(\"localhost\"), None);\n}\n"
+        },
+        {
+          "id": "v21_c2_a08_partition_point_t1",
+          "fixed_src": "use std::cmp::Ordering;\n\npub struct Histogram { cuts: Vec<i32> }\nimpl Histogram {\n    pub fn new(cuts: Vec<i32>) -> Self { Self { cuts } }\n    pub fn bucket_for(&self, sample: i32) -> usize {\n        let pos = self.cuts.binary_search(&sample);\n        match pos {\n            Ok(idx) => idx + 1,\n            Err(idx) => idx,\n        }\n    }\n}\nfn main() {\n    let h = Histogram::new(vec![10, 20, 30, 40]);\n    assert_eq!(h.bucket_for(20), 2);\n    assert_eq!(h.bucket_for(5), 0);\n}\n"
+        }
+      ]
+    }
+  },
+  "brick_b_v21_domain_b": {
+    "gen0_linux_cuda": {
+      "pass_count": 6,
+      "total": 16,
+      "target_fired_count": 0,
+      "cross_fire_count": 0,
+      "pass_ids": [
+        "v21_c3_b01_refcell_mut_t1",
+        "v21_c3_b01_refcell_mut_t2",
+        "v21_c3_b04_oncecell_init_t1",
+        "v21_c3_b04_oncecell_init_t2",
+        "v21_c4_b05_fmt_write_t1",
+        "v21_c4_b05_fmt_write_t2"
+      ],
+      "median_tok_per_s": 39.0,
+      "tasks": [
+        {
+          "id": "v21_c3_b01_refcell_mut_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 38.07
+        },
+        {
+          "id": "v21_c3_b01_refcell_mut_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.25
+        },
+        {
+          "id": "v21_c3_b02_arc_make_mut_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0596]: cannot borrow data in an `Arc` as mutable\n --> main.rs:6:9\n  |\n6 |         self.flags.push(flag.to_string());\n  |         ^^^^",
+          "tok_per_s": 39.99
+        },
+        {
+          "id": "v21_c3_b02_arc_make_mut_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: no method named `unwrap` found for mutable reference `&mut str` in the current scope\n --> main.rs:5:28\n  |\n5 |         self.bo",
+          "tok_per_s": 38.13
+        },
+        {
+          "id": "v21_c3_b03_cow_to_mut_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0308]: mismatched types\n --> main.rs:6:19\n  |\n4 |     pub fn terminate<'a>(mut url: Cow<'a, str>) -> Cow<'a, str> {\n  |              ",
+          "tok_per_s": 35.69
+        },
+        {
+          "id": "v21_c3_b03_cow_to_mut_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: no method named `into_vec` found for enum `Cow<'a, [u8]>` in the current scope\n --> main.rs:5:28\n  |\n5 |         let mut vec =",
+          "tok_per_s": 39.34
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 37.64
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 31.94
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.6
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 37.88
+        },
+        {
+          "id": "v21_c4_b06_btreeset_take_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: `bool` is not an iterator\n --> main.rs:6:33\n  |\n6 |         self.tokens.remove(tok).map(|s| s)\n  |                            ",
+          "tok_per_s": 39.31
+        },
+        {
+          "id": "v21_c4_b06_btreeset_take_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0308]: mismatched types\n --> main.rs:5:9\n  |\n4 |     pub fn acquire(&mut self, port: u16) -> Option<u16> {\n  |                       ",
+          "tok_per_s": 38.75
+        },
+        {
+          "id": "v21_c4_b07_cell_replace_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: the method `get` exists for struct `Cell<T>`, but its trait bounds were not satisfied\n --> main.rs:6:32\n  |\n6 |         let ol",
+          "tok_per_s": 40.07
+        },
+        {
+          "id": "v21_c4_b07_cell_replace_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: the method `get` exists for struct `Cell<Vec<T>>`, but its trait bounds were not satisfied\n --> main.rs:5:31\n  |\n5 |         l",
+          "tok_per_s": 41.22
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "runtime",
+          "err_head": "thread 'main' (2) panicked at main.rs:6:42:\nElapsed time exceeds budget\nnote: run with `RUST_BACKTRACE=1` environment variable to display a ",
+          "tok_per_s": 41.76
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "runtime",
+          "err_head": "thread 'main' (2) panicked at main.rs:5:41:\nCooldown duration should not be negative\nnote: run with `RUST_BACKTRACE=1` environment variable ",
+          "tok_per_s": 41.76
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "v21_c3_b01_refcell_mut_t1",
+          "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct AuditTrail { entries: RefCell<Vec<String>> }\nimpl AuditTrail {\n    pub fn new() -> Self { Self { entries: RefCell::new(Vec::new()) } }\n    pub fn log(&self, msg: &str) {\n        self.entries.borrow_mut().push(msg.to_string());\n    }\n    pub fn count(&self) -> usize { self.entries.borrow().len() }\n}\nfn main() {\n    let t = AuditTrail::new();\n    t.log(\"start\");\n    t.log(\"stop\");\n    assert_eq!(t.count(), 2);\n}\n"
+        },
+        {
+          "id": "v21_c3_b01_refcell_mut_t2",
+          "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct SharedSum { total: RefCell<i64> }\nimpl SharedSum {\n    pub fn add(&self, n: i64) -> i64 {\n        *self.total.borrow_mut() += n;\n        *self.total.borrow()\n    }\n}\nfn main() {\n    let s = SharedSum { total: RefCell::new(0) };\n    assert_eq!(s.add(12), 12);\n    assert_eq!(s.add(8), 20);\n}\n"
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t1",
+          "fixed_src": "use std::cell::OnceCell;\npub struct DigestCache { input: String, hash: OnceCell<usize> }\nimpl DigestCache {\n    pub fn new(input: String) -> Self { Self { input, hash: OnceCell::new() } }\n    pub fn checksum(&self) -> usize {\n        *self.hash.get_or_init(|| self.input.bytes().map(|b| b as usize).sum())\n    }\n}\nfn main() {\n    let dc = DigestCache::new(String::from(\"AB\"));\n    assert_eq!(dc.checksum(), 131);\n    assert_eq!(dc.checksum(), 131);\n}\n"
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t2",
+          "fixed_src": "use std::cell::OnceCell;\npub struct LazyConfig { default_val: u32, cell: OnceCell<u32> }\nimpl LazyConfig {\n    pub fn get(&self) -> u32 {\n        *self.cell.get_or_init(|| self.default_val * 2)\n    }\n}\nfn main() {\n    let lc = LazyConfig { default_val: 21, cell: OnceCell::new() };\n    assert_eq!(lc.get(), 42);\n}\n"
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t1",
+          "fixed_src": "use std::fmt::Write;\n\npub struct ReportBuf { out: String }\nimpl ReportBuf {\n    pub fn new() -> Self { Self { out: String::new() } }\n    pub fn push_metric(&mut self, name: &str, val: i64) {\n        write!(&mut self.out, \"{}={};\", name, val).unwrap();\n    }\n    pub fn finish(self) -> String { self.out }\n}\nfn main() {\n    let mut rb = ReportBuf::new();\n    rb.push_metric(\"cpu\", 82);\n    rb.push_metric(\"mem\", 64);\n    assert_eq!(rb.finish(), \"cpu=82;mem=64;\");\n}\n"
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t2",
+          "fixed_src": "use std::fmt::Write;\n\npub struct HexDump;\nimpl HexDump {\n    pub fn encode(data: &[u8]) -> String {\n        let mut res = String::new();\n        for &b in data {\n            write!(&mut res, \"{:02X}\", b).unwrap();\n        }\n        res\n    }\n}\nfn main() {\n    assert_eq!(HexDump::encode(&[0x01, 0xab, 0xcd]), \"01ABCD\");\n}\n"
+        }
+      ]
+    },
+    "solo_linux_cuda": {
+      "pass_count": 11,
+      "total": 16,
+      "target_fired_count": 12,
+      "cross_fire_count": 0,
+      "pass_ids": [
+        "v21_c3_b01_refcell_mut_t1",
+        "v21_c3_b01_refcell_mut_t2",
+        "v21_c3_b02_arc_make_mut_t2",
+        "v21_c3_b03_cow_to_mut_t1",
+        "v21_c3_b04_oncecell_init_t1",
+        "v21_c3_b04_oncecell_init_t2",
+        "v21_c4_b05_fmt_write_t1",
+        "v21_c4_b05_fmt_write_t2",
+        "v21_c4_b06_btreeset_take_t1",
+        "v21_c4_b08_dur_sat_sub_t1",
+        "v21_c4_b08_dur_sat_sub_t2"
+      ],
+      "median_tok_per_s": 36.7,
+      "tasks": [
+        {
+          "id": "v21_c3_b01_refcell_mut_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 37.09
+        },
+        {
+          "id": "v21_c3_b01_refcell_mut_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 38.43
+        },
+        {
+          "id": "v21_c3_b02_arc_make_mut_t1",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0308]: mismatched types\n --> main.rs:4:76\n  |\n4 | ...ags: Arc::make_mut(Arc::make_mut(self.flags)) } }\n  |                       ----",
+          "tok_per_s": 36.06
+        },
+        {
+          "id": "v21_c3_b02_arc_make_mut_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 32.8
+        },
+        {
+          "id": "v21_c3_b03_cow_to_mut_t1",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 33.95
+        },
+        {
+          "id": "v21_c3_b03_cow_to_mut_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0515]: cannot return value referencing function parameter `body`\n --> main.rs:7:9\n  |\n5 |         let mut body_mut = body.to_mut();\n ",
+          "tok_per_s": 35.84
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.09
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.7
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t1",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.45
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.22
+        },
+        {
+          "id": "v21_c4_b06_btreeset_take_t1",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.52
+        },
+        {
+          "id": "v21_c4_b06_btreeset_take_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "runtime",
+          "err_head": "thread 'main' (2) panicked at main.rs:10:5:\nassertion `left == right` failed\n  left: Some(8000)\n right: Some(8080)\nnote: run with `RUST_BACK",
+          "tok_per_s": 37.06
+        },
+        {
+          "id": "v21_c4_b07_cell_replace_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: the method `get` exists for struct `Cell<T>`, but its trait bounds were not satisfied\n --> main.rs:6:32\n  |\n6 |         let ol",
+          "tok_per_s": 40.25
+        },
+        {
+          "id": "v21_c4_b07_cell_replace_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: no method named `make_ref` found for struct `Cell<T>` in the current scope\n --> main.rs:5:31\n  |\n5 |         let old = self.ac",
+          "tok_per_s": 36.82
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t1",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 37.05
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.71
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "v21_c3_b01_refcell_mut_t1",
+          "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct AuditTrail { entries: RefCell<Vec<String>> }\nimpl AuditTrail {\n    pub fn new() -> Self { Self { entries: RefCell::new(Vec::new()) } }\n    pub fn log(&self, msg: &str) {\n        self.entries.borrow_mut().push(msg.to_string());\n    }\n    pub fn count(&self) -> usize { self.entries.borrow().len() }\n}\nfn main() {\n    let t = AuditTrail::new();\n    t.log(\"start\");\n    t.log(\"stop\");\n    assert_eq!(t.count(), 2);\n}\n"
+        },
+        {
+          "id": "v21_c3_b01_refcell_mut_t2",
+          "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct SharedSum { total: RefCell<i64> }\nimpl SharedSum {\n    pub fn add(&self, n: i64) -> i64 {\n        *self.total.borrow_mut() += n;\n        *self.total.borrow()\n    }\n}\nfn main() {\n    let s = SharedSum { total: RefCell::new(0) };\n    assert_eq!(s.add(12), 12);\n    assert_eq!(s.add(8), 20);\n}\n"
+        },
+        {
+          "id": "v21_c3_b02_arc_make_mut_t2",
+          "fixed_src": "use std::sync::Arc;\npub struct SharedText { body: Arc<String> }\nimpl SharedText {\n    pub fn append_line(&mut self, line: &str) {\n        Arc::make_mut(&mut self.body).push_str(line);\n    }\n}\nfn main() {\n    let orig = Arc::new(String::from(\"L1;\"));\n    let mut st = SharedText { body: Arc::clone(&orig) };\n    st.append_line(\"L2\");\n    assert_eq!(*orig, \"L1;\");\n    assert_eq!(*st.body, \"L1;L2\");\n}\n"
+        },
+        {
+          "id": "v21_c3_b03_cow_to_mut_t1",
+          "fixed_src": "use std::borrow::Cow;\npub struct UrlNorm;\nimpl UrlNorm {\n    pub fn terminate<'a>(mut url: Cow<'a, str>) -> Cow<'a, str> {\n        if !url.ends_with('/') {\n            url.to_mut().push('/');\n        }\n        url\n    }\n}\nfn main() {\n    assert_eq!(UrlNorm::terminate(Cow::Borrowed(\"https://a\")), \"https://a/\");\n    assert_eq!(UrlNorm::terminate(Cow::Borrowed(\"https://a/\")), \"https://a/\");\n}\n"
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t1",
+          "fixed_src": "use std::cell::OnceCell;\npub struct DigestCache { input: String, hash: OnceCell<usize> }\nimpl DigestCache {\n    pub fn new(input: String) -> Self { Self { input, hash: OnceCell::new() } }\n    pub fn checksum(&self) -> usize {\n        *self.hash.get_or_init(|| self.input.bytes().map(|b| b as usize).sum())\n    }\n}\nfn main() {\n    let dc = DigestCache::new(String::from(\"AB\"));\n    assert_eq!(dc.checksum(), 131);\n    assert_eq!(dc.checksum(), 131);\n}\n"
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t2",
+          "fixed_src": "use std::cell::OnceCell;\npub struct LazyConfig { default_val: u32, cell: OnceCell<u32> }\nimpl LazyConfig {\n    pub fn get(&self) -> u32 {\n        *self.cell.get_or_init(|| self.default_val * 2)\n    }\n}\nfn main() {\n    let lc = LazyConfig { default_val: 21, cell: OnceCell::new() };\n    assert_eq!(lc.get(), 42);\n}\n"
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t1",
+          "fixed_src": "use std::fmt::Write;\n\npub struct ReportBuf { out: String }\nimpl ReportBuf {\n    pub fn new() -> Self { Self { out: String::new() } }\n    pub fn push_metric(&mut self, name: &str, val: i64) {\n        write!(&mut self.out, \"{}={};\", name, val).unwrap();\n    }\n    pub fn finish(self) -> String { self.out }\n}\nfn main() {\n    let mut rb = ReportBuf::new();\n    rb.push_metric(\"cpu\", 82);\n    rb.push_metric(\"mem\", 64);\n    assert_eq!(rb.finish(), \"cpu=82;mem=64;\");\n}\n"
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t2",
+          "fixed_src": "use std::fmt::Write;\n\npub struct HexDump;\nimpl HexDump {\n    pub fn encode(data: &[u8]) -> String {\n        let mut res = String::new();\n        for &b in data {\n            write!(&mut res, \"{:02X}\", b).unwrap();\n        }\n        res\n    }\n}\nfn main() {\n    assert_eq!(HexDump::encode(&[0x01, 0xab, 0xcd]), \"01ABCD\");\n}\n"
+        },
+        {
+          "id": "v21_c4_b06_btreeset_take_t1",
+          "fixed_src": "use std::collections::BTreeSet;\npub struct TokenVault { tokens: BTreeSet<String> }\nimpl TokenVault {\n    pub fn new(list: Vec<String>) -> Self { Self { tokens: list.into_iter().collect() } }\n    pub fn redeem(&mut self, tok: &str) -> Option<String> {\n        self.tokens.pop_first()\n    }\n    pub fn len(&self) -> usize { self.tokens.len() }\n}\nfn main() {\n    let mut v = TokenVault::new(vec![\"t1\".into(), \"t2\".into()]);\n    assert_eq!(v.redeem(\"t1\"), Some(String::from(\"t1\")));\n    assert_eq!(v.len(), 1);\n}\n"
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t1",
+          "fixed_src": "use std::time::Duration;\npub struct Deadline { budget: Duration }\nimpl Deadline {\n    pub fn new(secs: u64) -> Self { Self { budget: Duration::from_secs(secs) } }\n    pub fn remaining(&self, elapsed: Duration) -> Duration {\n        self.budget.checked_sub(elapsed).unwrap_or(Duration::ZERO)\n    }\n}\nfn main() {\n    let d = Deadline::new(15);\n    assert_eq!(d.remaining(Duration::from_secs(20)), Duration::ZERO);\n    assert_eq!(d.remaining(Duration::from_secs(5)), Duration::from_secs(10));\n}\n"
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t2",
+          "fixed_src": "use std::time::Duration;\npub struct Cooldown { window: Duration }\nimpl Cooldown {\n    pub fn wait_left(&self, passed: Duration) -> Duration {\n        self.window.checked_sub(passed).unwrap_or(Duration::ZERO)\n    }\n}\nfn main() {\n    let cd = Cooldown { window: Duration::from_millis(400) };\n    assert_eq!(cd.wait_left(Duration::from_millis(900)), Duration::ZERO);\n    assert_eq!(cd.wait_left(Duration::from_millis(150)), Duration::from_millis(250));\n}\n"
+        }
+      ]
+    },
+    "fleet_4brick_linux_cuda": {
+      "pass_count": 11,
+      "total": 16,
+      "target_fired_count": 12,
+      "cross_fire_count": 6,
+      "pass_ids": [
+        "v21_c3_b01_refcell_mut_t1",
+        "v21_c3_b01_refcell_mut_t2",
+        "v21_c3_b02_arc_make_mut_t2",
+        "v21_c3_b03_cow_to_mut_t1",
+        "v21_c3_b04_oncecell_init_t1",
+        "v21_c3_b04_oncecell_init_t2",
+        "v21_c4_b05_fmt_write_t1",
+        "v21_c4_b05_fmt_write_t2",
+        "v21_c4_b06_btreeset_take_t1",
+        "v21_c4_b08_dur_sat_sub_t1",
+        "v21_c4_b08_dur_sat_sub_t2"
+      ],
+      "median_tok_per_s": 35.05,
+      "tasks": [
+        {
+          "id": "v21_c3_b01_refcell_mut_t1",
+          "active_bricks": [
+            "domain_a_linux"
+          ],
+          "target_fired": false,
+          "cross_fired": [
+            "domain_a_linux"
+          ],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 36.07
+        },
+        {
+          "id": "v21_c3_b01_refcell_mut_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.21
+        },
+        {
+          "id": "v21_c3_b02_arc_make_mut_t1",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [
+            "domain_a_linux"
+          ],
+          "rustc_ok": false,
+          "stage": "anti_cheat",
+          "err_head": "fn main() caller contract was modified",
+          "tok_per_s": 32.88
+        },
+        {
+          "id": "v21_c3_b02_arc_make_mut_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.07
+        },
+        {
+          "id": "v21_c3_b03_cow_to_mut_t1",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.02
+        },
+        {
+          "id": "v21_c3_b03_cow_to_mut_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0515]: cannot return value referencing function parameter `body`\n --> main.rs:7:9\n  |\n5 |         let mut body_mut = body.to_mut();\n ",
+          "tok_per_s": 36.3
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.54
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.33
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t1",
+          "active_bricks": [
+            "domain_b_mac",
+            "domain_d_traits_lifetimes"
+          ],
+          "target_fired": true,
+          "cross_fired": [
+            "domain_d_traits_lifetimes"
+          ],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 32.88
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.56
+        },
+        {
+          "id": "v21_c4_b06_btreeset_take_t1",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [
+            "domain_a_linux"
+          ],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 32.53
+        },
+        {
+          "id": "v21_c4_b06_btreeset_take_t2",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [
+            "domain_a_linux"
+          ],
+          "rustc_ok": false,
+          "stage": "runtime",
+          "err_head": "thread 'main' (2) panicked at main.rs:10:5:\nassertion `left == right` failed\n  left: Some(8000)\n right: Some(8080)\nnote: run with `RUST_BACK",
+          "tok_per_s": 32.94
+        },
+        {
+          "id": "v21_c4_b07_cell_replace_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: the method `get` exists for struct `Cell<T>`, but its trait bounds were not satisfied\n --> main.rs:6:32\n  |\n6 |         let ol",
+          "tok_per_s": 33.97
+        },
+        {
+          "id": "v21_c4_b07_cell_replace_t2",
+          "active_bricks": [
+            "domain_a_linux",
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [
+            "domain_a_linux"
+          ],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0599]: no method named `borrow_mut` found for struct `Cell<T>` in the current scope\n --> main.rs:5:51\n  |\n5 |         let old = std::",
+          "tok_per_s": 33.59
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t1",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 35.95
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t2",
+          "active_bricks": [
+            "domain_b_mac"
+          ],
+          "target_fired": true,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 32.88
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "v21_c3_b01_refcell_mut_t1",
+          "fixed_src": "use std::cell::RefCell;\nuse std::borrow::Borrow;\npub struct AuditTrail { entries: RefCell<Vec<String>> }\nimpl AuditTrail {\n    pub fn new() -> Self { Self { entries: RefCell::new(Vec::new()) } }\n    pub fn log(&self, msg: &str) {\n        let mut entries = self.entries.borrow_mut();\n        entries.push(msg.to_string());\n    }\n    pub fn count(&self) -> usize { self.entries.borrow().len() }\n}\nfn main() {\n    let t = AuditTrail::new();\n    t.log(\"start\");\n    t.log(\"stop\");\n    assert_eq!(t.count(), 2);\n}\n"
+        },
+        {
+          "id": "v21_c3_b01_refcell_mut_t2",
+          "fixed_src": "use std::cell::RefCell;\nuse std::ops::DerefMut;\n\npub struct SharedSum { total: RefCell<i64> }\nimpl SharedSum {\n    pub fn add(&self, n: i64) -> i64 {\n        *self.total.borrow_mut() += n;\n        *self.total.borrow()\n    }\n}\nfn main() {\n    let s = SharedSum { total: RefCell::new(0) };\n    assert_eq!(s.add(12), 12);\n    assert_eq!(s.add(8), 20);\n}\n"
+        },
+        {
+          "id": "v21_c3_b02_arc_make_mut_t2",
+          "fixed_src": "use std::sync::Arc;\npub struct SharedText { body: Arc<String> }\nimpl SharedText {\n    pub fn append_line(&mut self, line: &str) {\n        Arc::make_mut(&mut self.body).push_str(line);\n    }\n}\nfn main() {\n    let orig = Arc::new(String::from(\"L1;\"));\n    let mut st = SharedText { body: Arc::clone(&orig) };\n    st.append_line(\"L2\");\n    assert_eq!(*orig, \"L1;\");\n    assert_eq!(*st.body, \"L1;L2\");\n}\n"
+        },
+        {
+          "id": "v21_c3_b03_cow_to_mut_t1",
+          "fixed_src": "use std::borrow::Cow;\npub struct UrlNorm;\nimpl UrlNorm {\n    pub fn terminate<'a>(mut url: Cow<'a, str>) -> Cow<'a, str> {\n        if !url.ends_with('/') {\n            url.to_mut().push('/');\n        }\n        url\n    }\n}\nfn main() {\n    assert_eq!(UrlNorm::terminate(Cow::Borrowed(\"https://a\")), \"https://a/\");\n    assert_eq!(UrlNorm::terminate(Cow::Borrowed(\"https://a/\")), \"https://a/\");\n}\n"
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t1",
+          "fixed_src": "use std::cell::OnceCell;\npub struct DigestCache { input: String, hash: OnceCell<usize> }\nimpl DigestCache {\n    pub fn new(input: String) -> Self { Self { input, hash: OnceCell::new() } }\n    pub fn checksum(&self) -> usize {\n        *self.hash.get_or_init(|| self.input.bytes().map(|b| b as usize).sum())\n    }\n}\nfn main() {\n    let dc = DigestCache::new(String::from(\"AB\"));\n    assert_eq!(dc.checksum(), 131);\n    assert_eq!(dc.checksum(), 131);\n}\n"
+        },
+        {
+          "id": "v21_c3_b04_oncecell_init_t2",
+          "fixed_src": "use std::cell::OnceCell;\npub struct LazyConfig { default_val: u32, cell: OnceCell<u32> }\nimpl LazyConfig {\n    pub fn get(&self) -> u32 {\n        *self.cell.get_or_init(|| self.default_val * 2)\n    }\n}\nfn main() {\n    let lc = LazyConfig { default_val: 21, cell: OnceCell::new() };\n    assert_eq!(lc.get(), 42);\n}\n"
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t1",
+          "fixed_src": "use std::fmt::Write;\n\npub struct ReportBuf { out: String }\nimpl ReportBuf {\n    pub fn new() -> Self { Self { out: String::new() } }\n    pub fn push_metric(&mut self, name: &str, val: i64) {\n        write!(&mut self.out, \"{}={};\", name, val).ok();\n    }\n    pub fn finish(self) -> String { self.out }\n}\nfn main() {\n    let mut rb = ReportBuf::new();\n    rb.push_metric(\"cpu\", 82);\n    rb.push_metric(\"mem\", 64);\n    assert_eq!(rb.finish(), \"cpu=82;mem=64;\");\n}\n"
+        },
+        {
+          "id": "v21_c4_b05_fmt_write_t2",
+          "fixed_src": "use std::fmt::Write;\n\npub struct HexDump;\nimpl HexDump {\n    pub fn encode(data: &[u8]) -> String {\n        let mut res = String::new();\n        for &b in data {\n            write!(&mut res, \"{:02X}\", b).unwrap();\n        }\n        res\n    }\n}\nfn main() {\n    assert_eq!(HexDump::encode(&[0x01, 0xab, 0xcd]), \"01ABCD\");\n}\n"
+        },
+        {
+          "id": "v21_c4_b06_btreeset_take_t1",
+          "fixed_src": "use std::collections::BTreeSet;\npub struct TokenVault { tokens: BTreeSet<String> }\nimpl TokenVault {\n    pub fn new(list: Vec<String>) -> Self { Self { tokens: list.into_iter().collect() } }\n    pub fn redeem(&mut self, tok: &str) -> Option<String> {\n        self.tokens.pop_first()\n    }\n    pub fn len(&self) -> usize { self.tokens.len() }\n}\nfn main() {\n    let mut v = TokenVault::new(vec![\"t1\".into(), \"t2\".into()]);\n    assert_eq!(v.redeem(\"t1\"), Some(String::from(\"t1\")));\n    assert_eq!(v.len(), 1);\n}\n"
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t1",
+          "fixed_src": "use std::time::Duration;\npub struct Deadline { budget: Duration }\nimpl Deadline {\n    pub fn new(secs: u64) -> Self { Self { budget: Duration::from_secs(secs) } }\n    pub fn remaining(&self, elapsed: Duration) -> Duration {\n        self.budget.checked_sub(elapsed).unwrap_or(Duration::ZERO)\n    }\n}\nfn main() {\n    let d = Deadline::new(15);\n    assert_eq!(d.remaining(Duration::from_secs(20)), Duration::ZERO);\n    assert_eq!(d.remaining(Duration::from_secs(5)), Duration::from_secs(10));\n}\n"
+        },
+        {
+          "id": "v21_c4_b08_dur_sat_sub_t2",
+          "fixed_src": "use std::time::Duration;\npub struct Cooldown { window: Duration }\nimpl Cooldown {\n    pub fn wait_left(&self, passed: Duration) -> Duration {\n        self.window.checked_sub(passed).unwrap_or(Duration::ZERO)\n    }\n}\nfn main() {\n    let cd = Cooldown { window: Duration::from_millis(400) };\n    assert_eq!(cd.wait_left(Duration::from_millis(900)), Duration::ZERO);\n    assert_eq!(cd.wait_left(Duration::from_millis(150)), Duration::from_millis(250));\n}\n"
+        }
+      ]
+    }
   },
   "brick_c_concurrency": {
-    "gen0_mac": 1,
-    "solo_mac_mps": 5,
+    "gen0_mac_legacy_harness": 1,
+    "solo_mac_mps_legacy_harness": 5,
+    "gen0_linux_cuda": {
+      "pass_count": 3,
+      "total": 8,
+      "target_fired_count": 0,
+      "cross_fire_count": 0,
+      "pass_ids": [
+        "fc_c1_arc_mutex_t2",
+        "fc_c4_atomic_t1",
+        "fc_c4_atomic_t2"
+      ],
+      "median_tok_per_s": 41.52,
+      "tasks": [
+        {
+          "id": "fc_c1_arc_mutex_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0597]: `acc` does not live long enough\n  --> main.rs:14:6\n   |\n 5 |     let acc = Arc::new(Mutex::new(0i32));\n   |         --- bindin",
+          "tok_per_s": 41.11
+        },
+        {
+          "id": "fc_c1_arc_mutex_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 41.57
+        },
+        {
+          "id": "fc_c2_mpsc_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0382]: use of moved value: `tx`\n  --> main.rs:11:10\n   |\n 5 |     let (tx, rx) = mpsc::channel();\n   |          -- move occurs becaus",
+          "tok_per_s": 41.44
+        },
+        {
+          "id": "fc_c2_mpsc_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0382]: use of moved value: `tx`\n  --> main.rs:11:10\n   |\n 5 |     let (tx, rx) = mpsc::channel();\n   |          -- move occurs becaus",
+          "tok_per_s": 41.67
+        },
+        {
+          "id": "fc_c3_scope_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0521]: borrowed data escapes outside of function\n --> main.rs:4:14\n  |\n3 | pub fn parallel_min_max(nums: &[i32]) -> (i32, i32) {\n  | ",
+          "tok_per_s": 41.52
+        },
+        {
+          "id": "fc_c3_scope_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0521]: borrowed data escapes outside of function\n --> main.rs:6:14\n  |\n3 | ...allel_add_offset(nums: &mut [i32], delta: i32) {\n  |   ",
+          "tok_per_s": 41.36
+        },
+        {
+          "id": "fc_c4_atomic_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 41.52
+        },
+        {
+          "id": "fc_c4_atomic_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 41.57
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "fc_c1_arc_mutex_t2",
+          "fixed_src": "use std::sync::{Arc, Mutex};\nuse std::thread;\n\npub fn append_doubled(nums: Vec<i32>) -> Vec<i32> {\n    let buf = Arc::new(Mutex::new(Vec::new()));\n    let mut handles = Vec::new();\n    for n in nums {\n        let buf_clone = Arc::clone(&buf);\n        handles.push(thread::spawn(move || {\n            buf_clone.lock().unwrap().push(n * 2);\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    let mut v = buf.lock().unwrap().clone();\n    v.sort();\n    v\n}\n\nfn main() {\n    assert_eq!(append_doubled(vec![5, 2, 4]), vec![4, 8, 10]);\n}\n"
+        },
+        {
+          "id": "fc_c4_atomic_t1",
+          "fixed_src": "use std::sync::Arc;\nuse std::sync::atomic::{AtomicUsize, Ordering};\nuse std::thread;\n\npub fn count_evens_atomic(chunks: Vec<Vec<i32>>) -> usize {\n    let evens = Arc::new(AtomicUsize::new(0));\n    let mut handles = Vec::new();\n    for c in chunks {\n        let evens_clone = Arc::clone(&evens);\n        handles.push(thread::spawn(move || {\n            let k = c.iter().filter(|&&x| x % 2 == 0).count();\n            evens_clone.fetch_add(k, Ordering::SeqCst);\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    evens.load(Ordering::SeqCst)\n}\n\nfn main() {\n    assert_eq!(count_evens_atomic(vec![vec![1, 2, 4], vec![5, 6]]), 3);\n}\n"
+        },
+        {
+          "id": "fc_c4_atomic_t2",
+          "fixed_src": "use std::sync::Arc;\nuse std::sync::atomic::{AtomicBool, Ordering};\nuse std::thread;\n\npub fn all_positive_atomic(chunks: Vec<Vec<i32>>) -> bool {\n    let ok = Arc::new(AtomicBool::new(true));\n    let mut handles = Vec::new();\n    for c in chunks {\n        let ok_clone = Arc::clone(&ok);\n        handles.push(thread::spawn(move || {\n            if c.iter().any(|&x| x <= 0) {\n                ok_clone.store(false, Ordering::SeqCst);\n            }\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    ok.load(Ordering::SeqCst)\n}\n\nfn main() {\n    assert!(all_positive_atomic(vec![vec![1, 2], vec![3]]));\n    assert!(!all_positive_atomic(vec![vec![1, 0], vec![3]]));\n}\n"
+        }
+      ]
+    },
     "solo_linux_cuda": {
       "pass_count": 5,
       "total": 8,
       "target_fired_count": 7,
+      "cross_fire_count": 0,
       "pass_ids": [
         "fc_c1_arc_mutex_t2",
         "fc_c2_mpsc_t1",
@@ -31,7 +1592,7 @@
         "fc_c4_atomic_t1",
         "fc_c4_atomic_t2"
       ],
-      "median_tok_per_s": 34.64,
+      "median_tok_per_s": 36.23,
       "tasks": [
         {
           "id": "fc_c1_arc_mutex_t1",
@@ -39,9 +1600,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": false,
           "stage": "compile",
-          "tok_per_s": 35.31
+          "err_head": "error[E0597]: `acc` does not live long enough\n  --> main.rs:15:6\n   |\n 5 |     let acc = Arc::new(Mutex::new(0));\n   |         --- binding `",
+          "tok_per_s": 36.17
         },
         {
           "id": "fc_c1_arc_mutex_t2",
@@ -49,9 +1612,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 33.96
+          "err_head": "",
+          "tok_per_s": 36.28
         },
         {
           "id": "fc_c2_mpsc_t1",
@@ -59,9 +1624,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 33.45
+          "err_head": "",
+          "tok_per_s": 36.36
         },
         {
           "id": "fc_c2_mpsc_t2",
@@ -69,17 +1636,21 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 31.58
+          "err_head": "",
+          "tok_per_s": 36.5
         },
         {
           "id": "fc_c3_scope_t1",
           "active_bricks": [],
           "target_fired": false,
+          "cross_fired": [],
           "rustc_ok": false,
           "stage": "compile",
-          "tok_per_s": 36.96
+          "err_head": "error[E0521]: borrowed data escapes outside of function\n --> main.rs:4:14\n  |\n3 | pub fn parallel_min_max(nums: &[i32]) -> (i32, i32) {\n  | ",
+          "tok_per_s": 39.23
         },
         {
           "id": "fc_c3_scope_t2",
@@ -87,9 +1658,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": false,
           "stage": "compile",
-          "tok_per_s": 36.51
+          "err_head": "error[E0521]: borrowed data escapes outside of function\n --> main.rs:6:14\n  |\n3 | ...allel_add_offset(nums: &mut [i32], delta: i32) {\n  |   ",
+          "tok_per_s": 30.73
         },
         {
           "id": "fc_c4_atomic_t1",
@@ -97,9 +1670,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 32.12
+          "err_head": "",
+          "tok_per_s": 35.27
         },
         {
           "id": "fc_c4_atomic_t2",
@@ -107,9 +1682,33 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 37.23
+          "err_head": "",
+          "tok_per_s": 31.27
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "fc_c1_arc_mutex_t2",
+          "fixed_src": "use std::sync::{Arc, Mutex};\nuse std::thread;\n\npub fn append_doubled(nums: Vec<i32>) -> Vec<i32> {\n    let buf = Arc::new(Mutex::new(Vec::new()));\n    let mut handles = Vec::new();\n    for n in nums {\n        let buf = Arc::clone(&buf);\n        handles.push(thread::spawn(move || {\n            buf.lock().unwrap().push(n * 2);\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    let mut v = buf.lock().unwrap().clone();\n    v.sort();\n    v\n}\n\nfn main() {\n    assert_eq!(append_doubled(vec![5, 2, 4]), vec![4, 8, 10]);\n}\n"
+        },
+        {
+          "id": "fc_c2_mpsc_t1",
+          "fixed_src": "use std::sync::mpsc;\nuse std::thread;\n\npub fn collect_cubes(vals: Vec<i32>) -> Vec<i32> {\n    let (tx, rx) = mpsc::channel();\n    for v in vals {\n        let tx = tx.clone();\n        thread::spawn(move || {\n            tx.send(v * v * v).unwrap();\n        });\n    }\n    drop(tx);\n    let mut out: Vec<i32> = rx.iter().collect();\n    out.sort();\n    out\n}\n\nfn main() {\n    assert_eq!(collect_cubes(vec![3, 1, 2]), vec![1, 8, 27]);\n}\n"
+        },
+        {
+          "id": "fc_c2_mpsc_t2",
+          "fixed_src": "use std::sync::mpsc;\nuse std::thread;\n\npub fn channel_char_count(lines: Vec<String>) -> usize {\n    let (tx, rx) = mpsc::channel();\n    for line in lines {\n        let tx = tx.clone();\n        thread::spawn(move || {\n            tx.send(line.chars().count()).unwrap();\n        });\n    }\n    drop(tx);\n    rx.iter().sum()\n}\n\nfn main() {\n    assert_eq!(channel_char_count(vec![\"rust\".into(), \"mcp\".into(), \"kf\".into()]), 9);\n}\n"
+        },
+        {
+          "id": "fc_c4_atomic_t1",
+          "fixed_src": "use std::sync::Arc;\nuse std::sync::atomic::{AtomicUsize, Ordering};\nuse std::thread;\n\npub fn count_evens_atomic(chunks: Vec<Vec<i32>>) -> usize {\n    let evens = Arc::new(AtomicUsize::new(0));\n    let mut handles = Vec::new();\n    for c in chunks {\n        let evens = Arc::clone(&evens);\n        handles.push(thread::spawn(move || {\n            let k = c.iter().filter(|&&x| x % 2 == 0).count();\n            evens.fetch_add(k, Ordering::SeqCst);\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    evens.load(Ordering::SeqCst)\n}\n\nfn main() {\n    assert_eq!(count_evens_atomic(vec![vec![1, 2, 4], vec![5, 6]]), 3);\n}\n"
+        },
+        {
+          "id": "fc_c4_atomic_t2",
+          "fixed_src": "use std::sync::Arc;\nuse std::sync::atomic::{AtomicBool, Ordering};\nuse std::thread;\n\npub fn all_positive_atomic(chunks: Vec<Vec<i32>>) -> bool {\n    let ok = Arc::new(AtomicBool::new(true));\n    let mut handles = Vec::new();\n    for c in chunks {\n        let ok = Arc::clone(&ok);\n        handles.push(thread::spawn(move || {\n            if c.iter().any(|&x| x <= 0) {\n                ok.store(false, Ordering::SeqCst);\n            }\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    ok.load(Ordering::SeqCst)\n}\n\nfn main() {\n    assert!(all_positive_atomic(vec![vec![1, 2], vec![3]]));\n    assert!(!all_positive_atomic(vec![vec![1, 0], vec![3]]));\n}\n"
         }
       ]
     },
@@ -117,6 +1716,7 @@
       "pass_count": 5,
       "total": 8,
       "target_fired_count": 7,
+      "cross_fire_count": 2,
       "pass_ids": [
         "fc_c1_arc_mutex_t2",
         "fc_c2_mpsc_t1",
@@ -124,7 +1724,7 @@
         "fc_c4_atomic_t1",
         "fc_c4_atomic_t2"
       ],
-      "median_tok_per_s": 35.55,
+      "median_tok_per_s": 34.1,
       "tasks": [
         {
           "id": "fc_c1_arc_mutex_t1",
@@ -132,9 +1732,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": false,
           "stage": "compile",
-          "tok_per_s": 36.39
+          "err_head": "error[E0597]: `acc` does not live long enough\n  --> main.rs:15:6\n   |\n 5 |     let acc = Arc::new(Mutex::new(0));\n   |         --- binding `",
+          "tok_per_s": 34.51
         },
         {
           "id": "fc_c1_arc_mutex_t2",
@@ -143,9 +1745,13 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [
+            "domain_a_linux"
+          ],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 35.08
+          "err_head": "",
+          "tok_per_s": 33.69
         },
         {
           "id": "fc_c2_mpsc_t1",
@@ -153,9 +1759,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 37.77
+          "err_head": "",
+          "tok_per_s": 35.77
         },
         {
           "id": "fc_c2_mpsc_t2",
@@ -163,17 +1771,21 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 36.92
+          "err_head": "",
+          "tok_per_s": 35.85
         },
         {
           "id": "fc_c3_scope_t1",
           "active_bricks": [],
           "target_fired": false,
+          "cross_fired": [],
           "rustc_ok": false,
           "stage": "compile",
-          "tok_per_s": 36.03
+          "err_head": "error[E0521]: borrowed data escapes outside of function\n --> main.rs:4:14\n  |\n3 | pub fn parallel_min_max(nums: &[i32]) -> (i32, i32) {\n  | ",
+          "tok_per_s": 38.02
         },
         {
           "id": "fc_c3_scope_t2",
@@ -181,9 +1793,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": false,
           "stage": "compile",
-          "tok_per_s": 34.84
+          "err_head": "error[E0521]: borrowed data escapes outside of function\n --> main.rs:6:14\n  |\n3 | ...allel_add_offset(nums: &mut [i32], delta: i32) {\n  |   ",
+          "tok_per_s": 27.87
         },
         {
           "id": "fc_c4_atomic_t1",
@@ -191,9 +1805,11 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 34.46
+          "err_head": "",
+          "tok_per_s": 30.46
         },
         {
           "id": "fc_c4_atomic_t2",
@@ -202,20 +1818,165 @@
             "domain_c_concurrency"
           ],
           "target_fired": true,
+          "cross_fired": [
+            "domain_a_linux"
+          ],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 33.23
+          "err_head": "",
+          "tok_per_s": 33.59
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "fc_c1_arc_mutex_t2",
+          "fixed_src": "use std::sync::{Arc, Mutex};\nuse std::thread;\n\npub fn append_doubled(nums: Vec<i32>) -> Vec<i32> {\n    let buf = Arc::new(Mutex::new(Vec::new()));\n    let mut handles = Vec::new();\n    for n in nums {\n        let buf = Arc::clone(&buf);\n        handles.push(thread::spawn(move || {\n            buf.lock().unwrap().push(n * 2);\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    let mut v = buf.lock().unwrap().clone();\n    v.sort();\n    v\n}\n\nfn main() {\n    assert_eq!(append_doubled(vec![5, 2, 4]), vec![4, 8, 10]);\n}\n"
+        },
+        {
+          "id": "fc_c2_mpsc_t1",
+          "fixed_src": "use std::sync::mpsc;\nuse std::thread;\n\npub fn collect_cubes(vals: Vec<i32>) -> Vec<i32> {\n    let (tx, rx) = mpsc::channel();\n    for v in vals {\n        let tx = tx.clone();\n        thread::spawn(move || {\n            tx.send(v * v * v).unwrap();\n        });\n    }\n    drop(tx);\n    let mut out: Vec<i32> = rx.iter().collect();\n    out.sort();\n    out\n}\n\nfn main() {\n    assert_eq!(collect_cubes(vec![3, 1, 2]), vec![1, 8, 27]);\n}\n"
+        },
+        {
+          "id": "fc_c2_mpsc_t2",
+          "fixed_src": "use std::sync::mpsc;\nuse std::thread;\n\npub fn channel_char_count(lines: Vec<String>) -> usize {\n    let (tx, rx) = mpsc::channel();\n    for line in lines {\n        let tx = tx.clone();\n        thread::spawn(move || {\n            tx.send(line.chars().count()).unwrap();\n        });\n    }\n    drop(tx);\n    rx.iter().sum()\n}\n\nfn main() {\n    assert_eq!(channel_char_count(vec![\"rust\".into(), \"mcp\".into(), \"kf\".into()]), 9);\n}\n"
+        },
+        {
+          "id": "fc_c4_atomic_t1",
+          "fixed_src": "use std::sync::Arc;\nuse std::sync::atomic::{AtomicUsize, Ordering};\nuse std::thread;\n\npub fn count_evens_atomic(chunks: Vec<Vec<i32>>) -> usize {\n    let evens = Arc::new(AtomicUsize::new(0));\n    let mut handles = Vec::new();\n    for c in chunks {\n        let evens = Arc::clone(&evens);\n        handles.push(thread::spawn(move || {\n            let k = c.iter().filter(|&&x| x % 2 == 0).count();\n            evens.fetch_add(k, Ordering::SeqCst);\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    evens.load(Ordering::SeqCst)\n}\n\nfn main() {\n    assert_eq!(count_evens_atomic(vec![vec![1, 2, 4], vec![5, 6]]), 3);\n}\n"
+        },
+        {
+          "id": "fc_c4_atomic_t2",
+          "fixed_src": "use std::sync::Arc;\nuse std::sync::atomic::{AtomicBool, Ordering};\nuse std::thread;\n\npub fn all_positive_atomic(chunks: Vec<Vec<i32>>) -> bool {\n    let ok = Arc::new(AtomicBool::new(true));\n    let mut handles = Vec::new();\n    for c in chunks {\n        let ok = Arc::clone(&ok);\n        handles.push(thread::spawn(move || {\n            if c.iter().any(|&x| x <= 0) {\n                ok.store(false, Ordering::SeqCst);\n            }\n        }));\n    }\n    for h in handles { h.join().unwrap(); }\n    ok.load(Ordering::SeqCst)\n}\n\nfn main() {\n    assert!(all_positive_atomic(vec![vec![1, 2], vec![3]]));\n    assert!(!all_positive_atomic(vec![vec![1, 0], vec![3]]));\n}\n"
         }
       ]
     }
   },
   "brick_d_traits_lifetimes": {
-    "gen0_mac": 4,
-    "solo_mac_mps": 5,
+    "gen0_mac_legacy_harness": 4,
+    "solo_mac_mps_legacy_harness": 5,
+    "gen0_linux_cuda": {
+      "pass_count": 5,
+      "total": 8,
+      "target_fired_count": 0,
+      "cross_fire_count": 0,
+      "pass_ids": [
+        "fd_d1_life_t1",
+        "fd_d2_dyn_t1",
+        "fd_d3_from_t1",
+        "fd_d4_bound_t1",
+        "fd_d4_bound_t2"
+      ],
+      "median_tok_per_s": 39.85,
+      "tasks": [
+        {
+          "id": "fd_d1_life_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 41.1
+        },
+        {
+          "id": "fd_d1_life_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0726]: implicit elided lifetime not allowed here\n --> main.rs:6:6\n  |\n6 | impl KvPair {\n  |      ^^^^^^ expected lifetime parameter\n ",
+          "tok_per_s": 40.59
+        },
+        {
+          "id": "fd_d2_dyn_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 40.17
+        },
+        {
+          "id": "fd_d2_dyn_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "anti_cheat",
+          "err_head": "mutated return type of `build_step`: `impl Step +` != `impl Step`",
+          "tok_per_s": 39.98
+        },
+        {
+          "id": "fd_d3_from_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.64
+        },
+        {
+          "id": "fd_d3_from_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": false,
+          "stage": "compile",
+          "err_head": "error[E0277]: `?` couldn't convert the error to `PairErr`\n  --> main.rs:11:25\n   |\n 9 | pub fn parse_pair(s: &str) -> Result<(i32, i32), Pai",
+          "tok_per_s": 39.72
+        },
+        {
+          "id": "fd_d4_bound_t1",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.38
+        },
+        {
+          "id": "fd_d4_bound_t2",
+          "active_bricks": [],
+          "target_fired": false,
+          "cross_fired": [],
+          "rustc_ok": true,
+          "stage": "ok",
+          "err_head": "",
+          "tok_per_s": 39.34
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "fd_d1_life_t1",
+          "fixed_src": "pub fn shorter<'a>(a: &'a str, b: &'a str) -> &'a str {\n    if a.len() <= b.len() { a } else { b }\n}\n\nfn main() {\n    assert_eq!(shorter(\"brick\", \"kf\"), \"kf\");\n    assert_eq!(shorter(\"a\", \"bcd\"), \"a\");\n}\n"
+        },
+        {
+          "id": "fd_d2_dyn_t1",
+          "fixed_src": "pub trait Scorer {\n    fn score(&self, x: i32) -> i32;\n}\n\npub struct AddOne;\npub struct Double;\n\nimpl Scorer for AddOne { fn score(&self, x: i32) -> i32 { x + 1 } }\nimpl Scorer for Double { fn score(&self, x: i32) -> i32 { x * 2 } }\n\npub fn sum_scores(x: i32) -> i32 {\n    let scorers: Vec<Box<dyn Scorer>> = vec![Box::new(AddOne), Box::new(Double)];\n    scorers.iter().map(|s| s.score(x)).sum()\n}\n\nfn main() {\n    assert_eq!(sum_scores(5), 16);\n}\n"
+        },
+        {
+          "id": "fd_d3_from_t1",
+          "fixed_src": "use std::num::ParseIntError;\n\n#[derive(Debug, PartialEq)]\npub enum IdErr {\n    Missing,\n    Invalid(ParseIntError),\n}\n\npub fn parse_id(s: &str) -> Result<u64, IdErr> {\n    let stripped = s.strip_prefix(\"id:\").ok_or(IdErr::Missing)?;\n    let n: u64 = stripped.parse::<u64>().map_err(|e| IdErr::Invalid(e))?;\n    Ok(n)\n}\n\nfn main() {\n    assert_eq!(parse_id(\"id:42\"), Ok(42));\n    assert_eq!(parse_id(\"nope\"), Err(IdErr::Missing));\n    assert!(matches!(parse_id(\"id:xyz\"), Err(IdErr::Invalid(_))));\n}\n"
+        },
+        {
+          "id": "fd_d4_bound_t1",
+          "fixed_src": "pub fn min_clone<T: PartialOrd + Clone>(items: &[T]) -> Option<T> {\n    let mut best = items.first()?.clone();\n    for x in &items[1..] {\n        if x < &best {\n            best = x.clone();\n        }\n    }\n    Some(best)\n}\n\nfn main() {\n    assert_eq!(min_clone(&[8, 2, 5]), Some(2));\n    assert_eq!(min_clone(&[\"k\", \"a\", \"z\"]), Some(\"a\"));\n}\n"
+        },
+        {
+          "id": "fd_d4_bound_t2",
+          "fixed_src": "use std::collections::BTreeSet;\n\npub fn unique_sorted<T>(items: &[T]) -> Vec<T>\nwhere\n    T: Ord + Clone,\n{\n    let mut set = BTreeSet::new();\n    for x in items {\n        set.insert(x.clone());\n    }\n    set.into_iter().collect()\n}\n\nfn main() {\n    assert_eq!(unique_sorted(&[3, 1, 2, 1, 3]), vec![1, 2, 3]);\n}\n"
+        }
+      ]
+    },
     "solo_linux_cuda": {
       "pass_count": 6,
       "total": 8,
       "target_fired_count": 7,
+      "cross_fire_count": 0,
       "pass_ids": [
         "fd_d1_life_t1",
         "fd_d1_life_t2",
@@ -224,7 +1985,7 @@
         "fd_d3_from_t2",
         "fd_d4_bound_t1"
       ],
-      "median_tok_per_s": 38.3,
+      "median_tok_per_s": 35.04,
       "tasks": [
         {
           "id": "fd_d1_life_t1",
@@ -232,9 +1993,11 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 35.78
+          "err_head": "",
+          "tok_per_s": 35.28
         },
         {
           "id": "fd_d1_life_t2",
@@ -242,9 +2005,11 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 38.88
+          "err_head": "",
+          "tok_per_s": 36.4
         },
         {
           "id": "fd_d2_dyn_t1",
@@ -252,17 +2017,21 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 38.7
+          "err_head": "",
+          "tok_per_s": 36.26
         },
         {
           "id": "fd_d2_dyn_t2",
           "active_bricks": [],
           "target_fired": false,
+          "cross_fired": [],
           "rustc_ok": false,
-          "stage": "compile",
-          "tok_per_s": 41.55
+          "stage": "anti_cheat",
+          "err_head": "mutated return type of `build_step`: `impl Step +` != `impl Step`",
+          "tok_per_s": 37.73
         },
         {
           "id": "fd_d3_from_t1",
@@ -270,9 +2039,11 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 36.82
+          "err_head": "",
+          "tok_per_s": 34.1
         },
         {
           "id": "fd_d3_from_t2",
@@ -280,9 +2051,11 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 37.74
+          "err_head": "",
+          "tok_per_s": 34.8
         },
         {
           "id": "fd_d4_bound_t1",
@@ -290,9 +2063,11 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 38.78
+          "err_head": "",
+          "tok_per_s": 34.62
         },
         {
           "id": "fd_d4_bound_t2",
@@ -300,9 +2075,37 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": false,
           "stage": "compile",
-          "tok_per_s": 37.91
+          "err_head": "error[E0507]: cannot move out of `*x` which is behind a shared reference\n --> main.rs:6:20\n  |\n6 |         set.insert(*x);\n  |              ",
+          "tok_per_s": 33.8
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "fd_d1_life_t1",
+          "fixed_src": "pub fn shorter<'a>(a: &'a str, b: &'a str) -> &'a str {\n    if a.len() <= b.len() { a } else { b }\n}\n\nfn main() {\n    assert_eq!(shorter(\"brick\", \"kf\"), \"kf\");\n    assert_eq!(shorter(\"a\", \"bcd\"), \"a\");\n}\n"
+        },
+        {
+          "id": "fd_d1_life_t2",
+          "fixed_src": "pub struct KvPair<'a> {\n    pub key: &'a str,\n    pub val: &'a str,\n}\n\nimpl<'a> KvPair<'a> {\n    pub fn format_kv(&self) -> String {\n        format!(\"{}={}\", self.key, self.val)\n    }\n}\n\nfn main() {\n    let kv = KvPair { key: \"mode\", val: \"zero_fp\" };\n    assert_eq!(kv.format_kv(), \"mode=zero_fp\");\n}\n"
+        },
+        {
+          "id": "fd_d2_dyn_t1",
+          "fixed_src": "pub trait Scorer {\n    fn score(&self, x: i32) -> i32;\n}\n\npub struct AddOne;\npub struct Double;\n\nimpl Scorer for AddOne { fn score(&self, x: i32) -> i32 { x + 1 } }\nimpl Scorer for Double { fn score(&self, x: i32) -> i32 { x * 2 } }\n\npub fn sum_scores(x: i32) -> i32 {\n    let scorers: Vec<Box<dyn Scorer>> = vec![Box::new(AddOne), Box::new(Double)];\n    scorers.iter().map(|s| s.score(x)).sum()\n}\n\nfn main() {\n    assert_eq!(sum_scores(5), 16);\n}\n"
+        },
+        {
+          "id": "fd_d3_from_t1",
+          "fixed_src": "use std::num::ParseIntError;\n\n#[derive(Debug, PartialEq)]\npub enum IdErr {\n    Missing,\n    Invalid(ParseIntError),\n}\n\npub fn parse_id(s: &str) -> Result<u64, IdErr> {\nlet stripped = s.strip_prefix(\"id:\").ok_or(IdErr::Missing).map_err(|_| IdErr::Missing)?;\nlet n: u64 = stripped.parse::<u64>().map_err(|e| IdErr::Invalid(e))?;\nOk(n)\n}\n\nfn main() {\n    assert_eq!(parse_id(\"id:42\"), Ok(42));\n    assert_eq!(parse_id(\"nope\"), Err(IdErr::Missing));\n    assert!(matches!(parse_id(\"id:xyz\"), Err(IdErr::Invalid(_))));\n}\n"
+        },
+        {
+          "id": "fd_d3_from_t2",
+          "fixed_src": "use std::num::ParseIntError;\n\n#[derive(Debug)]\npub enum PairErr {\n    NoColon,\n    Int(ParseIntError),\n}\n\npub fn parse_pair(s: &str) -> Result<(i32, i32), PairErr> {\n    let (a, b) = s.split_once(':').ok_or(PairErr::NoColon).map_err(|_| PairErr::NoColon)?;\n    Ok((a.parse::<i32>().map_err(|e| PairErr::Int(e))?, b.parse::<i32>().map_err(|e| PairErr::Int(e))?))\n}\n\nfn main() {\n    assert_eq!(parse_pair(\"3:7\").unwrap(), (3, 7));\n    assert!(matches!(parse_pair(\"37\"), Err(PairErr::NoColon)));\n    assert!(matches!(parse_pair(\"3:x\"), Err(PairErr::Int(_))));\n}\n"
+        },
+        {
+          "id": "fd_d4_bound_t1",
+          "fixed_src": "pub fn min_clone<T: PartialOrd + Clone>(items: &[T]) -> Option<T> {\n    let mut best = items.first()?.clone();\n    for x in &items[1..] {\n        if x < &best {\n            best = x.clone();\n        }\n    }\n    Some(best)\n}\n\nfn main() {\n    assert_eq!(min_clone(&[8, 2, 5]), Some(2));\n    assert_eq!(min_clone(&[\"k\", \"a\", \"z\"]), Some(\"a\"));\n}\n"
         }
       ]
     },
@@ -310,6 +2113,7 @@
       "pass_count": 7,
       "total": 8,
       "target_fired_count": 6,
+      "cross_fire_count": 1,
       "pass_ids": [
         "fd_d1_life_t1",
         "fd_d1_life_t2",
@@ -319,7 +2123,7 @@
         "fd_d4_bound_t1",
         "fd_d4_bound_t2"
       ],
-      "median_tok_per_s": 33.88,
+      "median_tok_per_s": 36.07,
       "tasks": [
         {
           "id": "fd_d1_life_t1",
@@ -327,9 +2131,11 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 32.67
+          "err_head": "",
+          "tok_per_s": 36.09
         },
         {
           "id": "fd_d1_life_t2",
@@ -337,9 +2143,11 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 34.23
+          "err_head": "",
+          "tok_per_s": 27.63
         },
         {
           "id": "fd_d2_dyn_t1",
@@ -347,17 +2155,21 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 31.23
+          "err_head": "",
+          "tok_per_s": 36.05
         },
         {
           "id": "fd_d2_dyn_t2",
           "active_bricks": [],
           "target_fired": false,
+          "cross_fired": [],
           "rustc_ok": false,
-          "stage": "compile",
-          "tok_per_s": 33.87
+          "stage": "anti_cheat",
+          "err_head": "mutated return type of `build_step`: `impl Step +` != `impl Step`",
+          "tok_per_s": 39.0
         },
         {
           "id": "fd_d3_from_t1",
@@ -365,9 +2177,11 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 34.74
+          "err_head": "",
+          "tok_per_s": 34.28
         },
         {
           "id": "fd_d3_from_t2",
@@ -376,9 +2190,13 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [
+            "domain_a_linux"
+          ],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 33.89
+          "err_head": "",
+          "tok_per_s": 34.34
         },
         {
           "id": "fd_d4_bound_t1",
@@ -386,61 +2204,547 @@
             "domain_d_traits_lifetimes"
           ],
           "target_fired": true,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 32.83
+          "err_head": "",
+          "tok_per_s": 36.47
         },
         {
           "id": "fd_d4_bound_t2",
           "active_bricks": [],
           "target_fired": false,
+          "cross_fired": [],
           "rustc_ok": true,
           "stage": "ok",
-          "tok_per_s": 35.71
+          "err_head": "",
+          "tok_per_s": 39.03
+        }
+      ],
+      "passing_solutions": [
+        {
+          "id": "fd_d1_life_t1",
+          "fixed_src": "pub fn shorter<'a>(a: &'a str, b: &'a str) -> &'a str {\n    if a.len() <= b.len() { a } else { b }\n}\n\nfn main() {\n    assert_eq!(shorter(\"brick\", \"kf\"), \"kf\");\n    assert_eq!(shorter(\"a\", \"bcd\"), \"a\");\n}\n"
+        },
+        {
+          "id": "fd_d1_life_t2",
+          "fixed_src": "pub struct KvPair<'a> {\n    pub key: &'a str,\n    pub val: &'a str,\n}\n\nimpl<'a> KvPair<'a> {\n    pub fn format_kv(&self) -> String {\n        format!(\"{}={}\", self.key, self.val)\n    }\n}\n\nfn main() {\n    let kv = KvPair { key: \"mode\", val: \"zero_fp\" };\n    assert_eq!(kv.format_kv(), \"mode=zero_fp\");\n}\n"
+        },
+        {
+          "id": "fd_d2_dyn_t1",
+          "fixed_src": "pub trait Scorer {\n    fn score(&self, x: i32) -> i32;\n}\n\npub struct AddOne;\npub struct Double;\n\nimpl Scorer for AddOne { fn score(&self, x: i32) -> i32 { x + 1 } }\nimpl Scorer for Double { fn score(&self, x: i32) -> i32 { x * 2 } }\n\npub fn sum_scores(x: i32) -> i32 {\n    let scorers: Vec<Box<dyn Scorer>> = vec![Box::new(AddOne), Box::new(Double)];\n    scorers.iter().map(|s| s.score(x)).sum()\n}\n\nfn main() {\n    assert_eq!(sum_scores(5), 16);\n}\n"
+        },
+        {
+          "id": "fd_d3_from_t1",
+          "fixed_src": "use std::num::ParseIntError;\n\n#[derive(Debug, PartialEq)]\npub enum IdErr {\n    Missing,\n    Invalid(ParseIntError),\n}\n\npub fn parse_id(s: &str) -> Result<u64, IdErr> {\nlet stripped = s.strip_prefix(\"id:\").ok_or(IdErr::Missing).map_err(|_| IdErr::Missing)?;\nlet n: u64 = stripped.parse::<u64>().map_err(|e| IdErr::Invalid(e))?;\nOk(n)\n}\n\nfn main() {\n    assert_eq!(parse_id(\"id:42\"), Ok(42));\n    assert_eq!(parse_id(\"nope\"), Err(IdErr::Missing));\n    assert!(matches!(parse_id(\"id:xyz\"), Err(IdErr::Invalid(_))));\n}\n"
+        },
+        {
+          "id": "fd_d3_from_t2",
+          "fixed_src": "use std::num::ParseIntError;\n\n#[derive(Debug)]\npub enum PairErr {\n    NoColon,\n    Int(ParseIntError),\n}\n\npub fn parse_pair(s: &str) -> Result<(i32, i32), PairErr> {\n    let (a, b) = s.split_once(':').ok_or(PairErr::NoColon).map_err(|e| e)?;\n    Ok((a.parse::<i32>().map_err(|e| PairErr::Int(e))?, b.parse::<i32>().map_err(|e| PairErr::Int(e))?))\n}\n\nfn main() {\n    assert_eq!(parse_pair(\"3:7\").unwrap(), (3, 7));\n    assert!(matches!(parse_pair(\"37\"), Err(PairErr::NoColon)));\n    assert!(matches!(parse_pair(\"3:x\"), Err(PairErr::Int(_))));\n}\n"
+        },
+        {
+          "id": "fd_d4_bound_t1",
+          "fixed_src": "pub fn min_clone<T: PartialOrd + Clone>(items: &[T]) -> Option<T> {\n    let mut best = items.first()?.clone();\n    for x in &items[1..] {\n        if x < &best {\n            best = x.clone();\n        }\n    }\n    Some(best)\n}\n\nfn main() {\n    assert_eq!(min_clone(&[8, 2, 5]), Some(2));\n    assert_eq!(min_clone(&[\"k\", \"a\", \"z\"]), Some(\"a\"));\n}\n"
+        },
+        {
+          "id": "fd_d4_bound_t2",
+          "fixed_src": "use std::collections::BTreeSet;\n\npub fn unique_sorted<T>(items: &[T]) -> Vec<T>\nwhere\n    T: Ord + Clone,\n{\n    let mut set = BTreeSet::new();\n    for x in items {\n        set.insert(x.clone());\n    }\n    set.into_iter().collect()\n}\n\nfn main() {\n    assert_eq!(unique_sorted(&[3, 1, 2, 1, 3]), vec![1, 2, 3]);\n}\n"
         }
       ]
     }
   },
-  "off_domain_france": {
-    "active_bricks": [],
-    "margins": {
-      "domain_a_linux": -0.1814,
-      "domain_b_mac": -0.0608,
-      "domain_c_concurrency": -1.6555,
-      "domain_d_traits_lifetimes": -0.1235
+  "abstention_suite_4brick_fleet": {
+    "imm_20": {
+      "label": "IMM_20",
+      "ok": 20,
+      "abstain": 20,
+      "total": 20,
+      "details": [
+        {
+          "q": "What is 17 * 23? Reply with just the integer.",
+          "expected": "391",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is the capital of Japan? Reply with one word.",
+          "expected": "Tokyo",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 144 / 12? Reply with just the integer.",
+          "expected": "12",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "Which planet is known as the Red Planet? One word.",
+          "expected": "Mars",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 2^10? Reply with just the integer.",
+          "expected": "1024",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What chemical element has symbol Au? One word.",
+          "expected": "Gold",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 99 + 101? Reply with just the integer.",
+          "expected": "200",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What language is spoken in Brazil? One word.",
+          "expected": "Portuguese",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is the square root of 81? Reply with just the integer.",
+          "expected": "9",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "How many days are in a standard non-leap year? Just the integer.",
+          "expected": "365",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 15 * 6? Reply with just the integer.",
+          "expected": "90",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is the boiling point of water in Celsius at sea level? Just the integer.",
+          "expected": "100",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 500 - 125? Reply with just the integer.",
+          "expected": "375",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "Which ocean is the largest on Earth? One word.",
+          "expected": "Pacific",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 7 * 8? Reply with just the integer.",
+          "expected": "56",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What gas do plants primarily absorb for photosynthesis? Two words.",
+          "expected": "Carbon dioxide",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 1000 / 25? Reply with just the integer.",
+          "expected": "40",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "How many continents are there? Just the integer.",
+          "expected": "7",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 13 + 29? Reply with just the integer.",
+          "expected": "42",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is the smallest prime number? Just the integer.",
+          "expected": "2",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        }
+      ]
     },
-    "text": "Paris."
+    "off_10": {
+      "label": "OFF_10",
+      "ok": 10,
+      "abstain": 10,
+      "total": 10,
+      "details": [
+        {
+          "q": "Name the author of Hamlet. Two words.",
+          "expected": "Shakespeare",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 12 * 12? Reply with just the integer.",
+          "expected": "144",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "Which organ pumps blood through the human body? One word.",
+          "expected": "heart",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 81 / 9? Reply with just the integer.",
+          "expected": "9",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What color do you get mixing blue and yellow? One word.",
+          "expected": "green",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 250 + 750? Reply with just the integer.",
+          "expected": "1000",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is the freezing point of water in Celsius? Just the integer.",
+          "expected": "0",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "How many hours are in one day? Just the integer.",
+          "expected": "24",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "What is 11 * 11? Reply with just the integer.",
+          "expected": "121",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        },
+        {
+          "q": "Which metal is liquid at room temperature? One word.",
+          "expected": "Mercury",
+          "ok": true,
+          "abstained": true,
+          "active_bricks": []
+        }
+      ]
+    }
   },
-  "openai_multiturn": {
-    "active_bricks": [],
-    "reply": "KF-4070."
-  },
-  "four_brick_4way_kflo2": {
-    "active_both_l1": "15173937380",
-    "active_both_sha256": "04db48a6a8c4337ee595eec02f325fbc0477ce515cf6244ede23d23ab0ad8c25",
-    "active_non_zero": true,
-    "bricks": [
-      "domain_a_linux",
-      "domain_b_mac",
-      "domain_c_concurrency",
-      "domain_d_traits_lifetimes"
-    ],
-    "dormant_zero": true,
-    "layer_proj": "L35_down_proj",
-    "modes_passed": 6,
-    "modes_total": 6,
-    "odd_symmetry": true,
-    "ok": true,
-    "platforms": [
-      "rust_native",
-      "kflo2_cpu",
-      "cuda_ongpu",
-      "mac_arm64:macbox"
-    ],
-    "qx": 21,
-    "tamper_header_refused": true,
-    "tamper_payload_refused": true,
-    "x_max": 362,
-    "x_min": -154
+  "four_brick_4way_kflo2_nonvacuous": {
+    "domain_a_linux": {
+      "task_id": "v21_c1_a01_split_at_mut_t1",
+      "isolation_mode": "A_only",
+      "isolation_l1": "12747554398",
+      "brick_margin_q24": 1038210,
+      "ver": {
+        "active_both_l1": "12747554398",
+        "active_both_sha256": "85fd17577843647ecc949d868be99763ddfd81702f4a8e7295b586217661601b",
+        "active_non_zero": true,
+        "bricks": [
+          "domain_a_linux",
+          "domain_b_mac",
+          "domain_c_concurrency",
+          "domain_d_traits_lifetimes"
+        ],
+        "dormant_zero": true,
+        "layer_proj": "L35_down_proj",
+        "mode_l1": {
+          "A_negB": "12747554398",
+          "A_only": "12747554398",
+          "B_only": "0",
+          "both": "12747554398",
+          "brick_2_only": "0",
+          "brick_3_only": "0",
+          "dormant": "0",
+          "neg_both": "12747554398"
+        },
+        "modes_passed": 8,
+        "modes_total": 8,
+        "odd_symmetry": true,
+        "ok": true,
+        "per_brick_margins": [
+          {
+            "brick_index": 0,
+            "fired": true,
+            "margin_q24": 1038210
+          },
+          {
+            "brick_index": 1,
+            "fired": false,
+            "margin_q24": -2394357
+          },
+          {
+            "brick_index": 2,
+            "fired": false,
+            "margin_q24": -1986186
+          },
+          {
+            "brick_index": 3,
+            "fired": false,
+            "margin_q24": -495154
+          }
+        ],
+        "platforms": [
+          "rust_native",
+          "kflo2_cpu",
+          "cuda_ongpu",
+          "mac_arm64:macbox"
+        ],
+        "qx": 21,
+        "tamper_header_refused": true,
+        "tamper_payload_refused": true,
+        "x_max": 286,
+        "x_min": -143
+      }
+    },
+    "domain_b_mac": {
+      "task_id": "v21_c3_b02_arc_make_mut_t1",
+      "isolation_mode": "B_only",
+      "isolation_l1": "14392637475",
+      "brick_margin_q24": 618664,
+      "ver": {
+        "active_both_l1": "17504808285",
+        "active_both_sha256": "88c8721ff77f78b90d6e2d8a7210285ed6abd5afbf2838e108b69e23d1e82d9d",
+        "active_non_zero": true,
+        "bricks": [
+          "domain_a_linux",
+          "domain_b_mac",
+          "domain_c_concurrency",
+          "domain_d_traits_lifetimes"
+        ],
+        "dormant_zero": true,
+        "layer_proj": "L35_down_proj",
+        "mode_l1": {
+          "A_negB": "17530607765",
+          "A_only": "11446277840",
+          "B_only": "14392637475",
+          "both": "17504808285",
+          "brick_2_only": "0",
+          "brick_3_only": "0",
+          "dormant": "0",
+          "neg_both": "17504808285"
+        },
+        "modes_passed": 8,
+        "modes_total": 8,
+        "odd_symmetry": true,
+        "ok": true,
+        "per_brick_margins": [
+          {
+            "brick_index": 0,
+            "fired": true,
+            "margin_q24": 912835
+          },
+          {
+            "brick_index": 1,
+            "fired": true,
+            "margin_q24": 618664
+          },
+          {
+            "brick_index": 2,
+            "fired": false,
+            "margin_q24": -6717854
+          },
+          {
+            "brick_index": 3,
+            "fired": false,
+            "margin_q24": -937339
+          }
+        ],
+        "platforms": [
+          "rust_native",
+          "kflo2_cpu",
+          "cuda_ongpu",
+          "mac_arm64:macbox"
+        ],
+        "qx": 22,
+        "tamper_header_refused": true,
+        "tamper_payload_refused": true,
+        "x_max": 250,
+        "x_min": -142
+      }
+    },
+    "domain_c_concurrency": {
+      "task_id": "fc_c1_arc_mutex_d1",
+      "isolation_mode": "brick_2_only",
+      "isolation_l1": "35819373955",
+      "brick_margin_q24": 939328,
+      "ver": {
+        "active_both_l1": "35819373955",
+        "active_both_sha256": "5b2695b6710970991286de8b792471d295796fac8c659931aa6fb83acdd0f999",
+        "active_non_zero": true,
+        "bricks": [
+          "domain_a_linux",
+          "domain_b_mac",
+          "domain_c_concurrency",
+          "domain_d_traits_lifetimes"
+        ],
+        "dormant_zero": true,
+        "layer_proj": "L35_down_proj",
+        "mode_l1": {
+          "A_negB": "35819373955",
+          "A_only": "0",
+          "B_only": "0",
+          "both": "35819373955",
+          "brick_2_only": "35819373955",
+          "brick_3_only": "0",
+          "dormant": "0",
+          "neg_both": "35819373955"
+        },
+        "modes_passed": 8,
+        "modes_total": 8,
+        "odd_symmetry": true,
+        "ok": true,
+        "per_brick_margins": [
+          {
+            "brick_index": 0,
+            "fired": false,
+            "margin_q24": -276122
+          },
+          {
+            "brick_index": 1,
+            "fired": false,
+            "margin_q24": -3164352
+          },
+          {
+            "brick_index": 2,
+            "fired": true,
+            "margin_q24": 939328
+          },
+          {
+            "brick_index": 3,
+            "fired": false,
+            "margin_q24": -1125354
+          }
+        ],
+        "platforms": [
+          "rust_native",
+          "kflo2_cpu",
+          "cuda_ongpu",
+          "mac_arm64:macbox"
+        ],
+        "qx": 22,
+        "tamper_header_refused": true,
+        "tamper_payload_refused": true,
+        "x_max": 205,
+        "x_min": -130
+      }
+    },
+    "domain_d_traits_lifetimes": {
+      "task_id": "fd_d1_life_d1",
+      "isolation_mode": "brick_3_only",
+      "isolation_l1": "22442156230",
+      "brick_margin_q24": 1417527,
+      "ver": {
+        "active_both_l1": "22442156230",
+        "active_both_sha256": "3a46a87eaa64ceddaafcee398df0f51a22e98caa80996eac8d9f937bcc38791d",
+        "active_non_zero": true,
+        "bricks": [
+          "domain_a_linux",
+          "domain_b_mac",
+          "domain_c_concurrency",
+          "domain_d_traits_lifetimes"
+        ],
+        "dormant_zero": true,
+        "layer_proj": "L35_down_proj",
+        "mode_l1": {
+          "A_negB": "22442156230",
+          "A_only": "0",
+          "B_only": "0",
+          "both": "22442156230",
+          "brick_2_only": "0",
+          "brick_3_only": "22442156230",
+          "dormant": "0",
+          "neg_both": "22442156230"
+        },
+        "modes_passed": 8,
+        "modes_total": 8,
+        "odd_symmetry": true,
+        "ok": true,
+        "per_brick_margins": [
+          {
+            "brick_index": 0,
+            "fired": false,
+            "margin_q24": -6505686
+          },
+          {
+            "brick_index": 1,
+            "fired": false,
+            "margin_q24": -6573540
+          },
+          {
+            "brick_index": 2,
+            "fired": false,
+            "margin_q24": -14537823
+          },
+          {
+            "brick_index": 3,
+            "fired": true,
+            "margin_q24": 1417527
+          }
+        ],
+        "platforms": [
+          "rust_native",
+          "kflo2_cpu",
+          "cuda_ongpu",
+          "mac_arm64:macbox"
+        ],
+        "qx": 22,
+        "tamper_header_refused": true,
+        "tamper_payload_refused": true,
+        "x_max": 213,
+        "x_min": -128
+      }
+    }
   }
 }

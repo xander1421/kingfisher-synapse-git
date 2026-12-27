@@ -2,15 +2,24 @@
 """Persistent NDJSON tensor backend supervised by Rust `kf serve`.
 
 Wraps the audited `kfbrick_scaled.py` engine for CUDA (Linux) and Metal MPS (Mac).
-Stdout is strictly one JSON line per command; diagnostics go to stderr only.
+FD 1 is duplicated BEFORE importing PyTorch/Transformers and redirected to stderr so
+no native C/CUDA/library stdout write can ever shift NDJSON IPC framing.
 """
 from __future__ import annotations
 
-import json
 import os
-import platform
-import struct
 import sys
+
+# Reserve real IPC fd BEFORE any third-party imports (A7-M4: prevents stray C/CUDA fd-1 output!)
+_IPC_FD = os.dup(1)
+os.dup2(2, 1)
+_IPC_OUT = os.fdopen(_IPC_FD, "w", encoding="utf-8", buffering=1)
+sys.stdout = sys.stderr
+
+import json
+import math
+import platform
+import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -42,6 +51,30 @@ def _eprint(msg: str) -> None:
     sys.stderr.flush()
 
 
+def _sanitize_json(obj: Any) -> Any:
+    """Replace NaN/Inf floats with None recursively so strict RFC 8259 JSON never breaks Rust IPC."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+
+def _parse_strict_sign(req: Dict[str, Any], default: Optional[int] = None) -> tuple[Optional[int], Optional[str]]:
+    if "sign" not in req or req["sign"] is None:
+        if default is not None:
+            return default, None
+        return None, "sign is required and must be exact integer -1, 0, or 1"
+    raw = req["sign"]
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        return None, f"sign must be exact integer -1, 0, or 1 (got {type(raw).__name__}: {raw!r})"
+    if raw not in (-1, 0, 1):
+        return None, f"sign must be -1, 0, or 1 (got {raw})"
+    return raw, None
+
+
 class KfBackend:
     def __init__(self) -> None:
         self.model = None
@@ -53,6 +86,7 @@ class KfBackend:
         self.gate_mode: str = "mean"
         self.window_size: int = 48
         self.window_stride: int = 24
+        self.n_layers: int = 0
         self.router_layer: int = 18
         self.start_layer: int = 19
         self.brick_paths: Dict[str, str] = {}
@@ -61,6 +95,8 @@ class KfBackend:
     def _ensure_router(self, mu_bg: torch.Tensor) -> None:
         if self.router is None:
             ws = self.window_size if self.gate_mode == "window" else 0
+            if ws > 0:
+                _eprint("WARNING: gate_mode=window active on mounted bricks without null-window tau recalibration")
             self.router = ScaledMultiBrickRouter(
                 self.model,
                 router_layer=self.router_layer,
@@ -77,7 +113,7 @@ class KfBackend:
     def cmd_init(self, req: Dict[str, Any]) -> Dict[str, Any]:
         t0 = time.perf_counter()
         self.model_id = str(req.get("model_id") or "Qwen/Qwen3-4B")
-        self.model_path = str(req.get("model_path") or self.model_id)
+        self.model_path = str(req.get("model_path") or os.environ.get("KF_MODEL_PATH") or self.model_id)
         dev_str = str(req.get("device") or "auto")
         self.gate_mode = str(req.get("gate_mode") or "mean")
         self.window_size = int(req.get("window_size") or 48)
@@ -85,6 +121,7 @@ class KfBackend:
         _eprint(f"Loading anchor {self.model_path} on device={dev_str} (gate_mode={self.gate_mode})")
         self.model, self.tok, self.device = load_scaled_model(self.model_path, dev_str)
         layers = get_decoder_layers(self.model)
+        self.n_layers = len(layers)
         self.router_layer, self.start_layer = default_layer_split(len(layers))
         sync_device(self.device)
         load_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -118,11 +155,21 @@ class KfBackend:
         expected_sha = req.get("sha256")
         if expected_sha is not None:
             expected_sha = str(expected_sha).strip() or None
-        sign = int(req.get("sign", 1))
-        if sign not in (-1, 0, 1):
-            return {"ok": False, "error": f"sign must be -1, 0, or 1 (got {sign})"}
+        sign, s_err = _parse_strict_sign(req, default=1)
+        if s_err is not None or sign is None:
+            return {"ok": False, "error": s_err or "invalid sign"}
         nocache = bool(req.get("nocache", False))
         try:
+            # Peek compatibility metadata before mounting (A7-M18)
+            pl = torch.load(p, map_location="cpu", weights_only=True)
+            br_model = str(pl.get("model_id") or "")
+            br_rl = int(pl.get("router_layer", self.router_layer))
+            br_sl = int(pl.get("start_layer", self.start_layer))
+            if br_model and self.model_id and br_model != self.model_id:
+                return {"ok": False, "error": f"brick model_id mismatch: brick={br_model!r} != anchor={self.model_id!r}"}
+            if br_rl != self.router_layer or br_sl != self.start_layer:
+                return {"ok": False, "error": f"brick layer split ({br_rl}/{br_sl}) != anchor ({self.router_layer}/{self.start_layer})"}
+            del pl
             brick, sha, swap_ms, meta = load_scaled_kfbrick(
                 p, self.model, expected_sha256=expected_sha, sign=float(sign), nocache=nocache
             )
@@ -157,11 +204,13 @@ class KfBackend:
         name = str(req.get("name") or "").strip()
         if name not in self.router.bricks:
             return {"ok": False, "error": f"brick not mounted: {name}"}
-        sign = int(req.get("sign", 1))
-        if sign not in (-1, 0, 1):
-            return {"ok": False, "error": f"sign must be -1, 0, or 1 (got {sign})"}
+        sign, s_err = _parse_strict_sign(req, default=None)
+        if s_err is not None or sign is None:
+            return {"ok": False, "error": s_err or "invalid sign"}
+        sync_device(self.device)
         t0 = time.perf_counter()
         self.router.set_sign(name, float(sign))
+        sync_device(self.device)
         toggle_ms = round((time.perf_counter() - t0) * 1000.0, 4)
         return {"ok": True, "name": name, "sign": sign, "toggle_ms": toggle_ms}
 
@@ -197,6 +246,7 @@ class KfBackend:
                 })
         return {
             "ok": True,
+            "pid": os.getpid(),
             "model_id": self.model_id,
             "device": str(self.device) if self.device is not None else "uninitialized",
             "host": f"{platform.system().lower()}_{platform.machine().lower()}",
@@ -263,6 +313,8 @@ class KfBackend:
         gen_toks = out_ids[0, input_ids.shape[1] :]
         text = self.tok.decode(gen_toks, skip_special_tokens=True)
         n_gen = int(gen_toks.shape[0])
+        hit_eos = bool(n_gen > 0 and self.tok.eos_token_id is not None and int(gen_toks[-1].item()) == int(self.tok.eos_token_id))
+        finish_reason = "length" if (n_gen >= max_new_tokens and not hit_eos) else "stop"
         tok_s = round(n_gen / max(elapsed_ms / 1000.0, 1e-6), 2)
         active = list(self.router.active_names) if self.router is not None else []
         margins = dict(self.router.last_margins) if self.router is not None else {}
@@ -274,6 +326,7 @@ class KfBackend:
             "margins": margins,
             "prompt_tokens": int(input_ids.shape[1]),
             "tokens_generated": n_gen,
+            "finish_reason": finish_reason,
             "elapsed_ms": elapsed_ms,
             "tok_per_s": tok_s,
         }
@@ -301,11 +354,10 @@ class KfBackend:
         tmp_dir = Path(tempfile.mkdtemp(prefix="kf_live_kflo2_"))
         kflo2_path = tmp_dir / f"{layer_proj}.kflo2"
         in_path = tmp_dir / f"{layer_proj}.in.bin"
+        was_enabled = self.router.enabled
+        h1 = h2 = None
         try:
             pack_bricks(kflo2_path, layer_proj, brick_paths)
-
-            # Capture real L_router state `u` and real target projection input `x` (prefill last token)
-            was_enabled = self.router.enabled
             if was_enabled:
                 self.router.disable()
             cap_u: List[torch.Tensor] = []
@@ -328,15 +380,9 @@ class KfBackend:
 
             h1 = layers[self.router_layer].register_forward_hook(_hk_u)
             h2 = getattr(layers[li].mlp, proj_nm).register_forward_hook(_hk_x)
-            try:
-                formatted = build_chat_prompt(self.tok, system_msg, prompt_text)
-                ids = self.tok(formatted, return_tensors="pt", add_special_tokens=False).input_ids.to(self.device)
-                _ = self.model(input_ids=ids, use_cache=False)
-            finally:
-                h1.remove()
-                h2.remove()
-                if was_enabled:
-                    self.router.enable()
+            formatted = build_chat_prompt(self.tok, system_msg, prompt_text)
+            ids = self.tok(formatted, return_tensors="pt", add_special_tokens=False).input_ids.to(self.device)
+            _ = self.model(input_ids=ids, use_cache=False)
 
             if not cap_u or not cap_x:
                 raise RuntimeError("failed to capture real activations")
@@ -354,9 +400,15 @@ class KfBackend:
                 "x_max": round(float(cap_x[0].max().item()), 4),
             }
         except Exception as e:
-            import shutil
             shutil.rmtree(tmp_dir, ignore_errors=True)
             return {"ok": False, "error": f"pack_verify failed: {e}"}
+        finally:
+            if h1 is not None:
+                h1.remove()
+            if h2 is not None:
+                h2.remove()
+            if was_enabled and not self.router.enabled:
+                self.router.enable()
 
     def dispatch(self, req: Dict[str, Any]) -> Dict[str, Any]:
         op = req.get("op")
@@ -380,21 +432,25 @@ class KfBackend:
 
 
 def main() -> None:
-    # Reserve the real pipe fd exclusively for NDJSON responses so no third-party print() can corrupt IPC.
-    ipc_out = sys.stdout
-    sys.stdout = sys.stderr
     backend = KfBackend()
     for raw_line in sys.stdin:
         line = raw_line.strip()
         if not line:
             continue
+        req_id = None
         try:
             req = json.loads(line)
-            resp = backend.dispatch(req)
+            if isinstance(req, dict):
+                req_id = req.get("_req_id")
+                resp = backend.dispatch(req)
+            else:
+                resp = {"ok": False, "error": "request must be JSON object"}
         except Exception as e:
             resp = {"ok": False, "error": f"backend exception: {e}"}
-        ipc_out.write(json.dumps(resp) + "\n")
-        ipc_out.flush()
+        if req_id is not None:
+            resp["_req_id"] = req_id
+        _IPC_OUT.write(json.dumps(_sanitize_json(resp), allow_nan=False) + "\n")
+        _IPC_OUT.flush()
 
 
 if __name__ == "__main__":

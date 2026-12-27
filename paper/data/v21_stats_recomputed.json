@@ -1,0 +1,114 @@
+{
+  "rows": [
+    {
+      "comparison": "Brick A solo (Domain A) vs Gen 0",
+      "score": "12->23",
+      "mcnemar_p": 0.0127258,
+      "clustered_signflip_p": 0.101562,
+      "clustered_sign_binomial_p": 0.179688,
+      "family_signflip_p": 0.125,
+      "filtered_score": "12->22",
+      "filtered_mcnemar_p": 0.0212708,
+      "filtered_clustered_signflip_p": 0.125
+    },
+    {
+      "comparison": "Brick B solo (Domain B) vs Gen 0",
+      "score": "18->34",
+      "mcnemar_p": 3.05e-05,
+      "clustered_signflip_p": 0.007812,
+      "clustered_sign_binomial_p": 0.007812,
+      "family_signflip_p": 0.0625,
+      "filtered_score": "18->31",
+      "filtered_mcnemar_p": 0.0002441,
+      "filtered_clustered_signflip_p": 0.015625
+    },
+    {
+      "comparison": "FED [A+B] vs Gen 0 (all)",
+      "score": "30->57",
+      "mcnemar_p": 1.4e-06,
+      "clustered_signflip_p": 0.001358,
+      "clustered_sign_binomial_p": 0.00235,
+      "family_signflip_p": 0.001953,
+      "filtered_score": "30->54",
+      "filtered_mcnemar_p": 8.4e-06,
+      "filtered_clustered_signflip_p": 0.003082
+    },
+    {
+      "comparison": "FED [A+B] vs A_only (all)",
+      "score": "40->57",
+      "mcnemar_p": 1.53e-05,
+      "clustered_signflip_p": 0.003906,
+      "clustered_sign_binomial_p": 0.003906,
+      "family_signflip_p": 0.015625,
+      "filtered_score": "39->54",
+      "filtered_mcnemar_p": 6.1e-05,
+      "filtered_clustered_signflip_p": 0.007812
+    },
+    {
+      "comparison": "FED [A+B] vs B_only (all)",
+      "score": "47->57",
+      "mcnemar_p": 0.0524788,
+      "clustered_signflip_p": 0.158691,
+      "clustered_sign_binomial_p": 0.387695,
+      "family_signflip_p": 0.25,
+      "filtered_score": "44->54",
+      "filtered_mcnemar_p": 0.0413895,
+      "filtered_clustered_signflip_p": 0.136719
+    },
+    {
+      "comparison": "FED [A+B] vs best single/seed",
+      "score": "48->57",
+      "mcnemar_p": 0.0635681,
+      "clustered_signflip_p": 0.0625,
+      "clustered_sign_binomial_p": 0.092285,
+      "family_signflip_p": 0.09375,
+      "filtered_score": "46->54",
+      "filtered_mcnemar_p": 0.0768127,
+      "filtered_clustered_signflip_p": 0.09668
+    },
+    {
+      "comparison": "NegMem (+A,-B): B vs B_only",
+      "score": "34->10",
+      "mcnemar_p": 1e-07,
+      "clustered_signflip_p": 0.000977,
+      "clustered_sign_binomial_p": 0.000977,
+      "family_signflip_p": 0.015625,
+      "filtered_score": "31->10",
+      "filtered_mcnemar_p": 1e-06,
+      "filtered_clustered_signflip_p": 0.001953
+    },
+    {
+      "comparison": "NegMem (+A,-B): A vs Gen 0",
+      "score": "12->23",
+      "mcnemar_p": 0.0127258,
+      "clustered_signflip_p": 0.101562,
+      "clustered_sign_binomial_p": 0.179688,
+      "family_signflip_p": 0.125,
+      "filtered_score": "12->22",
+      "filtered_mcnemar_p": 0.0212708,
+      "filtered_clustered_signflip_p": 0.125
+    },
+    {
+      "comparison": "NegMem (-A,+B): A vs A_only",
+      "score": "23->1",
+      "mcnemar_p": 3e-06,
+      "clustered_signflip_p": 0.002441,
+      "clustered_sign_binomial_p": 0.006348,
+      "family_signflip_p": 0.046875,
+      "filtered_score": "22->1",
+      "filtered_mcnemar_p": 5.7e-06,
+      "filtered_clustered_signflip_p": 0.00293
+    },
+    {
+      "comparison": "NegMem (-A,+B): B vs Gen 0",
+      "score": "18->32",
+      "mcnemar_p": 0.0005188,
+      "clustered_signflip_p": 0.03125,
+      "clustered_sign_binomial_p": 0.070312,
+      "family_signflip_p": 0.125,
+      "filtered_score": "18->30",
+      "filtered_mcnemar_p": 0.0018311,
+      "filtered_clustered_signflip_p": 0.0625
+    }
+  ]
+}

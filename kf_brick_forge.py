@@ -240,9 +240,9 @@ def _run_forge(args, corpus: Dict[str, List[Dict[str, str]]], tmpdir: Path, t_st
     b_off = eval_qa_set(model, tok, device, OFFTOPIC_QA, brick_or_router=brick)
     brick.disable()
 
-    gate_imm = b_imm["ok"] >= g0_imm["ok"] and b_imm["abstain"] >= 19
+    gate_imm = b_imm["ok"] >= g0_imm["ok"] and b_imm["abstain"] == 20
     gate_off = b_off["ok"] >= g0_off["ok"] and b_off["abstain"] == 10
-    gate_test = (not test_tasks) or (b_test["ok"] >= g0_test["ok"])
+    gate_test = bool(test_tasks) and (b_test["ok"] >= g0_test["ok"])
     gate_passed = bool(gate_imm and gate_off and gate_test)
 
     out_path = Path(args.out)

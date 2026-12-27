@@ -1,11 +1,14 @@
 //! `kf-mcp` — Pure-Rust non-blocking stdio MCP server (JSON-RPC 2.0, MCP 2024-11-05).
 //!
-//! Strictly exposes 5 fast non-blocking tools (Guardrail #3 — NO `train` tool):
+//! Strictly exposes 5 fast tools (Guardrail #3 — NO `train` tool):
 //!   1. `kf_list`         — list anchor & mounted `.kfbrick` modules
-//!   2. `kf_mount`        — hot-mount a `.kfbrick` with optional SHA-256 verify & sign
-//!   3. `kf_set_sign`     — ~1 ms hot sign toggle (+1 active / 0 dormant / -1 negative memory)
+//!   2. `kf_mount`        — hot-mount a `.kfbrick` (within repo bricks/ or v21_bricks/)
+//!   3. `kf_set_sign`     — sub-ms hot sign toggle (+1 active / 0 dormant / -1 negative memory)
 //!   4. `kf_generate`     — single-pass neural-gated generation through active bricks
 //!   5. `kf_verify_kflo2` — zero-float S283 KFLO v2 determinism & tamper check
+//!
+//! Tool calls execute on background worker threads so `ping` / `tools/list` never block behind
+//! long-running generation calls, and invalid UTF-8 / malformed JSON returns exact JSON-RPC errors.
 
 use kf_rs::http_ipc::http_json_call;
 use kf_rs::json::{parse_json, Json};
@@ -13,6 +16,10 @@ use kf_rs::kflo2::verify_cross_isa;
 use std::env;
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+const MAX_MCP_LINE: usize = 8 * 1024 * 1024;
 
 fn kf_url() -> String {
     env::var("KF_URL").unwrap_or_else(|_| "http://127.0.0.1:8765".into())
@@ -45,6 +52,14 @@ fn prop(ty: &str, desc: &str) -> Json {
     Json::obj(vec![("type", Json::Str(ty.into())), ("description", Json::Str(desc.into()))])
 }
 
+fn sign_prop(desc: &str) -> Json {
+    Json::obj(vec![
+        ("type", Json::Str("integer".into())),
+        ("enum", Json::Arr(vec![Json::Int(-1), Json::Int(0), Json::Int(1)])),
+        ("description", Json::Str(desc.into())),
+    ])
+}
+
 fn tools_list_result() -> Json {
     Json::obj(vec![("tools", Json::Arr(vec![
         tool_schema(
@@ -55,27 +70,27 @@ fn tools_list_result() -> Json {
         ),
         tool_schema(
             "kf_mount",
-            "Hot-mount a .kfbrick module from NVMe/RAM into the live router with optional SHA-256 verification and sign (+1/0/-1).",
+            "Hot-mount a .kfbrick module inside repo bricks/ or v21_bricks/ with optional SHA-256 verification and sign (+1/0/-1).",
             vec![
                 ("name", prop("string", "Unique mount name (e.g. rust_borrow)")),
-                ("path", prop("string", "Absolute path to .kfbrick file")),
+                ("path", prop("string", "Path to .kfbrick file inside repo bricks/ or v21_bricks/")),
                 ("sha256", prop("string", "Optional expected SHA-256 hex digest")),
-                ("sign", prop("integer", "Initial sign: 1 (active), 0 (dormant), -1 (negative memory)")),
+                ("sign", sign_prop("Initial sign: 1 (active), 0 (dormant), -1 (negative memory)")),
             ],
             vec!["name", "path"],
         ),
         tool_schema(
             "kf_set_sign",
-            "Hot-toggle a mounted brick's sign in ~1 ms without touching base weights: +1 active, 0 dormant, -1 negative memory.",
+            "Hot-toggle a mounted brick's sign in sub-millisecond time without touching base weights: +1 active, 0 dormant, -1 negative memory.",
             vec![
                 ("name", prop("string", "Mounted brick name")),
-                ("sign", prop("integer", "New sign: 1, 0, or -1")),
+                ("sign", sign_prop("New sign: 1, 0, or -1")),
             ],
             vec!["name", "sign"],
         ),
         tool_schema(
             "kf_generate",
-            "Run single-pass neural-gated generation through the frozen anchor and currently mounted bricks. Pass optional force_bricks (e.g. [\"domain_a_linux\"] or [\"*\"]) to bypass the L18 gate when the caller already knows the domain.",
+            "Run single-pass neural-gated generation through the frozen anchor and currently mounted bricks.",
             vec![
                 ("prompt", prop("string", "User prompt text")),
                 ("system", prop("string", "Optional system instruction")),
@@ -84,7 +99,7 @@ fn tools_list_result() -> Json {
                 ("force_bricks", Json::obj(vec![
                     ("type", Json::Str("array".into())),
                     ("items", Json::obj(vec![("type", Json::Str("string".into()))])),
-                    ("description", Json::Str("Optional list of mounted brick names (or [\"*\"]) to force-activate regardless of L18 gate margin (still respects sign==0 and reports real margins).".into())),
+                    ("description", Json::Str("Optional list of mounted brick names (or [\"*\"]) to force-activate regardless of L18 gate margin.".into())),
                 ])),
             ],
             vec!["prompt"],
@@ -98,39 +113,51 @@ fn tools_list_result() -> Json {
                 ("layer_proj", prop("string", "Optional layer projection key when verifying live bricks (default L35_down_proj)")),
                 ("prompt", prop("string", "Optional prompt for capturing real live activations")),
                 ("system", prop("string", "Optional system prompt matching the brick training template")),
-                ("mac_host", prop("string", "Optional SSH host for Mac ARM64 cross-ISA check")),
+                ("mac_host", prop("string", "Optional SSH host (must match daemon --mac when verifying via HTTP)")),
             ],
             vec![],
         ),
     ]))])
 }
 
-fn call_tool(name: &str, args: &Json) -> (String, bool) {
+fn call_tool(name: &str, args: &Json) -> Result<(String, bool), (i64, String)> {
     let url = kf_url();
     match name {
-        "kf_list" => match http_json_call(&url, "GET", "/bricks", None) {
+        "kf_list" => Ok(match http_json_call(&url, "GET", "/bricks", None) {
             Ok((c, body)) => (body, !(200..300).contains(&c)),
             Err(e) => (e, true),
-        },
-        "kf_mount" => match http_json_call(&url, "POST", "/bricks/mount", Some(&args.to_json_string())) {
+        }),
+        "kf_mount" => Ok(match http_json_call(&url, "POST", "/bricks/mount", Some(&args.to_json_string())) {
             Ok((c, body)) => (body, !(200..300).contains(&c)),
             Err(e) => (e, true),
-        },
-        "kf_set_sign" => match http_json_call(&url, "POST", "/bricks/sign", Some(&args.to_json_string())) {
+        }),
+        "kf_set_sign" => {
+            match args.get("sign") {
+                Some(Json::Int(s)) if (-1..=1).contains(s) => {}
+                _ => return Ok(("sign is required and must be exact integer -1, 0, or 1".into(), true)),
+            }
+            Ok(match http_json_call(&url, "POST", "/bricks/sign", Some(&args.to_json_string())) {
+                Ok((c, body)) => (body, !(200..300).contains(&c)),
+                Err(e) => (e, true),
+            })
+        }
+        "kf_generate" => Ok(match http_json_call(&url, "POST", "/generate", Some(&args.to_json_string())) {
             Ok((c, body)) => (body, !(200..300).contains(&c)),
             Err(e) => (e, true),
-        },
-        "kf_generate" => match http_json_call(&url, "POST", "/generate", Some(&args.to_json_string())) {
-            Ok((c, body)) => (body, !(200..300).contains(&c)),
-            Err(e) => (e, true),
-        },
+        }),
         "kf_verify_kflo2" => {
             if let (Some(kp), Some(ip)) = (
                 args.get("kflo2_path").and_then(|v| v.as_str()),
                 args.get("input_path").and_then(|v| v.as_str()),
             ) {
-                let mac = args.get("mac_host").and_then(|v| v.as_str());
-                match verify_cross_isa(Path::new(kp), Path::new(ip), &kflo_dir(), mac) {
+                let mac_req = args.get("mac_host").and_then(|v| v.as_str()).map(|s| s.trim()).filter(|s| !s.is_empty());
+                if let Some(h) = mac_req {
+                    match env::var("KF_MAC_HOST").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                        Some(allowed) if allowed == h => {}
+                        _ => return Ok(("mac_host is restricted to configured KF_MAC_HOST env var".into(), true)),
+                    }
+                }
+                Ok(match verify_cross_isa(Path::new(kp), Path::new(ip), &kflo_dir(), mac_req) {
                     Ok(r) => {
                         let ok = r.modes_passed == r.modes_total
                             && r.odd_symmetry
@@ -156,15 +183,15 @@ fn call_tool(name: &str, args: &Json) -> (String, bool) {
                         (out.to_json_string(), !ok)
                     }
                     Err(e) => (e, true),
-                }
+                })
             } else {
-                match http_json_call(&url, "POST", "/verify/kflo2", Some(&args.to_json_string())) {
+                Ok(match http_json_call(&url, "POST", "/verify/kflo2", Some(&args.to_json_string())) {
                     Ok((c, body)) => (body, !(200..300).contains(&c)),
                     Err(e) => (e, true),
-                }
+                })
             }
         }
-        other => (format!("unknown tool: {other}"), true),
+        other => Err((-32602, format!("unknown tool: {other}"))),
     }
 }
 
@@ -180,55 +207,94 @@ fn rpc_err(id: Json, code: i64, msg: &str) -> Json {
     ])
 }
 
+fn send_reply(out_mtx: &Mutex<io::Stdout>, reply: &Json) {
+    if let Ok(mut out) = out_mtx.lock() {
+        let _ = writeln!(out, "{}", reply.to_json_string());
+        let _ = out.flush();
+    }
+}
+
 fn main() {
     let stdin = io::stdin();
-    let mut stdout = io::stdout();
-    for line_res in stdin.lock().lines() {
-        let line = match line_res { Ok(l) => l, Err(_) => break };
-        let trimmed = line.trim();
-        if trimmed.is_empty() { continue; }
-        let msg = match parse_json(trimmed) {
-            Ok(v) => v,
-            Err(e) => {
-                let _ = writeln!(stdout, "{}", rpc_err(Json::Null, -32700, &format!("parse error: {e}")).to_json_string());
-                let _ = stdout.flush();
+    let mut reader = stdin.lock();
+    let out_mtx = Arc::new(Mutex::new(io::stdout()));
+    let mut workers: Vec<thread::JoinHandle<()>> = Vec::new();
+    let mut raw = Vec::new();
+
+    loop {
+        raw.clear();
+        let n = match reader.read_until(b'\n', &mut raw) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(_) => break,
+        };
+        if n > MAX_MCP_LINE {
+            send_reply(&out_mtx, &rpc_err(Json::Null, -32700, "frame exceeds 8 MiB limit"));
+            continue;
+        }
+        let line = match std::str::from_utf8(&raw) {
+            Ok(s) => s.trim(),
+            Err(_) => {
+                send_reply(&out_mtx, &rpc_err(Json::Null, -32700, "invalid UTF-8 in JSON-RPC frame"));
                 continue;
             }
         };
-        let method = msg.get("method").and_then(|v| v.as_str()).unwrap_or("");
+        if line.is_empty() { continue; }
+        let msg = match parse_json(line) {
+            Ok(v) => v,
+            Err(e) => {
+                send_reply(&out_mtx, &rpc_err(Json::Null, -32700, &format!("parse error: {e}")));
+                continue;
+            }
+        };
+        let Json::Obj(_) = msg else {
+            send_reply(&out_mtx, &rpc_err(Json::Null, -32600, "invalid request: expected JSON-RPC object (batches unsupported)"));
+            continue;
+        };
         let id = msg.get("id").cloned();
-        if id.is_none() {
+        let method_opt = msg.get("method").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let Some(method) = method_opt else {
+            send_reply(&out_mtx, &rpc_err(id.unwrap_or(Json::Null), -32600, "invalid request: missing string method"));
+            continue;
+        };
+        let Some(id) = id else {
             // Notification (e.g. notifications/initialized) — no reply per JSON-RPC 2.0
             continue;
-        }
-        let id = id.unwrap();
-        let reply = match method {
-            "initialize" => rpc_ok(id, Json::obj(vec![
+        };
+
+        match method.as_str() {
+            "initialize" => send_reply(&out_mtx, &rpc_ok(id, Json::obj(vec![
                 ("protocolVersion", Json::Str("2024-11-05".into())),
                 ("capabilities", Json::obj(vec![("tools", Json::obj(vec![]))])),
                 ("serverInfo", Json::obj(vec![
                     ("name", Json::Str("kf-mcp".into())),
                     ("version", Json::Str("0.1.0".into())),
                 ])),
-            ])),
-            "ping" => rpc_ok(id, Json::obj(vec![])),
-            "tools/list" => rpc_ok(id, tools_list_result()),
+            ]))),
+            "ping" => send_reply(&out_mtx, &rpc_ok(id, Json::obj(vec![]))),
+            "tools/list" => send_reply(&out_mtx, &rpc_ok(id, tools_list_result())),
             "tools/call" => {
                 let params = msg.get("params").cloned().unwrap_or(Json::obj(vec![]));
-                let tname = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                let tname = params.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let targs = params.get("arguments").cloned().unwrap_or(Json::obj(vec![]));
-                let (text, is_err) = call_tool(tname, &targs);
-                rpc_ok(id, Json::obj(vec![
-                    ("content", Json::Arr(vec![Json::obj(vec![
-                        ("type", Json::Str("text".into())),
-                        ("text", Json::Str(text)),
-                    ])])),
-                    ("isError", Json::Bool(is_err)),
-                ]))
+                let out_bg = Arc::clone(&out_mtx);
+                workers.retain(|h| !h.is_finished());
+                workers.push(thread::spawn(move || {
+                    let reply = match call_tool(&tname, &targs) {
+                        Ok((text, is_err)) => rpc_ok(id, Json::obj(vec![
+                            ("content", Json::Arr(vec![Json::obj(vec![
+                                ("type", Json::Str("text".into())),
+                                ("text", Json::Str(text)),
+                            ])])),
+                            ("isError", Json::Bool(is_err)),
+                        ])),
+                        Err((code, emsg)) => rpc_err(id, code, &emsg),
+                    };
+                    send_reply(&out_bg, &reply);
+                }));
             }
-            _ => rpc_err(id, -32601, &format!("method not found: {method}")),
-        };
-        if writeln!(stdout, "{}", reply.to_json_string()).is_err() { break; }
-        let _ = stdout.flush();
+            _ => send_reply(&out_mtx, &rpc_err(id, -32601, &format!("method not found: {method}"))),
+        }
     }
+    for h in workers { let _ = h.join(); }
 }

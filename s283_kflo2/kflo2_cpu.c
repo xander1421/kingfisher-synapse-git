@@ -44,6 +44,7 @@ int main(int argc, char **argv) {
     int vrc = kflo2_verify_and_validate(raw, flen, &hdr);
     if (vrc != 0) {
         fprintf(stderr, "REFUSING: header/SHA-256/bounds validation failed (code=%d)\n", vrc);
+        free(raw);
         return 2;
     }
     const Kflo2BrickDesc *descs = (const Kflo2BrickDesc *)(raw + 64);
@@ -52,12 +53,10 @@ int main(int argc, char **argv) {
     int32_t signs[KFLO2_MAX_BRICKS];
     for (uint32_t b = 0; b < hdr.n_bricks; ++b) signs[b] = descs[b].sign;
     if (argc >= 5 && argv[4][0] != '\0') {
-        const char *p = argv[4];
-        for (uint32_t b = 0; b < hdr.n_bricks && *p; ++b) {
-            long sv = strtol(p, (char **)&p, 10);
-            if (sv < -1 || sv > 1) { fprintf(stderr, "REFUSING: invalid sign override %ld\n", sv); return 2; }
-            signs[b] = (int32_t)sv;
-            if (*p == ',') ++p;
+        if (kflo2_parse_sign_csv(argv[4], hdr.n_bricks, signs) != 0) {
+            fprintf(stderr, "REFUSING: invalid sign override CSV '%s'\n", argv[4]);
+            free(raw);
+            return 2;
         }
     }
 
@@ -115,8 +114,8 @@ int main(int argc, char **argv) {
             for (uint32_t r = 0; r < R; ++r) {
                 acc += (__int128)tmp_r[r] * (__int128)B[(size_t)r * O + o];
             }
-            __int128 scaled = acc * (__int128)bd->scale_num * (__int128)signs[b];
-            accum_q24[o] += rshift_odd_i128(scaled, total_shift);
+            int64_t delta = mul_rshift_odd_i128(acc, bd->scale_num, signs[b], total_shift);
+            accum_q24[o] = kflo2_sat_add_i64_sym(accum_q24[o], delta);
         }
     }
 
@@ -124,7 +123,7 @@ int main(int argc, char **argv) {
     for (uint32_t o = 0; o < O; ++o) {
         int64_t v = accum_q24[o];
         if (v > INT32_MAX) v = INT32_MAX;
-        if (v < INT32_MIN) v = INT32_MIN;
+        if (v < -INT32_MAX) v = -INT32_MAX;
         out_q24[o] = (int32_t)v;
     }
 
@@ -138,7 +137,10 @@ int main(int argc, char **argv) {
     sha256_bytes((const uint8_t *)out_q24, (size_t)O * sizeof(int32_t), out_dig);
     printf("OUT_SHA256=");
     for (int i = 0; i < 32; ++i) printf("%02x", out_dig[i]);
-    printf(" qx=%d out[0..3]=[%d,%d,%d,%d]\n", KFLO2_Q24_SHIFT - x_shift, out_q24[0], out_q24[1], out_q24[2], out_q24[3]);
+    uint32_t n_preview = (O < 4u) ? O : 4u;
+    printf(" qx=%d out[0..%u]=[", KFLO2_Q24_SHIFT - x_shift, n_preview ? n_preview - 1u : 0u);
+    for (uint32_t i = 0; i < n_preview; ++i) printf("%s%d", i ? "," : "", out_q24[i]);
+    printf("]\n");
 
     free(out_q24); free(tmp_r); free(accum_q24); free(z_q24); free(x_q24); free(in_raw); free(raw);
     return 0;

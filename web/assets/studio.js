@@ -115,13 +115,16 @@ Return ONLY the complete fixed \`\`\`rust ... \`\`\` code block without changing
   let lastAbcRuns = [];
   let forgePollTimer = null;
 
-  async function fetchJson(url, opts) {
+  async function fetchJson(url, opts, allowOkFalse = false) {
     const r = await fetch(url, opts);
     let data;
     try { data = await r.json(); }
     catch { throw new Error(`HTTP ${r.status} (non-JSON response)`); }
-    if (!r.ok || data.ok === false) {
+    if (!r.ok || (!allowOkFalse && data.ok === false)) {
       throw new Error(data.error || `HTTP ${r.status}`);
+    }
+    if (allowOkFalse && data.error) {
+      throw new Error(data.error);
     }
     return data;
   }
@@ -226,6 +229,14 @@ Return ONLY the complete fixed \`\`\`rust ... \`\`\` code block without changing
   async function refreshRack() {
     const statusPill = document.getElementById('studio-status-pill');
     try {
+      const hr = await fetch('/health');
+      const h = await hr.json().catch(() => ({ ok: false, mode: 'unknown' }));
+      if (!hr.ok || h.ok === false) {
+        applyModelAvailability(false);
+        statusPill.className = 'pill pill-neg';
+        statusPill.innerHTML = `<span class="dot"></span>Backend Dead (${hr.status})`;
+        return;
+      }
       const d = await fetchJson('/bricks');
       const live = d.device !== 'no_model';
       applyModelAvailability(live);
@@ -574,35 +585,41 @@ Return ONLY the complete fixed \`\`\`rust ... \`\`\` code block without changing
       layer_proj: document.getElementById('ver-layer').value,
       prompt: PRESETS.audit_e0515.prompt,
       system: SYS_REPAIR,
+      mac_host: useMac ? mac : '',
     };
-    if (mac) payload.mac_host = mac;
+    if (useMac && !mac) delete payload.mac_host;
     try {
       const v = await fetchJson('/verify/kflo2', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+      }, true);
       const plats = v.platforms || [];
-      pill.className = 'pill pill-pos';
-      pill.textContent = `PASS · ${plats.length}-way memcmp == 0`;
+      const modesOk = Number(v.modes_passed) === Number(v.modes_total) && Number(v.modes_total) > 0;
+      pill.className = v.ok ? 'pill pill-pos' : 'pill pill-neg';
+      pill.textContent = v.ok ? `PASS · ${plats.length}-way memcmp == 0` : `FAIL · ${v.modes_passed}/${v.modes_total} modes`;
       bodyEl.innerHTML = `
         <div class="ver-grid num">
           <div class="ver-cell"><div class="ver-cell-k">Projection</div><div class="ver-cell-v">${esc(v.layer_proj)}</div></div>
-          <div class="ver-cell"><div class="ver-cell-k">Modes Bit-Exact</div><div class="ver-cell-v" style="color:var(--pos);">${esc(v.modes_passed)} / ${esc(v.modes_total)}</div></div>
+          <div class="ver-cell"><div class="ver-cell-k">Modes Bit-Exact</div><div class="ver-cell-v" style="color:${modesOk ? 'var(--pos)' : 'var(--neg)'};">${esc(v.modes_passed)} / ${esc(v.modes_total)}</div></div>
           <div class="ver-cell"><div class="ver-cell-k">Dynamic Integer qx</div><div class="ver-cell-v">qx=${esc(v.qx)} ([${esc(v.x_min)}, ${esc(v.x_max)}])</div></div>
           <div class="ver-cell"><div class="ver-cell-k">Non-Zero L1 Delta</div><div class="ver-cell-v">${esc(v.active_both_l1)}</div></div>
-          <div class="ver-cell"><div class="ver-cell-k">Odd Symmetry (-1 == -(+1))</div><div class="ver-cell-v" style="color:var(--pos);">${v.odd_symmetry ? 'EXACT' : 'FAIL'}</div></div>
-          <div class="ver-cell"><div class="ver-cell-k">Dormant Zero (0 == 0)</div><div class="ver-cell-v" style="color:var(--pos);">${v.dormant_zero ? 'EXACT' : 'FAIL'}</div></div>
-          <div class="ver-cell"><div class="ver-cell-k">1-Bit Header Tamper</div><div class="ver-cell-v" style="color:var(--pos);">${v.tamper_header_refused ? 'REFUSED (rc=2)' : 'FAIL'}</div></div>
-          <div class="ver-cell"><div class="ver-cell-k">1-Bit Payload Tamper</div><div class="ver-cell-v" style="color:var(--pos);">${v.tamper_payload_refused ? 'REFUSED (rc=2)' : 'FAIL'}</div></div>
+          <div class="ver-cell"><div class="ver-cell-k">Odd Symmetry (-1 == -(+1))</div><div class="ver-cell-v" style="color:${v.odd_symmetry ? 'var(--pos)' : 'var(--neg)'};">${v.odd_symmetry ? 'EXACT' : 'FAIL'}</div></div>
+          <div class="ver-cell"><div class="ver-cell-k">Dormant Zero (0 == 0)</div><div class="ver-cell-v" style="color:${v.dormant_zero ? 'var(--pos)' : 'var(--neg)'};">${v.dormant_zero ? 'EXACT' : 'FAIL'}</div></div>
+          <div class="ver-cell"><div class="ver-cell-k">1-Bit Header Tamper</div><div class="ver-cell-v" style="color:${v.tamper_header_refused ? 'var(--pos)' : 'var(--neg)'};">${v.tamper_header_refused ? 'REFUSED (rc=2)' : 'FAIL'}</div></div>
+          <div class="ver-cell"><div class="ver-cell-k">1-Bit Payload Tamper</div><div class="ver-cell-v" style="color:${v.tamper_payload_refused ? 'var(--pos)' : 'var(--neg)'};">${v.tamper_payload_refused ? 'REFUSED (rc=2)' : 'FAIL'}</div></div>
         </div>
         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          ${plats.map((p) => `<span class="pill pill-ver">${esc(p)} · memcmp == 0</span>`).join('')}
+          ${plats.map((p) => `<span class="pill ${v.ok ? 'pill-ver' : 'pill-neg'}">${esc(p)} · ${v.ok ? 'memcmp == 0' : 'CHECK FAILED'}</span>`).join('')}
         </div>
         <div style="margin-top:14px;font-family:var(--font-mono);font-size:12.5px;color:var(--ink-secondary);word-break:break-all;">
           Output SHA-256: <strong>${esc(v.active_both_sha256)}</strong>
         </div>`;
-      showToast(`Verified ${plats.length}-way memcmp == 0 on ${v.layer_proj}`);
+      if (v.ok) {
+        showToast(`Verified ${plats.length}-way memcmp == 0 on ${v.layer_proj}`);
+      } else {
+        showToast(`Verification FAILED on ${v.layer_proj} (${v.modes_passed}/${v.modes_total} modes)`, true);
+      }
     } catch (e) {
       pill.className = 'pill pill-neg';
       pill.textContent = 'FAILED';
@@ -713,4 +730,5 @@ Return ONLY the complete fixed \`\`\`rust ... \`\`\` code block without changing
   document.getElementById('refresh-all-btn').addEventListener('click', refreshAll);
 
   refreshAll();
+  setInterval(() => { refreshRack(); }, 10000);
 })();
